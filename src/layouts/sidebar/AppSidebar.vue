@@ -22,20 +22,33 @@ const baseStore = useBaseStore();
 const posStore = usePosStore();
 
 const model = computed(() => {
-    const role = posStore.role; 
-    const authorizedPages = posStore.pages || [];
+    const rawRole = posStore.role || '';
+    const role = rawRole.toLowerCase(); 
+    const authorizedPages = (posStore.pages || []).map(p => (p || '').toLowerCase());
 
     return baseStore.menuModel.map((group) => {
-        const filteredItems = group.items ? group.items.filter((item) => {
-            // Admin can see everything regardless of the pages list (fail-safe)
-            if (role === "Admin") return true;
-            
-            // Check if the item's path is in the authorized pages list
-            if (item.to === '/my-shift') {
-                return authorizedPages.includes('/shifts') || authorizedPages.includes('/pos');
+        const filteredItems = (group.items || []).filter((item) => {
+            const itemPath = (item.to || '').toLowerCase();
+
+            // 1. Core Administration & Permissions are always visible to Admins/Managers
+            if (itemPath === '/system-permissions') {
+                return role.includes('admin') || role.includes('manager') || authorizedPages.includes('/system-permissions') || authorizedPages.includes('/users');
             }
-            return authorizedPages.includes(item.to);
-        }) : [];
+
+            // 2. Tenant Module Check: If disabled for the store, hide regardless of role
+            if (item.module && !posStore.hasModule(item.module)) {
+                return false;
+            }
+
+            // 3. Admin & SuperAdmin can see all enabled modules
+            if (role === 'admin' || role === 'superadmin' || role === 'manager') return true;
+            
+            // 4. Check if the item's path is in the authorized pages list for staff
+            if (itemPath === '/my-shift') {
+                return authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos'));
+            }
+            return authorizedPages.includes(itemPath);
+        });
 
         return {
             ...group,
@@ -155,7 +168,7 @@ watch(() => props.isMobile, (newValue) => {
                 <router-link to="/" class="app-logo" aria-label="Go to Homepage">
                     <!-- Full Logo (shown when expanded) -->
                     <ShoppingCart class="app-logo-normal"/>
-                    <span class="app-logo-normal">نظام نقطة البيع</span>
+                    <span class="app-logo-normal">{{ $t('common.appName') }}</span>
                     <!-- Small Logo (shown when collapsed) -->
                     <ShoppingCart :size="40" class="app-logo-small"/>
                 </router-link>

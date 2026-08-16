@@ -223,15 +223,15 @@ const getPaymentStatusConfig = (status) => {
                     <Receipt :size="26" />
                 </div>
                 <div class="header-text">
-                    <h1 class="purchases-title">فواتير المشتريات</h1>
-                    <p class="purchases-subtitle">تسجيل وإدارة فواتير شراء المنتجات من الموردين</p>
+                    <h1 class="purchases-title">{{ $t('purchases.title') }}</h1>
+                    <p class="purchases-subtitle">{{ $t('purchases.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button label="فاتورة جديدة" @click="openNewPurchase">
+                <Button :label="$t('purchases.newPurchase')" @click="openNewPurchase">
                     <template #icon><Plus :size="18" /></template>
                 </Button>
             </div>
@@ -256,7 +256,7 @@ const getPaymentStatusConfig = (status) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ totalPurchases }}</span>
-                    <span class="stat-label">إجمالي الفواتير</span>
+                    <span class="stat-label">{{ $t('purchases.title') }}</span>
                 </div>
                 <div class="stat-accent Purple"></div>
             </div>
@@ -266,7 +266,7 @@ const getPaymentStatusConfig = (status) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ formatCurrency(totalSpent) }}</span>
-                    <span class="stat-label">إجمالي المشتريات</span>
+                    <span class="stat-label">{{ $t('nav.purchases') }}</span>
                 </div>
                 <div class="stat-accent green"></div>
             </div>
@@ -276,7 +276,7 @@ const getPaymentStatusConfig = (status) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ totalItemsBought }}</span>
-                    <span class="stat-label">أصناف تم شراؤها</span>
+                    <span class="stat-label">{{ $t('inventory.inStock') }}</span>
                 </div>
                 <div class="stat-accent orange"></div>
             </div>
@@ -308,10 +308,9 @@ const getPaymentStatusConfig = (status) => {
                 emptyMessage="لا توجد فواتير مشتريات مطابقة"
                 stripedRows
                 removableSort
-                scrollable
                 class="purchases-table"
             >
-                <Column field="purchaseNo" header="رقم الفاتورة" sortable style="min-width: 170px">
+                <Column field="purchaseNo" header="رقم الفاتورة" sortable style="width: 20%">
                     <template #body="{ data }">
                         <div class="inv-number-cell">
                             <div class="inv-number-icon">
@@ -321,61 +320,38 @@ const getPaymentStatusConfig = (status) => {
                         </div>
                     </template>
                 </Column>
-                <Column field="supplier" header="المورد" sortable style="min-width: 180px">
+                <Column field="supplier" header="المورد والتاريخ" sortable style="width: 28%">
                     <template #body="{ data }">
-                        <div class="supplier-cell">
-                            <Truck :size="14" class="supplier-icon" />
-                            <span class="supplier-name">{{ data.supplier }}</span>
+                        <div class="flex flex-col">
+                            <div class="supplier-cell">
+                                <Truck :size="13" class="supplier-icon" />
+                                <span class="supplier-name font-bold text-xs">{{ data.supplier }}</span>
+                            </div>
+                            <span class="text-[11px] text-surface-500 mt-0.5">{{ formatDate(data.date) }}</span>
                         </div>
                     </template>
                 </Column>
-                <Column field="date" header="التاريخ" sortable style="min-width: 200px">
+                <Column field="total" header="الإجمالي والمدفوع" sortable style="width: 24%">
                     <template #body="{ data }">
-                        <div class="date-cell">
-                            <Calendar :size="13" class="date-icon" />
-                            <span>{{ formatDate(data.date) }}</span>
+                        <div class="flex flex-col">
+                            <span class="total-cell font-mono font-bold">{{ formatCurrency(data.total) }}</span>
+                            <div class="flex items-center gap-1.5 text-[11px] mt-0.5">
+                                <span class="text-emerald-600 dark:text-emerald-400">مدفوع: {{ formatCurrency(data.paidAmount) }}</span>
+                                <span v-if="data.remainingAmount > 0" class="text-rose-500 font-bold">متبقي: {{ formatCurrency(data.remainingAmount) }}</span>
+                            </div>
                         </div>
                     </template>
                 </Column>
-                <Column header="عدد الأصناف" style="min-width: 120px">
-                    <template #body="{ data }">
-                        <span class="items-count-chip">
-                            {{ data.itemNo ?? data.items?.length ?? 0 }} صنف
-                        </span>
-                    </template>
-                </Column>
-                <Column field="total" header="الإجمالي" sortable style="min-width: 160px">
-                    <template #body="{ data }">
-                        <span class="total-cell">{{ formatCurrency(data.total) }}</span>
-                    </template>
-                </Column>
-                <Column field="status" header="الحالة" style="min-width: 120px">
-                    <template #body="{ data }">
-                        <span class="status-chip" :class="getStatusConfig(data.status).class">
-                            {{ getStatusConfig(data.status).label }}
-                        </span>
-                    </template>
-                </Column>
-                <Column field="paymentStatus" header="حالة الدفع" style="min-width: 140px">
+                <Column field="paymentStatus" header="حالة الدفع" style="width: 18%">
                     <template #body="{ data }">
                         <span class="status-chip" :class="getPaymentStatusConfig(data.paymentStatus).class">
                             {{ getPaymentStatusConfig(data.paymentStatus).label }}
                         </span>
                     </template>
                 </Column>
-                <Column field="paidAmount" header="المدفوع" style="min-width: 120px">
+                <Column header="التفاصيل" style="width: 10%; text-align: center">
                     <template #body="{ data }">
-                        <span class="total-cell" style="color: var(--p-emerald-500);">{{ formatCurrency(data.paidAmount) }}</span>
-                    </template>
-                </Column>
-                <Column field="remainingAmount" header="المتبقي" style="min-width: 120px">
-                    <template #body="{ data }">
-                        <span class="total-cell" style="color: var(--p-red-500);">{{ formatCurrency(data.remainingAmount) }}</span>
-                    </template>
-                </Column>
-                <Column header="عرض" style="min-width: 80px; text-align: center">
-                    <template #body="{ data }">
-                        <button class="act-btn act-view" @click="viewDetails(data)" title="عرض التفاصيل">
+                        <button class="act-btn act-view" @click="viewDetails(data)" title="عرض التفاصيل الكاملة">
                             <Eye :size="15" />
                         </button>
                     </template>

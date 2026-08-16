@@ -69,6 +69,29 @@ export const useExpenseStore = defineStore("expense", () => {
         }
     }
 
+    // 4. importExpenses (POST /api/Expenses/import)
+    async function importExpenses(items) {
+        isLoading.value = true;
+        error.value = null;
+        try {
+            const response = await apiPost("/Expenses/import", { expenses: items }, false);
+            const data = response.data;
+            toastStore.addSuccessToast(`تم استيراد ${data.totalCreated || items.length} مصروف بنجاح`, "استيراد المصروفات");
+            await Promise.all([
+                fetchExpenses(),
+                fetchExpenseStats()
+            ]);
+            return data;
+        } catch (err) {
+            console.error("Failed to import expenses:", err);
+            const detail = err.response?.data?.message || err.response?.data?.detail || "حدث خطأ أثناء استيراد المصروفات";
+            toastStore.addErrorToast(detail, "فشل الاستيراد");
+            throw err;
+        } finally {
+            isLoading.value = false;
+        }
+    }
+
     // Aliases for compatibility with older UI components
     const expenses = expensesList;
     const loading = isLoading;
@@ -88,6 +111,7 @@ export const useExpenseStore = defineStore("expense", () => {
         // Actions
         fetchExpenses,
         addExpense,
+        importExpenses,
         fetchExpenseStats,
 
         // Aliased actions

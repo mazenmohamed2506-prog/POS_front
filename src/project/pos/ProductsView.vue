@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import * as XLSX from "xlsx";
 import { useProductStore } from "@/stores/pos/productStore";
 import { useUnitStore } from "@/stores/pos/unitStore";
 import { useToastStore } from "@/stores/base/toastStore";
@@ -8,13 +9,213 @@ import {
     Package, Plus, Pencil, Trash2, Search, Star,
     PlusCircle, ArrowLeft, Eye, HelpCircle,
     LayoutGrid, CheckCircle2, XCircle, AlertCircle,
-    ChevronDown, Hash, Barcode, DollarSign, Tag as TagIcon, Layers, RefreshCw, Printer
+    ChevronDown, Hash, Barcode, DollarSign, Tag as TagIcon, Layers, RefreshCw, Printer,
+    FileSpreadsheet, Upload, Download, FileCheck, FileX, Check, AlertTriangle
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
 // Category combobox state
 const isAddingNewCategory = ref(false);
 const newCategoryName = ref("");
+
+// ── Excel Import State ──
+const showImportDialog = ref(false);
+const fileInputRef = ref(null);
+const importFile = ref(null);
+const importRows = ref([]);
+const isImporting = ref(false);
+const importSummary = ref({ total: 0, valid: 0, invalid: 0 });
+
+const triggerFileInput = () => {
+    if (fileInputRef.value) {
+        fileInputRef.value.click();
+    }
+};
+
+const downloadSampleExcel = () => {
+    const sampleData = [
+        {
+            "اسم المنتج": "بيبسي 330 مل",
+            "الفئة": "مشروبات",
+            "سعر البيع": 15.00,
+            "سعر الشراء": 11.50,
+            "الباركود": "622100123456",
+            "كود المنتج SKU": "BEV-001",
+            "اسم الوحدة": "علبة",
+            "معامل التحويل": 1
+        },
+        {
+            "اسم المنتج": "شيبسي بالجبنة 50 جم",
+            "الفئة": "سناكس",
+            "سعر البيع": 10.00,
+            "سعر الشراء": 7.50,
+            "الباركود": "622100987654",
+            "كود المنتج SKU": "SNK-001",
+            "اسم الوحدة": "كيس",
+            "معامل التحويل": 1
+        },
+        {
+            "اسم المنتج": "بسكويت سادة",
+            "الفئة": "حلويات",
+            "سعر البيع": 5.00,
+            "سعر الشراء": 3.75,
+            "الباركود": "",
+            "كود المنتج SKU": "",
+            "اسم الوحدة": "قطعة",
+            "معامل التحويل": 1
+        }
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(sampleData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "قالب المنتجات");
+    XLSX.writeFile(wb, "قالب_استيراد_المنتجات.xlsx");
+};
+
+const handleFileUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    importFile.value = file;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: "array" });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+            if (!rawJson || rawJson.length === 0) {
+                toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
+                importRows.value = [];
+                return;
+            }
+
+            importRows.value = rawJson.map((row, idx) => {
+                const name = String(row["اسم المنتج"] || row["المنتج"] || row["الاسم"] || row["Name"] || row["name"] || row["Product"] || "").trim();
+                const categoryName = String(row["الفئة"] || row["التصنيف"] || row["القسم"] || row["Category"] || row["category"] || "عام").trim();
+                const sellingPrice = parseFloat(row["سعر البيع"] || row["السعر"] || row["SellingPrice"] || row["Price"] || row["selling_price"] || 0) || 0;
+                const costPrice = parseFloat(row["سعر الشراء"] || row["التكلفة"] || row["CostPrice"] || row["Cost"] || row["cost_price"] || 0) || 0;
+                const barcode = String(row["الباركود"] || row["كود الصنف"] || row["Barcode"] || row["barcode"] || "").trim();
+                const sku = String(row["كود المنتج SKU"] || row["كود المنتج"] || row["رمز المنتج"] || row["SKU"] || row["sku"] || "").trim();
+                const unitName = String(row["اسم الوحدة"] || row["الوحدة"] || row["Unit"] || row["unit"] || "قطعة").trim();
+                const factor = parseFloat(row["معامل التحويل"] || row["Factor"] || 1) || 1;
+
+                const isValid = name.length > 0;
+
+                return {
+                    rowIndex: idx + 2,
+                    name,
+                    categoryName: categoryName || "عام",
+                    sellingPrice,
+                    costPrice,
+                    barcode: barcode || null,
+                    sku: sku || null,
+                    unitName: unitName || "قطعة",
+                    conversionFactor: factor,
+                    isActive: true,
+                    isValid,
+                    errorMessage: isValid ? null : "اسم المنتج مطلوب"
+                };
+            });
+
+            importSummary.value = {
+                total: importRows.value.length,
+                valid: importRows.value.filter((r) => r.isValid).length,
+                invalid: importRows.value.filter((r) => !r.isValid).length,
+            };
+        } catch (err) {
+            console.error("Failed to parse excel file:", err);
+            toastStore.addErrorToast("فشل في قراءة ملف الإكسيل. يرجى التأكد من صيغة الملف (.xlsx أو .csv).");
+        }
+    };
+    reader.readAsArrayBuffer(file);
+};
+
+const executeImport = async () => {
+    const validItems = importRows.value.filter((r) => r.isValid);
+    if (validItems.length === 0) {
+        toastStore.addWarningToast("لا توجد أصناف صالحة للاستيراد");
+        return;
+    }
+
+    isImporting.value = true;
+    try {
+        const payload = validItems.map(item => ({
+            name: item.name,
+            sku: item.sku,
+            categoryName: item.categoryName,
+            sellingPrice: item.sellingPrice,
+            costPrice: item.costPrice,
+            barcode: item.barcode,
+            unitName: item.unitName,
+            conversionFactor: item.conversionFactor,
+            isActive: item.isActive
+        }));
+
+        await productStore.importProducts(payload);
+        showImportDialog.value = false;
+        importFile.value = null;
+        importRows.value = [];
+    } catch (err) {
+        // Handled in store
+    } finally {
+        isImporting.value = false;
+    }
+};
+
+const resetImportState = () => {
+    importFile.value = null;
+    importRows.value = [];
+    if (fileInputRef.value) fileInputRef.value.value = "";
+};
+
+const exportProductsToExcel = () => {
+    const list = filteredProducts.value || productStore.products || [];
+    if (list.length === 0) {
+        toastStore.addWarningToast("لا توجد منتجات لتصديرها");
+        return;
+    }
+
+    const exportData = [];
+    for (const p of list) {
+        const catName = p.category?.name || p.categoryName || "عام";
+        if (p.units && p.units.length > 0) {
+            for (const u of p.units) {
+                exportData.push({
+                    "اسم المنتج": p.name,
+                    "الفئة": catName,
+                    "كود المنتج SKU": p.sku || "",
+                    "اسم الوحدة": u.unitName || u.name || "قطعة",
+                    "معامل التحويل": u.conversionFactor || u.factor || 1,
+                    "سعر البيع": u.sellingPrice ?? u.price ?? p.price ?? 0,
+                    "سعر الشراء": u.costPrice ?? p.costPrice ?? 0,
+                    "الباركود": u.barcode || p.barcode || "",
+                    "الحالة": p.isActive ? "نشط" : "معطل"
+                });
+            }
+        } else {
+            exportData.push({
+                "اسم المنتج": p.name,
+                "الفئة": catName,
+                "كود المنتج SKU": p.sku || "",
+                "اسم الوحدة": p.unit || "قطعة",
+                "معامل التحويل": 1,
+                "سعر البيع": p.price ?? 0,
+                "سعر الشراء": p.costPrice ?? 0,
+                "الباركود": p.barcode || "",
+                "الحالة": p.isActive ? "نشط" : "معطل"
+            });
+        }
+    }
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "قائمة المنتجات");
+    XLSX.writeFile(wb, `المنتجات_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toastStore.addSuccessToast("تم تصدير ملف إكسيل بالمنتجات بنجاح");
+};
 
 // ── Help Drawer ──
 const showHelp = ref(false);
@@ -466,15 +667,21 @@ const viewConversions = async (product) => {
                     <Package :size="26" />
                 </div>
                 <div class="header-text">
-                    <h1 class="products-title">إدارة المنتجات</h1>
-                    <p class="products-subtitle">عرض وإضافة وتعديل بيانات المنتجات والأسعار</p>
+                    <h1 class="products-title">{{ $t('products.title') }}</h1>
+                    <p class="products-subtitle">{{ $t('products.subtitle') }}</p>
                 </div>
             </div>
             <div class="header-actions">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button v-if="canWriteProducts" label="إضافة منتج" @click="openNewProduct" class="add-product-btn">
+                <Button :label="$t('common.exportExcel')" outlined severity="info" @click="exportProductsToExcel" class="export-excel-btn">
+                    <template #icon><Download :size="17" class="me-1" /></template>
+                </Button>
+                <Button v-if="canWriteProducts" :label="$t('common.importExcel')" outlined severity="success" @click="showImportDialog = true" class="import-excel-btn">
+                    <template #icon><FileSpreadsheet :size="17" class="me-1" /></template>
+                </Button>
+                <Button v-if="canWriteProducts" :label="$t('products.addProduct')" @click="openNewProduct" class="add-product-btn">
                     <template #icon><Plus :size="18" /></template>
                 </Button>
             </div>
@@ -499,7 +706,7 @@ const viewConversions = async (product) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ totalProducts }}</span>
-                    <span class="stat-label">إجمالي المنتجات</span>
+                    <span class="stat-label">{{ $t('products.totalProducts') }}</span>
                 </div>
                 <div class="stat-accent Purple"></div>
             </div>
@@ -509,7 +716,7 @@ const viewConversions = async (product) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ activeProducts }}</span>
-                    <span class="stat-label">منتجات نشطة</span>
+                    <span class="stat-label">{{ $t('products.activeProducts') }}</span>
                 </div>
                 <div class="stat-accent green"></div>
             </div>
@@ -519,7 +726,7 @@ const viewConversions = async (product) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ inactiveProducts }}</span>
-                    <span class="stat-label">غير نشطة</span>
+                    <span class="stat-label">{{ $t('products.inactiveProducts') }}</span>
                 </div>
                 <div class="stat-accent red"></div>
             </div>
@@ -529,9 +736,9 @@ const viewConversions = async (product) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ incompleteProducts }}</span>
-                    <span class="stat-label">بيانات ناقصة</span>
+                    <span class="stat-label">{{ $t('products.incompleteProducts') }}</span>
                 </div>
-                <span class="stat-hint">بدون باركود أو سعر</span>
+                <span class="stat-hint">{{ $t('products.missingBarcodeOrPrice') }}</span>
                 <div class="stat-accent orange"></div>
             </div>
         </div>
@@ -557,28 +764,17 @@ const viewConversions = async (product) => {
                     <Search :size="16" class="search-icon" />
                     <InputText
                         v-model="filters.global.value"
-                        placeholder="بحث سريع عن المنتج، الباركود، أو الفئة..."
+                        :placeholder="$t('products.searchPlaceholder')"
                         class="pr-10 pl-4 w-full search-input"
                         autocomplete="off"
                         size="small"
                     />
                 </div>
-                <!-- <div class="status-filter-wrap">
-                    <Select
-                        v-model="statusFilter"
-                        :options="statusOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        placeholder="فلتر الحالة"
-                        class="status-filter-select"
-                        size="small"
-                    />
-                </div> -->
                 <div v-if="canWriteProducts" class="filter-actions">
-                    <Button label="إدارة الفئات" size="small" outlined severity="secondary" @click="openManageCategories">
+                    <Button :label="$t('products.categories')" size="small" outlined severity="secondary" @click="openManageCategories">
                         <template #icon><LayoutGrid :size="14" /></template>
                     </Button>
-                    <Button label="إدارة الوحدات" size="small" outlined severity="secondary" @click="openManageUnits">
+                    <Button :label="$t('products.units')" size="small" outlined severity="secondary" @click="openManageUnits">
                         <template #icon><Layers :size="14" /></template>
                     </Button>
                 </div>
@@ -593,13 +789,12 @@ const viewConversions = async (product) => {
                 :rowsPerPageOptions="[5, 10, 20, 50]"
                 v-model:filters="filters"
                 :globalFilterFields="['name', 'sku', 'barcode', 'category']"
-                emptyMessage="لا توجد منتجات مطابقة للبحث أو الفلتر"
+                :emptyMessage="$t('common.noResults')"
                 stripedRows
                 removableSort
-                scrollable
                 class="products-table"
             >
-                <Column field="name" header="المنتج" sortable style="min-width: 240px">
+                <Column field="name" :header="$t('products.productName')" sortable style="width: 32%">
                     <template #body="{ data }">
                         <div class="product-name-cell">
                             <div class="product-avatar" :class="{ 'is-inactive': !data.isActive }">
@@ -616,7 +811,7 @@ const viewConversions = async (product) => {
                     </template>
                 </Column>
 
-                <Column field="category" header="الفئة" sortable style="min-width: 130px">
+                <Column field="category" :header="$t('products.category')" sortable style="width: 16%">
                     <template #body="{ data }">
                         <span class="category-chip" v-if="data.category">
                             <TagIcon :size="12" />
@@ -626,54 +821,42 @@ const viewConversions = async (product) => {
                     </template>
                 </Column>
 
-                <Column field="costPrice" header="سعر الشراء" sortable style="min-width: 130px">
+                <Column field="sellingPrice" :header="$t('products.sellingAndCostPrice')" sortable style="width: 22%">
                     <template #body="{ data }">
-                        <span class="price-cell cost">{{ data.costPrice?.toFixed(2) || '0.00' }} <small>EGP</small></span>
+                        <div class="flex flex-col">
+                            <span class="price-cell sell font-bold text-xs">{{ data.sellingPrice?.toFixed(2) || '0.00' }} <small>{{ $t('common.currency') }}</small></span>
+                            <span class="text-[11px] text-surface-400 mt-0.5">{{ $t('products.costPrice') }}: {{ data.costPrice?.toFixed(2) || '0.00' }} {{ $t('common.currency') }}</span>
+                        </div>
                     </template>
                 </Column>
 
-                <Column field="sellingPrice" header="سعر البيع" sortable style="min-width: 130px">
-                    <template #body="{ data }">
-                        <span class="price-cell sell">{{ data.sellingPrice?.toFixed(2) || '0.00' }} <small>EGP</small></span>
-                    </template>
-                </Column>
-
-                <Column field="itemDiscount" header="الخصم" sortable style="min-width: 110px">
-                    <template #body="{ data }">
-                        <span v-if="data.itemDiscount > 0" class="discount-badge">
-                            -{{ data.itemDiscount.toFixed(2) }}
-                        </span>
-                        <span v-else class="text-surface-300 dark:text-surface-600 text-sm">—</span>
-                    </template>
-                </Column>
-
-                <Column field="isActive" header="الحالة" sortable style="min-width: 130px">
+                <Column field="isActive" :header="$t('common.status')" sortable style="width: 14%">
                     <template #body="{ data }">
                         <button
                             type="button"
                             class="status-toggle-btn"
                             :class="data.isActive ? 'is-active' : 'is-inactive'"
                             @click="toggleProductStatus(data)"
-                            :title="data.isActive ? 'انقر لتعطيل المنتج' : 'انقر لتفعيل المنتج'"
+                            :title="data.isActive ? $t('common.active') : $t('common.inactive')"
                         >
                             <CheckCircle2 v-if="data.isActive" :size="13" />
                             <XCircle v-else :size="13" />
-                            <span>{{ data.isActive ? 'نشط' : 'غير نشط' }}</span>
+                            <span>{{ data.isActive ? $t('common.active') : $t('common.inactive') }}</span>
                         </button>
                     </template>
                 </Column>
 
-                <Column header="إجراءات" style="min-width: 140px; text-align: center">
+                <Column :header="$t('common.actions')" style="width: 16%; text-align: center">
                     <template #body="{ data }">
-                        <div class="actions-cell">
+                        <div class="actions-cell justify-center">
                             <button class="act-btn act-view" @click="openProductDetails(data)" title="عرض التفاصيل">
-                                <Eye :size="15" />
+                                <Eye :size="14" />
                             </button>
                             <button v-if="canWriteProducts" class="act-btn act-edit" @click="openEditProduct(data)" title="تعديل">
-                                <Pencil :size="15" />
+                                <Pencil :size="14" />
                             </button>
                             <button v-if="canWriteProducts" class="act-btn act-delete" @click="deleteProduct(data)" title="حذف">
-                                <Trash2 :size="15" />
+                                <Trash2 :size="14" />
                             </button>
                         </div>
                     </template>
@@ -1007,6 +1190,127 @@ const viewConversions = async (product) => {
             <template #footer>
                 <div class="dialog-footer">
                     <Button label="إغلاق" outlined severity="secondary" @click="showManageUnitsDialog = false" />
+                </div>
+            </template>
+        </Dialog>
+
+        <!-- ═══ EXCEL IMPORT DIALOG ═══ -->
+        <Dialog
+            v-model:visible="showImportDialog"
+            header="استيراد المنتجات من ملف إكسيل / CSV"
+            :style="{ width: '820px', maxWidth: '95vw' }"
+            modal
+            dismissableMask
+        >
+            <div class="excel-import-dialog-body flex flex-col gap-4">
+                <!-- Hidden file input -->
+                <input
+                    ref="fileInputRef"
+                    type="file"
+                    accept=".xlsx, .xls, .csv"
+                    class="hidden"
+                    @change="handleFileUpload"
+                />
+
+                <!-- Upload Card / Dropzone -->
+                <div
+                    class="import-dropzone border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer"
+                    :class="importFile ? 'border-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20' : 'border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 hover:border-primary-400'"
+                    @click="triggerFileInput"
+                >
+                    <div class="flex flex-col items-center justify-center gap-2">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="importFile ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600' : 'bg-primary-50 dark:bg-primary-950/50 text-primary-600'">
+                            <FileCheck v-if="importFile" :size="28" />
+                            <Upload v-else :size="28" />
+                        </div>
+                        <div v-if="importFile">
+                            <span class="font-bold text-sm text-surface-900 dark:text-surface-100 block">{{ importFile.name }}</span>
+                            <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">تم تحميل وقراءة الملف بنجاح (انقر لتغيير الملف)</span>
+                        </div>
+                        <div v-else>
+                            <span class="font-bold text-sm text-surface-800 dark:text-surface-200 block">انقر لاختيار ملف إكسيل أو اسحبه هنا</span>
+                            <span class="text-xs text-surface-500 mt-1 block">الصيغ المدعومة: Excel (.xlsx, .xls) أو CSV</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Template Download Bar -->
+                <div class="flex items-center justify-between p-3 rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                    <div class="flex items-center gap-2">
+                        <FileSpreadsheet :size="18" class="text-emerald-600 dark:text-emerald-400" />
+                        <span class="text-xs font-bold text-surface-700 dark:text-surface-300">تحميل القالب النموذجي المعتمد:</span>
+                    </div>
+                    <Button label="تحميل قالب إكسيل تجريبي" severity="secondary" size="small" outlined @click="downloadSampleExcel">
+                        <template #icon><Download :size="14" class="me-1" /></template>
+                    </Button>
+                </div>
+
+                <!-- Preview Table & Stats if file loaded -->
+                <div v-if="importRows.length > 0" class="import-preview-section flex flex-col gap-3">
+                    <!-- Stats Strip -->
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 p-2.5 rounded-lg bg-surface-100 dark:bg-surface-800 border text-center">
+                            <span class="text-xs text-surface-500 block">إجمالي الأصناف بالملف</span>
+                            <span class="font-mono font-bold text-sm text-surface-900 dark:text-surface-100">{{ importSummary.total }}</span>
+                        </div>
+                        <div class="flex-1 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-center">
+                            <span class="text-xs text-emerald-700 dark:text-emerald-300 block">جاهز للاستيراد (صالح)</span>
+                            <span class="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">{{ importSummary.valid }}</span>
+                        </div>
+                        <div v-if="importSummary.invalid > 0" class="flex-1 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-center">
+                            <span class="text-xs text-rose-700 dark:text-rose-300 block">أصناف بها نواقص</span>
+                            <span class="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">{{ importSummary.invalid }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Live Preview Sheet Table -->
+                    <div class="max-h-64 overflow-y-auto border border-surface-200 dark:border-surface-700 rounded-xl">
+                        <table class="w-full text-xs text-start">
+                            <thead class="bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 sticky top-0 font-bold border-b border-surface-200">
+                                <tr>
+                                    <th class="p-2 text-start">#</th>
+                                    <th class="p-2 text-start">اسم المنتج</th>
+                                    <th class="p-2 text-start">الفئة</th>
+                                    <th class="p-2 text-start">سعر البيع</th>
+                                    <th class="p-2 text-start">سعر الشراء</th>
+                                    <th class="p-2 text-start">الباركود</th>
+                                    <th class="p-2 text-start">SKU</th>
+                                    <th class="p-2 text-start">الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-surface-100 dark:divide-surface-800">
+                                <tr v-for="row in importRows.slice(0, 50)" :key="row.rowIndex" :class="row.isValid ? '' : 'bg-rose-50/50 dark:bg-rose-950/20'">
+                                    <td class="p-2 font-mono text-surface-400">{{ row.rowIndex }}</td>
+                                    <td class="p-2 font-bold text-surface-900 dark:text-surface-100">{{ row.name || '—' }}</td>
+                                    <td class="p-2 text-surface-600 dark:text-surface-400">{{ row.categoryName }}</td>
+                                    <td class="p-2 font-mono font-bold text-emerald-600">{{ row.sellingPrice.toFixed(2) }}</td>
+                                    <td class="p-2 font-mono text-surface-500">{{ row.costPrice.toFixed(2) }}</td>
+                                    <td class="p-2 font-mono text-surface-500">{{ row.barcode || 'تلقائي' }}</td>
+                                    <td class="p-2 font-mono text-surface-500">{{ row.sku || 'تلقائي' }}</td>
+                                    <td class="p-2">
+                                        <span v-if="row.isValid" class="text-[10px] font-bold text-emerald-600 bg-emerald-100 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded">صالح</span>
+                                        <span v-else class="text-[10px] font-bold text-rose-600 bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 rounded" :title="row.errorMessage">غير صالح</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <span v-if="importRows.length > 50" class="text-[11px] text-surface-400 text-center block">عرض أول 50 صف للمعاينة فقط...</span>
+                </div>
+            </div>
+
+            <template #footer>
+                <div class="flex items-center justify-between w-full">
+                    <Button label="إلغاء" outlined severity="secondary" @click="showImportDialog = false; resetImportState();" />
+                    <Button
+                        :label="`تأكيد الاستيراد (${importSummary.valid} منتج)`"
+                        severity="primary"
+                        :disabled="importSummary.valid === 0"
+                        :loading="isImporting"
+                        @click="executeImport"
+                    >
+                        <template #icon><Check :size="16" class="me-1" /></template>
+                    </Button>
                 </div>
             </template>
         </Dialog>

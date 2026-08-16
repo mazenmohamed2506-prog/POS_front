@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { LayoutDashboard, Package, Warehouse, Receipt, ShoppingCart, RotateCcw, ClipboardList, Clock, Settings, Users, Truck, ClipboardCheck, AlertTriangle, Wallet, Briefcase, Landmark, PieChart, Bell } from "lucide-vue-next";
+import { LayoutDashboard, Package, Warehouse, Receipt, ShoppingCart, RotateCcw, ClipboardList, Clock, Settings, Users, Truck, ClipboardCheck, AlertTriangle, Wallet, Briefcase, Landmark, PieChart, Bell, Crown } from "lucide-vue-next";
 
 export const useBaseStore = defineStore("base", () => {
     // ── State ──
@@ -23,66 +23,77 @@ export const useBaseStore = defineStore("base", () => {
                     nameEn: "Dashboard",
                     icon: LayoutDashboard,
                     to: "/dashboard",
+                    module: "dashboard",
                 },
                 {
                     nameAr: "نقطة البيع",
                     nameEn: "POS",
                     icon: ShoppingCart,
                     to: "/pos",
+                    module: "pos",
                 },
                 {
                     nameAr: "المنتجات",
                     nameEn: "Products",
                     icon: Package,
                     to: "/products",
+                    module: "products",
                 },
                 {
                     nameAr: "المخزون",
                     nameEn: "Inventory",
                     icon: Warehouse,
                     to: "/inventory",
+                    module: "inventory",
                 },
                 {
                     nameAr: "المشتريات",
                     nameEn: "Purchases",
                     icon: Receipt,
                     to: "/purchases",
+                    module: "purchases",
                 },
                 {
                     nameAr: "الموردون",
                     nameEn: "Suppliers",
                     icon: Truck,
                     to: "/suppliers",
+                    module: "suppliers",
                 },
                 {
                     nameAr: "المرتجعات",
                     nameEn: "Returns",
                     icon: RotateCcw,
                     to: "/returns",
+                    module: "returns",
                 },
                 {
                     nameAr: "الطلبات",
                     nameEn: "Orders",
                     icon: ClipboardList,
                     to: "/orders",
+                    module: "orders",
                 },
                 {
                     nameAr: "الجرد",
                     nameEn: "Stock Count",
                     icon: ClipboardCheck,
                     to: "/stock-count",
+                    module: "stock-count",
                 },
                 {
                     nameAr: "التلفيات",
                     nameEn: "Damages",
                     icon: AlertTriangle,
                     to: "/damages",
+                    module: "damages",
                 },
                 {
                     nameAr: "العملاء (ذمم مدينة)",
                     nameEn: "Receivables",
                     icon: Landmark,
                     to: "/receivables",
+                    module: "receivables",
                 },
             ],
         },
@@ -91,52 +102,67 @@ export const useBaseStore = defineStore("base", () => {
             nameEn: "Administration & System",
             items: [
                 {
+                    nameAr: "تراخيص ومزايا المحلات",
+                    nameEn: "System Permissions",
+                    icon: Crown,
+                    to: "/system-permissions",
+                    module: "system-permissions",
+                },
+                {
                     nameAr: "متابعة الورديات",
                     nameEn: "All Shifts",
                     icon: Clock,
                     to: "/shifts",
+                    module: "shifts",
                 },
                 {
                     nameAr: "ورديتي",
                     nameEn: "My Shift",
                     icon: Clock,
                     to: "/my-shift",
+                    module: "shifts",
                 },
                 {
                     nameAr: "المستخدمون والصلاحيات",
                     nameEn: "Users & Permissions",
                     icon: Users,
                     to: "/users",
+                    module: "users",
                 },
                 {
                     nameAr: "الإعدادات",
                     nameEn: "Settings",
                     icon: Settings,
                     to: "/settings",
+                    module: "settings",
                 },
                 {
                     nameAr: "مركز التنبيهات",
                     nameEn: "Notifications Center",
                     icon: Bell,
                     to: "/notifications",
+                    module: "notifications",
                 },
                 {
                     nameAr: "المصروفات",
                     nameEn: "Expenses",
                     icon: Wallet,
                     to: "/expenses",
+                    module: "expenses",
                 },
                 {
                     nameAr: "المرتبات",
                     nameEn: "Payroll",
                     icon: Briefcase,
                     to: "/payroll",
+                    module: "payroll",
                 },
                 {
                     nameAr: "التقارير المالية",
                     nameEn: "Reports",
                     icon: PieChart,
                     to: "/reports",
+                    module: "reports",
                 },
             ],
         },

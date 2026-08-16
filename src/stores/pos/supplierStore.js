@@ -187,6 +187,25 @@ export const useSupplierStore = defineStore("supplier", () => {
     }
 
 
+    async function importSuppliers(items) {
+        loading.value = true;
+        error.value = null;
+        try {
+            const response = await apiPost("/Suppliers/import", { suppliers: items }, false);
+            const data = response.data;
+            toastStore.addSuccessToast(`تم استيراد ${data.totalCreated || items.length} مورد بنجاح`, "استيراد الموردين");
+            await fetchSuppliers();
+            return data;
+        } catch (err) {
+            console.error("Failed to import suppliers:", err);
+            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء استيراد الموردين";
+            toastStore.addErrorToast(detail, "فشل الاستيراد");
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
     return {
         suppliers,
         loading,
@@ -197,6 +216,7 @@ export const useSupplierStore = defineStore("supplier", () => {
         createSupplier,
         updateSupplier,
         deleteSupplier,
+        importSuppliers,
         recordPayment,
     };
 });

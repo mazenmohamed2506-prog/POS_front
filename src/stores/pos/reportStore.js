@@ -42,6 +42,10 @@ export const useReportStore = defineStore("report", () => {
             const cleanParams = {};
             for (const [key, val] of Object.entries(params || {})) {
                 if (val !== null && val !== undefined && val !== "") {
+                    // Ignore DOM events or non-date objects passed accidentally from click handlers
+                    if (typeof val === 'object' && !(val instanceof Date)) {
+                        continue;
+                    }
                     if (key.toLowerCase().includes('startdate')) {
                         cleanParams[key] = formatParamDate(val, false);
                     } else if (key.toLowerCase().includes('enddate')) {

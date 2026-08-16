@@ -1,150 +1,70 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, nextTick } from "vue";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
-import { RotateCcw, Search, HelpCircle, Store, Archive, Trash2, AlertCircle, Info } from "lucide-vue-next";
+import { usePaymentMethodStore } from "@/stores/pos/paymentMethodStore";
+import { useInventoryStore } from "@/stores/pos/inventoryStore";
+import { useDamageStore } from "@/stores/pos/damageStore";
+import {
+    RotateCcw, Search, HelpCircle, Store, Archive, Trash2, AlertCircle,
+    Info, Eye, Printer, Download, RefreshCw, CheckCircle2, ArrowRightLeft,
+    Package, Calendar, DollarSign, Receipt, ShoppingCart, User
+} from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
 const posStore = usePosStore();
 const toastStore = useToastStore();
+const paymentMethodStore = usePaymentMethodStore();
+const inventoryStore = useInventoryStore();
+const damageStore = useDamageStore();
+
+// ── Search & Filter State ──
+const searchQuery = ref("");
+const statusFilter = ref("all"); // 'all' | 'full' | 'partial'
+
+// ── Dialogs State ──
+const showDetailsDialog = ref(false);
+const selectedReturnOrder = ref(null);
+const actionStates = ref({}); // item.id -> { action: 'shelf'|'warehouse'|'damaged', damageReason: '', isDone: false }
+
+const showVoucherModal = ref(false);
+const voucherOrder = ref(null);
+const isPrintingVoucher = ref(false);
 
 // ── Help Drawer ──
 const showHelp = ref(false);
 const returnsHelpSections = [
     {
-        title: 'معالجة عمليات الإرجاع',
+        title: 'سجل المرتجعات وتوجيه المخزون',
         icon: RotateCcw,
         color: '#fef3c7',
         iconColor: '#d97706',
         steps: [
-            { title: 'استدعاء الفاتورة الأصلية', desc: 'البحث برقم الفاتورة لعرض الأصناف القابلة للإرجاع.' },
-            { title: 'تحديد الأصناف والكميات', desc: 'تحديد الأصناف المرتجعة والكمية وتحديد وجهة الإعادة (الرف أو المستودع).' },
-            { title: 'استرداد المبلغ', desc: 'تحديد طريقة رد المبلغ (نقدي، شبكة، أو خصم من الحساب الآجل).' },
+            { title: 'استعراض عمليات الإرجاع', desc: 'تعرض هذه الصفحة تلقائياً كافة الطلبات والفواتير التي تمت إعادتها من نقطة البيع (POS).' },
+            { title: 'توجيه البضاعة المرتجعة', desc: 'يمكنك من زر المعاينة تحديد وجهة كل صنف مرتجع: إبقاؤه على الرف، نقله للمستودع، أو تسجيله كـ تالف وإعدامه.' },
+            { title: 'طباعة سندات الإرجاع', desc: 'طباعة سند استرجاع رسمي للعميل أو كمرجع للمحاسبة والمخازن.' },
         ]
     }
 ];
 const returnsHelpTips = [
-    'فحص السلعة المرتجعة قبل إعادتها للرف يضمن جودة البضائع المعروضة.',
-    'تتحدث المبيعات الصافية آلياً بخصم قيمة المرتجعات من التقرير المالي والوردية.'
+    'تتم عمليات الإرجاع واسترداد المبالغ للعميل مباشرة من شاشة البيع (تبويب المرتجعات).',
+    'عند تسجيل مرتجع كـ تالف، يتم ترحيل الخسارة تلقائياً إلى تقرير التوالف وسجل الأرباح والخسائر.'
 ];
 
-const activeTab = ref("sales"); // 'sales' | 'returns'
-const showReturnDialog = ref(false);
-const selectedOrder = ref(null);
-const returnItems = ref([]);
-const searchQuery = ref("");
-const globalAction = ref("shelf"); // 'shelf' | 'warehouse' | 'damaged'
-
-const damageReasonPresets = [
-    "تالف / مكسور",
-    "منتهي الصلاحية",
-    "عيب تصنيع",
-    "تلف أثناء الشحن",
-    "سبب آخر"
-];
-
-onMounted(() => {
-    posStore.fetchOrders();
+onMounted(async () => {
+    await Promise.all([
+        posStore.fetchOrders(),
+        paymentMethodStore.fetchPaymentMethods('pos_sale'),
+        inventoryStore.fetchInventory()
+    ]);
 });
 
-const openReturnDialog = (order) => {
-    if (order.type === "return" || order.status === "FullyReturned") return;
-    selectedOrder.value = order;
-    globalAction.value = "shelf";
-    returnItems.value = (order.items || []).map((item) => {
-        const retQty = item.returnedQuantity ?? 0;
-        const remQty = item.remainingReturnableQuantity ?? Math.max(0, (item.qty || item.quantity || 0) - retQty);
-        return {
-            ...item,
-            returnedQty: retQty,
-            maxReturnable: remQty,
-            returnQty: 0,
-            action: "shelf", // 'shelf' | 'warehouse' | 'damaged'
-            damageReasonPreset: "تالف / مكسور",
-            customDamageReason: "",
-            notes: "",
-        };
-    });
-    showReturnDialog.value = true;
+const refreshData = async () => {
+    await posStore.fetchOrders();
+    toastStore.addInfoToast("تم تحديث سجل المرتجعات");
 };
 
-const applyGlobalAction = (action) => {
-    globalAction.value = action;
-    returnItems.value.forEach(item => {
-        if (item.maxReturnable > 0) {
-            item.action = action;
-        }
-    });
-};
-
-const getEffectiveDamageReason = (item) => {
-    if (item.damageReasonPreset === "سبب آخر") {
-        return item.customDamageReason.trim();
-    }
-    return item.damageReasonPreset;
-};
-
-const activeReturnItems = computed(() => {
-    return returnItems.value.filter((i) => i.returnQty > 0 && i.returnQty <= i.maxReturnable);
-});
-
-const returnSummary = computed(() => {
-    const active = activeReturnItems.value;
-    const shelfCount = active.filter(i => i.action === 'shelf').length;
-    const warehouseCount = active.filter(i => i.action === 'warehouse').length;
-    const damagedCount = active.filter(i => i.action === 'damaged').length;
-    const totalRefund = active.reduce((sum, i) => sum + (Number(i.returnQty) * Number(i.price)), 0);
-
-    return {
-        totalItems: active.length,
-        shelfCount,
-        warehouseCount,
-        damagedCount,
-        totalRefund
-    };
-});
-
-const handleReturn = async () => {
-    const active = activeReturnItems.value;
-    if (active.length === 0) {
-        toastStore.addWarningToast("يرجى تحديد كمية صنف واحد على الأقل للإرجاع");
-        return;
-    }
-
-    // Validation check for damaged items
-    for (const item of active) {
-        if (item.action === "damaged") {
-            const reason = getEffectiveDamageReason(item);
-            if (!reason) {
-                toastStore.addErrorToast(`يرجى تحديد سبب الإعدام للصنف "${item.name || item.productName}"`);
-                return;
-            }
-        }
-    }
-
-    const itemsToReturn = active.map((i) => {
-        const reason = i.action === "damaged" ? getEffectiveDamageReason(i) : undefined;
-        return {
-            id: i.id,
-            name: i.productName || i.name,
-            qty: Number(i.returnQty),
-            quantity: Number(i.returnQty),
-            productUnitId: i.productUnitId || i.product_unit_id,
-            productId: i.productId || i.product_id,
-            batchId: i.batchId,
-            batchNumber: i.batchNumber,
-            action: i.action,
-            damageReason: reason,
-            reason: reason,
-            notes: i.notes?.trim() || undefined,
-            price: i.price
-        };
-    });
-
-    await posStore.processReturn(selectedOrder.value.id, itemsToReturn);
-    showReturnDialog.value = false;
-};
-
+// ── Helper functions ──
 const formatDate = (dateStr) => {
     if (!dateStr) return "—";
     return new Date(dateStr).toLocaleDateString("ar-EG", {
@@ -160,12 +80,33 @@ const formatCurrency = (val) => {
     }).format(val || 0);
 };
 
-const salesOrders = computed(() => {
-    return posStore.orders.filter(o => o.type !== "return" && o.status !== "FullyReturned");
-});
+const getPaymentMethodLabel = (method, order = null) => {
+    if (order?.paymentMethodName) return order.paymentMethodName;
+    return paymentMethodStore.getLabel(method);
+};
 
+const getOrderReturnedItems = (order) => {
+    if (!order || !order.items) return [];
+    return order.items.filter(i => (i.returnedQuantity || 0) > 0);
+};
+
+const getOrderRefundTotal = (order) => {
+    const retItems = getOrderReturnedItems(order);
+    if (retItems.length === 0) {
+        if (order.status === 'FullyReturned') return order.total || 0;
+        return 0;
+    }
+    return retItems.reduce((sum, item) => {
+        const unitPrice = Number(item.price || item.unitPrice || 0);
+        const itemDiscount = item.quantity > 0 ? (Number(item.discount || 0) / Number(item.quantity)) : 0;
+        const netPrice = Math.max(0, unitPrice - itemDiscount);
+        return sum + (netPrice * Number(item.returnedQuantity || 0));
+    }, 0);
+};
+
+// ── Returned Orders Computed ──
 const returnedOrders = computed(() => {
-    return posStore.orders.filter(o =>
+    return (posStore.orders || []).filter(o =>
         o.type === "return" ||
         o.status === "FullyReturned" ||
         o.status === "PartiallyReturned" ||
@@ -173,373 +114,560 @@ const returnedOrders = computed(() => {
     );
 });
 
-const filteredOrders = computed(() => {
+const filteredReturnedOrders = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
-    const sourceList = activeTab.value === "sales" ? salesOrders.value : returnedOrders.value;
+    let list = returnedOrders.value;
 
-    if (!q) return sourceList;
-    return sourceList.filter((o) =>
+    if (statusFilter.value === "full") {
+        list = list.filter(o => o.status === "FullyReturned");
+    } else if (statusFilter.value === "partial") {
+        list = list.filter(o => o.status === "PartiallyReturned" || (o.items && o.items.some(i => (i.returnedQuantity || 0) > 0 && i.returnedQuantity < i.quantity)));
+    }
+
+    if (!q) return list;
+    return list.filter((o) =>
         (o.orderNumber && o.orderNumber.toLowerCase().includes(q)) ||
-        (o.paymentMethod && o.paymentMethod.toLowerCase().includes(q))
+        (o.cashier && String(o.cashier).toLowerCase().includes(q)) ||
+        (o.items && o.items.some(i => i.name && i.name.toLowerCase().includes(q)))
     );
 });
+
+// ── KPI Summary Stats ──
+const summaryStats = computed(() => {
+    const list = returnedOrders.value;
+    const totalInvoices = list.length;
+    const totalRefund = list.reduce((sum, o) => sum + getOrderRefundTotal(o), 0);
+    const totalUnits = list.reduce((sum, o) => {
+        const items = getOrderReturnedItems(o);
+        return sum + items.reduce((s, i) => s + Number(i.returnedQuantity || 0), 0);
+    }, 0);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayInvoices = list.filter(o => o.date && o.date.startsWith(todayStr)).length;
+
+    return {
+        totalInvoices,
+        totalRefund,
+        totalUnits,
+        todayInvoices
+    };
+});
+
+// ── Details & Stock Action Dialog ──
+const openDetails = (order) => {
+    selectedReturnOrder.value = order;
+    const initialActions = {};
+    (order.items || []).forEach(item => {
+        if ((item.returnedQuantity || 0) > 0) {
+            initialActions[item.id] = {
+                action: 'shelf',
+                damageReason: 'تالف / مكسور',
+                customDamageReason: '',
+                isApplied: false,
+                loading: false
+            };
+        }
+    });
+    actionStates.value = initialActions;
+    showDetailsDialog.value = true;
+};
+
+const applyItemStockAction = async (item) => {
+    const state = actionStates.value[item.id];
+    if (!state) return;
+
+    state.loading = true;
+    try {
+        const prodId = item.productId || item.productUnitId || item.id;
+        const qty = Number(item.returnedQuantity || 0);
+
+        if (state.action === 'warehouse') {
+            await inventoryStore.transferStock(prodId, qty, 'StoreShelf', 'BackWarehouse');
+            toastStore.addSuccessToast(`تم نقل ${qty} قطعة من "${item.name}" إلى المستودع الخلفي بنجاح`);
+            state.isApplied = true;
+        } else if (state.action === 'damaged') {
+            const reason = state.damageReason === 'سبب آخر' ? (state.customDamageReason?.trim() || 'تالف مرتجع') : state.damageReason;
+            await damageStore.addDamage({
+                productId: prodId,
+                quantity: qty,
+                damageReason: reason,
+                notes: `إعدام مرتجع فاتورة رقم ${selectedReturnOrder.value.orderNumber}`
+            });
+            state.isApplied = true;
+        } else {
+            toastStore.addInfoToast(`الصنف "${item.name}" محفوظ على الرف للبيع المباشر`);
+            state.isApplied = true;
+        }
+    } catch (err) {
+        console.error("Failed to apply stock action:", err);
+    } finally {
+        state.loading = false;
+    }
+};
+
+// ── Print Voucher & Export CSV ──
+const openVoucherModal = (order) => {
+    voucherOrder.value = order;
+    showVoucherModal.value = true;
+};
+
+const printVoucher = async () => {
+    document.body.classList.add('printing-receipt');
+    await nextTick();
+    window.print();
+    setTimeout(() => {
+        document.body.classList.remove('printing-receipt');
+    }, 500);
+};
+
+const exportCsv = () => {
+    const items = filteredReturnedOrders.value;
+    if (items.length === 0) return;
+
+    let csvContent = "\uFEFFرقم الفاتورة,التاريخ,الكاشير,طريقة الدفع,الأصناف المرتجعة,إجمالي المبلغ المسترد\n";
+    items.forEach(o => {
+        const orderNo = `"${(o.orderNumber || '').replace(/"/g, '""')}"`;
+        const date = `"${formatDate(o.date).replace(/"/g, '""')}"`;
+        const cashier = `"${(o.cashier || '—').replace(/"/g, '""')}"`;
+        const method = `"${getPaymentMethodLabel(o.paymentMethod, o).replace(/"/g, '""')}"`;
+        const retItems = getOrderReturnedItems(o).map(i => `${i.name} (${i.returnedQuantity})`).join(' - ');
+        const retItemsStr = `"${retItems.replace(/"/g, '""')}"`;
+        const refund = getOrderRefundTotal(o);
+        csvContent += `${orderNo},${date},${cashier},${method},${retItemsStr},${refund}\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `سجل_المرتجعات_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+};
 </script>
 
 <template>
     <div class="returns-page">
-        <!-- Header -->
-        <div class="returns-header">
+        <!-- Page Header -->
+        <div class="returns-header flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <div class="header-icon-wrap">
-                    <RotateCcw :size="28" class="text-primary-500" />
+                    <RotateCcw :size="26" class="text-amber-600 dark:text-amber-400" />
                 </div>
                 <div>
-                    <h1 class="returns-title">المرتجعات</h1>
-                    <p class="returns-subtitle">إرجاع المنتجات المباعة وتحديث المخزون واسترداد المبالغ</p>
+                    <h1 class="returns-title">{{ $t('returns.title') }}</h1>
+                    <p class="returns-subtitle">{{ $t('returns.subtitle') }}</p>
                 </div>
             </div>
-            <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
-                <HelpCircle :size="18" />
-            </button>
+            <div class="flex items-center gap-2">
+                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                    <HelpCircle :size="18" />
+                </button>
+                <Button label="تحديث" outlined severity="secondary" @click="refreshData">
+                    <template #icon><RefreshCw :size="16" class="me-1" /></template>
+                </Button>
+                <Button label="تصدير CSV" outlined severity="secondary" @click="exportCsv" :disabled="filteredReturnedOrders.length === 0">
+                    <template #icon><Download :size="16" class="me-1" /></template>
+                </Button>
+            </div>
         </div>
 
         <!-- Help Drawer -->
         <HelpDrawer
             v-model="showHelp"
-            page-title="إدارة المرتجعات"
-            page-subtitle="معالجة طلبات إرجاع المبيعات واسترداد المبالغ"
+            page-title="إدارة سجل المرتجعات"
+            page-subtitle="معالجة وتوجيه البضاعة المرتجعة وطباعة السندات"
             :page-icon="RotateCcw"
             header-gradient="linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)"
             :sections="returnsHelpSections"
             :tips="returnsHelpTips"
         />
 
-        <!-- Table Container Card -->
-        <div class="returns-card">
-            <!-- Filter & Tabs Bar -->
-            <div class="returns-filter-bar flex-wrap gap-3 flex items-center justify-between">
+        <!-- KPI Summary Cards -->
+        <div class="returns-kpi-grid">
+            <div class="returns-kpi-card">
+                <div class="kpi-icon-circle amber">
+                    <Receipt :size="22" />
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value font-mono">{{ summaryStats.totalInvoices }}</span>
+                    <span class="kpi-label">إجمالي الفواتير المرتجعة</span>
+                </div>
+                <div class="kpi-accent amber"></div>
+            </div>
+
+            <div class="returns-kpi-card">
+                <div class="kpi-icon-circle red">
+                    <DollarSign :size="22" />
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value font-mono">{{ formatCurrency(summaryStats.totalRefund) }}</span>
+                    <span class="kpi-label">إجمالي المبالغ المستردة</span>
+                </div>
+                <div class="kpi-accent red"></div>
+            </div>
+
+            <div class="returns-kpi-card">
+                <div class="kpi-icon-circle blue">
+                    <Package :size="22" />
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value font-mono">{{ summaryStats.totalUnits }} قطعة</span>
+                    <span class="kpi-label">إجمالي الأصناف المسترجعة</span>
+                </div>
+                <div class="kpi-accent blue"></div>
+            </div>
+
+            <div class="returns-kpi-card">
+                <div class="kpi-icon-circle emerald">
+                    <Calendar :size="22" />
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value font-mono">{{ summaryStats.todayInvoices }}</span>
+                    <span class="kpi-label">مرتجعات اليوم</span>
+                </div>
+                <div class="kpi-accent emerald"></div>
+            </div>
+        </div>
+
+        <!-- Main Returns Table Card -->
+        <div class="returns-main-card">
+            <!-- Toolbar -->
+            <div class="returns-toolbar">
                 <div class="flex items-center gap-2">
                     <button
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-1.5"
-                        :class="activeTab === 'sales' ? 'bg-primary-500 text-white shadow-sm' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-300'"
-                        @click="activeTab = 'sales'"
+                        class="status-filter-btn"
+                        :class="{ active: statusFilter === 'all' }"
+                        @click="statusFilter = 'all'"
                     >
-                        <span>طلبيات البيع</span>
-                        <span class="text-xs px-1.5 py-0.5 rounded-full bg-white/20 dark:bg-black/20">{{ salesOrders.length }}</span>
+                        <span>الكل</span>
+                        <span class="badge">{{ returnedOrders.length }}</span>
                     </button>
                     <button
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-1.5"
-                        :class="activeTab === 'returns' ? 'bg-amber-500 text-white shadow-sm' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-300'"
-                        @click="activeTab = 'returns'"
+                        class="status-filter-btn"
+                        :class="{ active: statusFilter === 'full' }"
+                        @click="statusFilter = 'full'"
                     >
-                        <span>سجل المرتجعات</span>
-                        <span class="text-xs px-1.5 py-0.5 rounded-full bg-white/20 dark:bg-black/20">{{ returnedOrders.length }}</span>
+                        <span>مرتجع بالكامل</span>
+                        <span class="badge">{{ returnedOrders.filter(o => o.status === 'FullyReturned').length }}</span>
+                    </button>
+                    <button
+                        class="status-filter-btn"
+                        :class="{ active: statusFilter === 'partial' }"
+                        @click="statusFilter = 'partial'"
+                    >
+                        <span>مرتجع جزئي</span>
+                        <span class="badge">{{ returnedOrders.filter(o => o.status === 'PartiallyReturned' || o.items?.some(i => i.returnedQuantity > 0 && i.returnedQuantity < i.quantity)).length }}</span>
                     </button>
                 </div>
 
-                <div class="relative w-full max-w-xs">
-                    <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400 dark:text-surface-500" />
+                <div class="relative w-full max-w-sm">
+                    <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
                     <InputText
                         v-model="searchQuery"
-                        placeholder="ابحث برقم الطلب..."
+                        placeholder="بحث برقم الفاتورة، الصنف، أو الكاشير..."
                         class="ps-9 w-full"
-                        autocomplete="off"
                         size="small"
                     />
                 </div>
             </div>
 
-            <!-- Orders Table -->
+            <!-- Returns Table -->
             <DataTable
-                :value="filteredOrders"
+                :value="filteredReturnedOrders"
                 :loading="posStore.loading"
                 paginator
                 :rows="10"
-                :rowsPerPageOptions="[10, 15, 25, 50]"
-                emptyMessage="لا توجد طلبات مطابقة"
+                :rowsPerPageOptions="[10, 20, 50]"
                 stripedRows
                 removableSort
-                scrollable
-                class="returns-table"
+                class="clean-returns-datatable"
             >
-                <Column field="orderNumber" header="رقم الطلب" sortable style="min-width: 170px">
+                <template #empty>
+                    <div class="empty-returns-state py-12 text-center">
+                        <div class="empty-icon-wrap mx-auto mb-3">
+                            <RotateCcw :size="48" class="text-surface-300 dark:text-surface-600" />
+                        </div>
+                        <h3 class="text-base font-bold text-surface-800 dark:text-surface-200">لا توجد عمليات إرجاع مسجلة</h3>
+                        <p class="text-xs text-surface-500 max-w-md mx-auto mt-1">
+                            عندما يقوم الكاشير بإرجاع أصناف من فواتير المبيعات عبر شاشة نقطة البيع (POS)، ستظهر الفواتير والأصناف المسترجعة هنا تلقائياً.
+                        </p>
+                    </div>
+                </template>
+
+                <Column field="orderNumber" header="رقم الفاتورة" sortable style="width: 18%">
                     <template #body="{ data }">
-                        <span class="order-number-cell font-mono">{{ data.orderNumber }}</span>
+                        <div class="flex items-center gap-1.5">
+                            <Receipt :size="14" class="text-primary-500 flex-shrink-0" />
+                            <span class="font-mono font-bold text-primary-600 dark:text-primary-400 text-xs">{{ data.orderNumber }}</span>
+                        </div>
                     </template>
                 </Column>
-                <Column field="type" header="النوع / الحالة" style="min-width: 140px">
+
+                <Column field="date" header="التاريخ والكاشير" sortable style="width: 22%">
                     <template #body="{ data }">
-                        <Tag
-                            v-if="data.status === 'FullyReturned'"
-                            value="مرتجع بالكامل"
-                            severity="danger"
-                            class="font-medium"
-                        />
-                        <Tag
-                            v-else-if="data.status === 'PartiallyReturned'"
-                            value="مرتجع جزئي"
-                            severity="warn"
-                            class="font-medium"
-                        />
-                        <Tag
-                            v-else
-                            :value="data.type === 'sale' ? 'طلب بيع' : 'مرتجع'"
-                            :severity="data.type === 'sale' ? 'info' : 'warn'"
-                            class="font-medium"
-                        />
+                        <div class="flex flex-col">
+                            <span class="text-xs font-semibold text-surface-800 dark:text-surface-200">{{ formatDate(data.date) }}</span>
+                            <span class="text-[11px] text-surface-500 flex items-center gap-1 mt-0.5">
+                                <User :size="11" />
+                                {{ data.cashier || 'كاشير عام' }}
+                            </span>
+                        </div>
                     </template>
                 </Column>
-                <Column field="date" header="التاريخ" sortable style="min-width: 180px">
+
+                <Column header="الأصناف المسترجعة" style="width: 25%">
                     <template #body="{ data }">
-                        <span class="text-sm font-medium">{{ formatDate(data.date) }}</span>
-                    </template>
-                </Column>
-                <Column header="عدد الأصناف" style="min-width: 130px">
-                    <template #body="{ data }">
-                        <span class="text-sm font-semibold text-surface-600 dark:text-surface-400">
-                            {{ data.items?.length || 0 }} صنف
-                        </span>
-                    </template>
-                </Column>
-                <Column field="total" header="الإجمالي" sortable style="min-width: 140px">
-                    <template #body="{ data }">
-                        <span class="font-bold text-surface-900 dark:text-surface-50">{{ formatCurrency(data.total) }}</span>
-                    </template>
-                </Column>
-                <Column field="paymentMethod" header="طريقة الدفع" style="min-width: 145px">
-                    <template #body="{ data }">
-                        <Tag
-                            :value="data.paymentMethod === 'cash' ? 'نقدي' : data.paymentMethod === 'card' ? 'بطاقة' : data.paymentMethod || '—'"
-                            :severity="data.paymentMethod === 'cash' ? 'success' : 'primary'"
-                            class="font-medium"
-                        />
-                    </template>
-                </Column>
-                <Column header="إجراء" style="min-width: 140px; text-align: center">
-                    <template #body="{ data }">
-                        <div class="flex justify-center">
-                            <Button
-                                v-if="data.type === 'sale' && data.status !== 'FullyReturned'"
-                                size="small"
-                                label="إرجاع أصناف"
-                                outlined
-                                severity="warn"
-                                @click="openReturnDialog(data)"
+                        <div class="flex flex-wrap gap-1 py-0.5">
+                            <span
+                                v-for="(item, idx) in getOrderReturnedItems(data).slice(0, 2)"
+                                :key="idx"
+                                class="returned-item-tag"
                             >
-                                <template #icon><RotateCcw :size="14" class="me-1" /></template>
+                                <strong>{{ item.name }}</strong> × {{ item.returnedQuantity }}
+                            </span>
+                            <span v-if="getOrderReturnedItems(data).length > 2" class="text-[11px] font-bold text-surface-500 px-1.5 py-0.5 bg-surface-100 dark:bg-surface-800 rounded">
+                                +{{ getOrderReturnedItems(data).length - 2 }} أصناف
+                            </span>
+                            <span v-if="getOrderReturnedItems(data).length === 0" class="text-xs text-surface-400">
+                                استرجاع عام للطلب
+                            </span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="المبلغ وطريقة الدفع" sortable style="width: 20%">
+                    <template #body="{ data }">
+                        <div class="flex flex-col">
+                            <span class="font-mono font-black text-rose-600 dark:text-rose-400 text-sm">
+                                {{ formatCurrency(getOrderRefundTotal(data)) }}
+                            </span>
+                            <span class="text-[11px] text-surface-500 font-semibold">
+                                {{ getPaymentMethodLabel(data.paymentMethod, data) }}
+                            </span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="الإجراءات" style="width: 15%; text-align: center">
+                    <template #body="{ data }">
+                        <div class="flex items-center justify-center gap-1">
+                            <Button
+                                size="small"
+                                label="إدارة"
+                                severity="warn"
+                                outlined
+                                @click="openDetails(data)"
+                                title="معاينة تفاصيل المرتجع وتوجيه البضاعة للرف أو المستودع"
+                            >
+                                <template #icon><Eye :size="13" class="me-1" /></template>
                             </Button>
-                            <Tag v-else-if="data.status === 'FullyReturned'" value="مسترجع بالكامل" severity="secondary" />
-                            <span v-else class="text-sm text-surface-400 font-medium">—</span>
+                            <Button
+                                size="small"
+                                severity="secondary"
+                                text
+                                rounded
+                                @click="openVoucherModal(data)"
+                                title="طباعة سند المرتجع"
+                            >
+                                <template #icon><Printer :size="14" /></template>
+                            </Button>
                         </div>
                     </template>
                 </Column>
             </DataTable>
         </div>
 
-        <!-- Return Dialog -->
+        <!-- ═══ DETAILS & STOCK DISPOSITION DIALOG ═══ -->
         <Dialog
-            v-model:visible="showReturnDialog"
-            header="معالجة مرتجع الفاتورة وتحديد الوجهة"
-            :style="{ width: '760px', maxWidth: '95vw' }"
+            v-model:visible="showDetailsDialog"
+            header="تفاصيل المرتجع وتوجيه المخزون"
+            :style="{ width: '740px', maxWidth: '95vw' }"
             modal
             dismissableMask
         >
-            <div class="return-dialog-content" v-if="selectedOrder">
-                <!-- Order Info Bar -->
-                <div class="return-order-info-card p-3 rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 flex flex-wrap justify-between items-center gap-2">
+            <div class="return-details-dialog" v-if="selectedReturnOrder">
+                <!-- Info Banner -->
+                <div class="details-banner p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 flex flex-wrap justify-between items-center gap-3">
                     <div>
-                        <p class="text-sm text-surface-700 dark:text-surface-300">
-                            طلب بيع رقم: <strong class="text-primary-600 dark:text-primary-400 font-mono text-base ms-1">{{ selectedOrder.orderNumber }}</strong>
-                        </p>
-                        <p class="text-xs text-surface-500 mt-0.5">التاريخ: {{ formatDate(selectedOrder.date) }}</p>
+                        <div class="flex items-center gap-2">
+                            <Receipt :size="18" class="text-amber-600" />
+                            <span class="font-extrabold text-sm text-surface-900 dark:text-surface-100">
+                                فاتورة رقم: <strong class="font-mono text-primary-600">{{ selectedReturnOrder.orderNumber }}</strong>
+                            </span>
+                        </div>
+                        <span class="text-xs text-surface-500 mt-1 block">التاريخ: {{ formatDate(selectedReturnOrder.date) }} · الكاشير: {{ selectedReturnOrder.cashier || 'عام' }}</span>
                     </div>
                     <div class="text-end">
-                        <span class="text-xs text-surface-500 block">إجمالي الفاتورة الأصلي:</span>
-                        <span class="text-sm font-bold text-surface-900 dark:text-surface-100">{{ formatCurrency(selectedOrder.total) }}</span>
+                        <span class="text-xs text-surface-500 block">إجمالي المبلغ المسترد:</span>
+                        <span class="text-base font-black font-mono text-rose-600 dark:text-rose-400">
+                            {{ formatCurrency(getOrderRefundTotal(selectedReturnOrder)) }}
+                        </span>
                     </div>
                 </div>
 
-                <!-- Global Action Preset Bar -->
-                <div class="global-action-bar p-3 rounded-xl bg-surface-50 dark:bg-surface-950 border border-surface-200 dark:border-surface-800 flex flex-wrap items-center justify-between gap-3">
-                    <span class="text-xs font-bold text-surface-700 dark:text-surface-300 flex items-center gap-1.5">
-                        <Info :size="15" class="text-primary-500" />
-                        تطبيـق وجهة الإرجاع لجميع الأصناف:
-                    </span>
-                    <div class="flex items-center gap-1.5">
-                        <button
-                            type="button"
-                            class="px-3 py-1 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 border"
-                            :class="globalAction === 'shelf' ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                            @click="applyGlobalAction('shelf')"
-                        >
-                            <Store :size="13" />
-                            <span>🏪 الرف</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="px-3 py-1 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 border"
-                            :class="globalAction === 'warehouse' ? 'bg-blue-500 text-white border-blue-600 shadow-sm' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                            @click="applyGlobalAction('warehouse')"
-                        >
-                            <Archive :size="13" />
-                            <span>📦 المخزن</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="px-3 py-1 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 border"
-                            :class="globalAction === 'damaged' ? 'bg-rose-500 text-white border-rose-600 shadow-sm' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                            @click="applyGlobalAction('damaged')"
-                        >
-                            <Trash2 :size="13" />
-                            <span>🗑️ إعدام (تالف)</span>
-                        </button>
-                    </div>
-                </div>
+                <!-- Returned Items List & Actions -->
+                <div class="mt-4 space-y-3">
+                    <h4 class="text-xs font-bold text-surface-700 dark:text-surface-300 flex items-center gap-1.5">
+                        <Package :size="15" class="text-primary-500" />
+                        <span>الأصناف المسترجعة وتحديد وجهة التخزين:</span>
+                    </h4>
 
-                <!-- Items Return List -->
-                <div class="return-items-list mt-1 space-y-3 max-h-[380px] overflow-y-auto pe-1">
                     <div
-                        v-for="(item, idx) in returnItems"
-                        :key="idx"
-                        class="return-item-row p-3.5 rounded-xl border transition-all"
-                        :class="[
-                            item.returnQty > 0 
-                                ? (item.action === 'damaged' ? 'border-rose-300 dark:border-rose-900 bg-rose-50/40 dark:bg-rose-950/20' : item.action === 'warehouse' ? 'border-blue-300 dark:border-blue-900 bg-blue-50/40 dark:bg-blue-950/20' : 'border-emerald-300 dark:border-emerald-900 bg-emerald-50/40 dark:bg-emerald-950/20')
-                                : 'border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900',
-                            item.maxReturnable <= 0 ? 'opacity-60 bg-surface-100 dark:bg-surface-950' : ''
-                        ]"
+                        v-for="item in getOrderReturnedItems(selectedReturnOrder)"
+                        :key="item.id"
+                        class="p-3.5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 flex flex-col gap-3"
                     >
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex-1">
-                                <div class="font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2 text-base">
-                                    <span>{{ item.name }}</span>
-                                    <Tag v-if="item.maxReturnable <= 0" value="مسترجع بالكامل" severity="danger" size="small" />
-                                    <Tag v-else-if="item.returnedQty > 0" :value="'تم إرجاع ' + item.returnedQty" severity="warn" size="small" />
-                                </div>
-                                <div class="text-xs text-surface-500 mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                                    <span>السعر: <strong>{{ formatCurrency(item.price) }}</strong></span>
-                                    <span>المباع الأصلي: {{ item.qty }}</span>
-                                    <span v-if="item.returnedQty > 0" class="text-amber-600 font-medium">المرتجع سابقاً: {{ item.returnedQty }}</span>
-                                    <span class="text-emerald-600 dark:text-emerald-400 font-bold">المتاح للإرجاع: {{ item.maxReturnable }}</span>
-                                </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="font-bold text-sm text-surface-900 dark:text-surface-100">{{ item.name }}</span>
+                                <span class="text-xs text-surface-500 block mt-0.5">
+                                    الكمية المباعة: {{ item.quantity }} · <strong class="text-rose-600 font-bold">الكمية المرتجعة: {{ item.returnedQuantity }}</strong>
+                                </span>
                             </div>
-
-                            <div class="w-36">
-                                <InputNumber
-                                    v-if="item.maxReturnable > 0"
-                                    v-model="item.returnQty"
-                                    :min="0"
-                                    :max="item.maxReturnable"
-                                    fluid
-                                    placeholder="0"
-                                    showButtons
-                                    buttonLayout="horizontal"
-                                    :inputStyle="{ textAlign: 'center', fontWeight: 'bold' }"
-                                />
-                                <span v-else class="text-xs font-bold text-danger-500 block text-center">غير متاح للإرجاع</span>
-                            </div>
+                            <span class="font-mono font-bold text-sm text-surface-800 dark:text-surface-200">
+                                {{ formatCurrency((item.price || 0) * (item.returnedQuantity || 0)) }}
+                            </span>
                         </div>
 
-                        <!-- Options for active return items -->
-                        <div v-if="item.returnQty > 0 && item.maxReturnable > 0" class="mt-3 pt-3 border-t border-surface-200 dark:border-surface-800 space-y-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-surface-700 dark:text-surface-300">وجهة هذا الصنف:</span>
-                                <div class="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 border"
-                                        :class="item.action === 'shelf' ? 'bg-emerald-500 text-white border-emerald-600 shadow-xs' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                                        @click="item.action = 'shelf'"
-                                    >
-                                        <Store :size="12" />
-                                        <span>الرف (البيع)</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 border"
-                                        :class="item.action === 'warehouse' ? 'bg-blue-500 text-white border-blue-600 shadow-xs' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                                        @click="item.action = 'warehouse'"
-                                    >
-                                        <Archive :size="12" />
-                                        <span>المخزن</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 border"
-                                        :class="item.action === 'damaged' ? 'bg-rose-500 text-white border-rose-600 shadow-xs' : 'bg-surface-100 text-surface-700 hover:bg-surface-200 border-surface-200 dark:bg-surface-800 dark:text-surface-300 dark:border-surface-700'"
-                                        @click="item.action = 'damaged'"
-                                    >
-                                        <Trash2 :size="12" />
-                                        <span>إعدام (تالف)</span>
-                                    </button>
-                                </div>
+                        <!-- Disposition Destination Selector -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-100 dark:border-surface-800" v-if="actionStates[item.id]">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">وجهة الصنف:</span>
+                                <button
+                                    type="button"
+                                    class="action-pill-btn"
+                                    :class="actionStates[item.id].action === 'shelf' ? 'active-shelf' : ''"
+                                    @click="actionStates[item.id].action = 'shelf'"
+                                >
+                                    <Store :size="13" />
+                                    <span>🏪 الرف (للبيع)</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="action-pill-btn"
+                                    :class="actionStates[item.id].action === 'warehouse' ? 'active-wh' : ''"
+                                    @click="actionStates[item.id].action = 'warehouse'"
+                                >
+                                    <Archive :size="13" />
+                                    <span>📦 المستودع</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="action-pill-btn"
+                                    :class="actionStates[item.id].action === 'damaged' ? 'active-damage' : ''"
+                                    @click="actionStates[item.id].action = 'damaged'"
+                                >
+                                    <Trash2 :size="13" />
+                                    <span>🗑️ تالف (إعدام)</span>
+                                </button>
                             </div>
 
-                            <!-- Damaged Reason Fields -->
-                            <div v-if="item.action === 'damaged'" class="p-2.5 rounded-lg bg-rose-100/60 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 space-y-2 mt-2">
-                                <div class="flex items-center gap-1 text-xs font-bold text-rose-700 dark:text-rose-300">
-                                    <AlertCircle :size="14" />
-                                    <span>سبب الإعدام (مطلوب):</span>
-                                </div>
-                                <div class="flex flex-wrap gap-1.5">
-                                    <button
-                                        v-for="preset in damageReasonPresets"
-                                        :key="preset"
-                                        type="button"
-                                        class="px-2 py-0.5 rounded text-xs font-medium border transition-colors"
-                                        :class="item.damageReasonPreset === preset ? 'bg-rose-600 text-white border-rose-700 font-bold' : 'bg-white text-rose-900 border-rose-200 hover:bg-rose-50 dark:bg-surface-800 dark:text-rose-200 dark:border-rose-800'"
-                                        @click="item.damageReasonPreset = preset"
-                                    >
-                                        {{ preset }}
-                                    </button>
-                                </div>
-
-                                <InputText
-                                    v-if="item.damageReasonPreset === 'سبب آخر'"
-                                    v-model="item.customDamageReason"
-                                    placeholder="اكتب سبب الإعدام بالتفصيل..."
-                                    class="w-full text-xs"
-                                    size="small"
-                                />
-                            </div>
-
-                            <!-- Additional Notes (Optional) -->
-                            <div class="mt-1">
-                                <InputText
-                                    v-model="item.notes"
-                                    placeholder="ملاحظات اختيارية..."
-                                    class="w-full text-xs"
-                                    size="small"
-                                />
-                            </div>
+                            <Button
+                                size="small"
+                                :label="actionStates[item.id].isApplied ? 'تم التوجيه بنجاح' : 'تطبيق التوجيه'"
+                                :severity="actionStates[item.id].isApplied ? 'success' : 'primary'"
+                                :loading="actionStates[item.id].loading"
+                                :disabled="actionStates[item.id].isApplied"
+                                @click="applyItemStockAction(item)"
+                            >
+                                <template #icon>
+                                    <CheckCircle2 v-if="actionStates[item.id].isApplied" :size="14" class="me-1" />
+                                    <ArrowRightLeft v-else :size="14" class="me-1" />
+                                </template>
+                            </Button>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Return Summary Box -->
-                <div v-if="returnSummary.totalItems > 0" class="return-summary-card mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-3 text-xs">
-                        <span class="font-bold text-amber-900 dark:text-amber-200">الملخص:</span>
-                        <span v-if="returnSummary.shelfCount > 0" class="text-emerald-700 dark:text-emerald-300 font-semibold">🏪 للرف: {{ returnSummary.shelfCount }}</span>
-                        <span v-if="returnSummary.warehouseCount > 0" class="text-blue-700 dark:text-blue-300 font-semibold">📦 للمخزن: {{ returnSummary.warehouseCount }}</span>
-                        <span v-if="returnSummary.damagedCount > 0" class="text-rose-700 dark:text-rose-300 font-extrabold">🗑️ توالف: {{ returnSummary.damagedCount }}</span>
-                    </div>
-                    <div class="text-end">
-                        <span class="text-xs text-surface-600 dark:text-surface-400 me-2">إجمالي الاسترداد للمشترين:</span>
-                        <span class="text-base font-extrabold text-amber-700 dark:text-amber-400">{{ formatCurrency(returnSummary.totalRefund) }}</span>
                     </div>
                 </div>
             </div>
+
             <template #footer>
-                <div class="flex gap-2 justify-end w-full">
-                    <Button label="إلغاء" outlined severity="secondary" @click="showReturnDialog = false" />
+                <div class="flex justify-between items-center w-full">
                     <Button
-                        label="تأكيد تنفيذ المرتجع"
-                        severity="warn"
-                        @click="handleReturn"
-                        :loading="posStore.loading"
-                        :disabled="returnSummary.totalItems === 0"
-                    />
+                        label="طباعة سند الإرجاع"
+                        severity="secondary"
+                        outlined
+                        @click="openVoucherModal(selectedReturnOrder); showDetailsDialog = false;"
+                    >
+                        <template #icon><Printer :size="15" class="me-1" /></template>
+                    </Button>
+                    <Button label="إغلاق" severity="secondary" @click="showDetailsDialog = false" />
+                </div>
+            </template>
+        </Dialog>
+
+        <!-- ═══ RETURN VOUCHER PRINT MODAL ═══ -->
+        <Dialog
+            v-model:visible="showVoucherModal"
+            header="سند استرجاع مبيعات"
+            :style="{ width: '420px' }"
+            modal
+            dismissableMask
+        >
+            <div class="receipt-printable-area" v-if="voucherOrder">
+                <div class="receipt-header">
+                    <h2 class="receipt-store-name">{{ posStore.settings.storeName || 'نقطة البيع' }}</h2>
+                    <p class="receipt-subtitle text-rose-600 font-bold">سند استرجاع مبيعات (مرتجع)</p>
+                    <div class="receipt-meta-grid">
+                        <div class="meta-item">
+                            <span class="meta-label">رقم الفاتورة:</span>
+                            <span class="meta-val font-mono font-bold">{{ voucherOrder.orderNumber }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">التاريخ:</span>
+                            <span class="meta-val">{{ formatDate(voucherOrder.date) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="receipt-divider"></div>
+
+                <!-- Returned Items Table -->
+                <table class="receipt-items-table">
+                    <thead>
+                        <tr>
+                            <th class="col-item">الصنف المسترجع</th>
+                            <th class="col-qty">الكمية</th>
+                            <th class="col-price">السعر</th>
+                            <th class="col-total">المسترد</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in getOrderReturnedItems(voucherOrder)" :key="item.id">
+                            <td class="col-item"><span class="item-name">{{ item.name }}</span></td>
+                            <td class="col-qty">{{ item.returnedQuantity }}</td>
+                            <td class="col-price">{{ (item.price || 0).toFixed(2) }}</td>
+                            <td class="col-total">{{ ((item.price || 0) * (item.returnedQuantity || 0)).toFixed(2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="receipt-divider"></div>
+
+                <!-- Financial Totals -->
+                <div class="receipt-summary-box">
+                    <div class="summary-line grand-total text-rose-600">
+                        <span>إجمالي المبلغ المسترد:</span>
+                        <span class="grand-total-val font-mono">{{ formatCurrency(getOrderRefundTotal(voucherOrder)) }}</span>
+                    </div>
+                </div>
+
+                <div class="receipt-divider"></div>
+
+                <!-- Payment Method -->
+                <div class="receipt-footer">
+                    <div class="payment-badge-wrap">
+                        <span class="payment-label">طريقة الاسترداد:</span>
+                        <span class="payment-badge">{{ getPaymentMethodLabel(voucherOrder.paymentMethod, voucherOrder) }}</span>
+                    </div>
+                    <p class="receipt-thanks">سند مرتجع معتمد للنظام المحاسبي</p>
+                </div>
+            </div>
+
+            <template #footer>
+                <div class="flex gap-2 justify-between w-full no-print">
+                    <Button label="إغلاق" outlined severity="secondary" @click="showVoucherModal = false" class="flex-1" />
+                    <Button label="طباعة السند" severity="primary" @click="printVoucher" class="flex-1">
+                        <template #icon><Printer :size="16" class="me-1" /></template>
+                    </Button>
                 </div>
             </template>
         </Dialog>
@@ -551,144 +679,283 @@ const filteredOrders = computed(() => {
     padding: 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.25rem;
     max-width: 1400px;
     margin: 0 auto;
     width: 100%;
 }
 
-@media (max-width: 768px) {
-    .returns-page {
-        padding: 0.75rem;
-        gap: 1rem;
-    }
-}
-
-/* Header */
 .returns-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    flex-wrap: wrap;
-    gap: 1rem;
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 1rem 1.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.dark .returns-header {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
 }
 
 .header-icon-wrap {
+    width: 44px;
+    height: 44px;
+    border-radius: 0.75rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 1rem;
-    background: var(--p-surface-0);
-    border: 1px solid var(--p-surface-200);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    background: #fef3c7;
+    border: 1px solid #fde68a;
 }
-
 .dark .header-icon-wrap {
-    background: var(--p-surface-900);
-    border-color: var(--p-surface-800);
+    background: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.3);
 }
 
 .returns-title {
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-size: 1.25rem;
+    font-weight: 850;
     color: var(--p-surface-900);
     margin: 0;
 }
-
-.dark .returns-title {
-    color: var(--p-surface-0);
-}
+.dark .returns-title { color: var(--p-surface-50); }
 
 .returns-subtitle {
-    font-size: 0.875rem;
+    font-size: 0.8rem;
     color: var(--p-surface-500);
-    margin: 0.125rem 0 0;
+    margin: 0.15rem 0 0;
 }
 
-/* Card Wrapper */
-.returns-card {
-    border-radius: 1rem;
-    border: 1px solid var(--p-surface-200);
-    background: var(--p-surface-0);
-    overflow: hidden;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
-.dark .returns-card {
-    background: var(--p-surface-900);
-    border-color: var(--p-surface-800);
-    box-shadow: none;
-}
-
-.returns-filter-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--p-surface-200);
-    background: var(--p-surface-50);
-}
-
-.dark .returns-filter-bar {
-    border-color: var(--p-surface-800);
-    background: var(--p-surface-950);
-}
-
-.order-number-cell {
-    font-weight: 700;
-    color: var(--p-primary-600);
-    font-size: 0.875rem;
-}
-
-.dark .order-number-cell {
-    color: var(--p-primary-400);
-}
-
-/* Dialog styling */
-.return-dialog-content {
-    display: flex;
-    flex-direction: column;
+/* ── KPI Grid ── */
+.returns-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
     gap: 1rem;
 }
 
-.return-order-info-card {
-    padding: 0.875rem 1rem;
-    border-radius: 0.5rem;
-    background: var(--p-surface-50);
+.returns-kpi-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--p-surface-0);
     border: 1px solid var(--p-surface-200);
-}
-
-.dark .return-order-info-card {
-    background: var(--p-surface-950);
-    border-color: var(--p-surface-850);
-}
-
-.return-items-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    max-height: 250px;
-    overflow-y: auto;
-    padding-inline-end: 0.25rem;
-}
-
-.return-item-row {
+    border-radius: 0.875rem;
+    padding: 1rem 1.25rem;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--p-surface-200);
+    gap: 1rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
-
-.dark .return-item-row {
+.dark .returns-kpi-card {
+    background: var(--p-surface-900);
     border-color: var(--p-surface-800);
 }
 
-.return-item-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
+.kpi-icon-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.kpi-icon-circle.amber { background: #fef3c7; color: #d97706; }
+.kpi-icon-circle.red { background: #fee2e2; color: #dc2626; }
+.kpi-icon-circle.blue { background: #dbeafe; color: #2563eb; }
+.kpi-icon-circle.emerald { background: #d1fae5; color: #059669; }
+
+.dark .kpi-icon-circle.amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+.dark .kpi-icon-circle.red { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+.dark .kpi-icon-circle.blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+.dark .kpi-icon-circle.emerald { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+
+.kpi-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.kpi-value {
+    font-size: 1.25rem;
+    font-weight: 850;
+    color: var(--p-surface-900);
+    line-height: 1.2;
+}
+.dark .kpi-value { color: var(--p-surface-50); }
+
+.kpi-label {
+    font-size: 0.75rem;
+    color: var(--p-surface-500);
+    font-weight: 600;
+}
+
+.kpi-accent {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+}
+.kpi-accent.amber { background: #f59e0b; }
+.kpi-accent.red { background: #ef4444; }
+.kpi-accent.blue { background: #3b82f6; }
+.kpi-accent.emerald { background: #10b981; }
+
+/* ── Main Returns Card ── */
+.returns-main-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.dark .returns-main-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.returns-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+}
+
+.status-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: var(--p-surface-100);
+    color: var(--p-surface-700);
+    border: 1px solid var(--p-surface-200);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.dark .status-filter-btn {
+    background: var(--p-surface-800);
+    color: var(--p-surface-300);
+    border-color: var(--p-surface-700);
+}
+.status-filter-btn.active {
+    background: #f59e0b;
+    color: #ffffff;
+    border-color: #d97706;
+}
+.status-filter-btn .badge {
+    font-size: 0.7rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.1);
+}
+.status-filter-btn.active .badge {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+/* ── Tags & Badges ── */
+.returned-item-tag {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.725rem;
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+.dark .returned-item-tag {
+    background: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.payment-method-chip {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.725rem;
+    font-weight: 700;
+    background: var(--p-surface-100);
+    color: var(--p-surface-800);
+    border: 1px solid var(--p-surface-200);
+}
+.dark .payment-method-chip {
+    background: var(--p-surface-800);
+    color: var(--p-surface-200);
+    border-color: var(--p-surface-700);
+}
+
+.status-tag {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.725rem;
+    font-weight: 800;
+}
+.status-tag.tag-danger {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+.status-tag.tag-warning {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+/* ── Action Pill Buttons in Dialog ── */
+.action-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    font-size: 0.725rem;
+    font-weight: 700;
+    background: var(--p-surface-100);
+    color: var(--p-surface-700);
+    border: 1px solid var(--p-surface-200);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.dark .action-pill-btn {
+    background: var(--p-surface-800);
+    color: var(--p-surface-300);
+    border-color: var(--p-surface-700);
+}
+.action-pill-btn.active-shelf {
+    background: #10b981;
+    color: white;
+    border-color: #059669;
+}
+.action-pill-btn.active-wh {
+    background: #3b82f6;
+    color: white;
+    border-color: #2563eb;
+}
+.action-pill-btn.active-damage {
+    background: #ef4444;
+    color: white;
+    border-color: #dc2626;
+}
+
+@media (max-width: 1024px) {
+    .returns-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .returns-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+    .returns-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 </style>

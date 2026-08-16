@@ -24,7 +24,8 @@ export const useOrderStore = defineStore("order", () => {
             tax: apiOrder.totalTax ?? 0,
             total: apiOrder.finalAmount ?? 0,
             status: apiOrder.status || "Completed",
-            paymentMethod: apiOrder.paymentMethod || "cash",
+            paymentMethod: (apiOrder.paymentMethod || "cash").toLowerCase(),
+            paymentMethodName: apiOrder.paymentMethodName || "",
             cashier: apiOrder.userId || "—",
             type: "sale",
             items: (apiOrder.items || []).map(item => {

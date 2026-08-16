@@ -68,6 +68,7 @@ onMounted(async () => {
     await damageStore.fetchDamageStats();
     if (productStore.products.length === 0) await productStore.fetchProducts();
     if (inventoryStore.inventory.length === 0) await inventoryStore.fetchInventory();
+    generateReport();
 });
 
 const openNewDamage = () => {
@@ -236,15 +237,15 @@ const getReasonLabel = (val) => {
                     <AlertTriangle :size="28" class="text-red-500" />
                 </div>
                 <div>
-                    <h1 class="page-title">التوالف والفاقد</h1>
-                    <p class="page-subtitle">سجل المنتجات التالفة والمفقودة</p>
+                    <h1 class="page-title">{{ $t('damages.title') }}</h1>
+                    <p class="page-subtitle">{{ $t('damages.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button label="تسجيل تالف جديد" @click="openNewDamage" severity="danger">
+                <Button :label="$t('damages.recordDamage')" @click="openNewDamage" severity="danger">
                     <template #icon>
                         <Plus :size="18" />
                     </template>
@@ -264,8 +265,8 @@ const getReasonLabel = (val) => {
 
         <Tabs value="data">
             <TabList>
-                <Tab value="data"><List class="inline-block me-2" :size="16" />سجل التوالف</Tab>
-                <Tab value="report"><FileText class="inline-block me-2" :size="16" />تقرير التوالف</Tab>
+                <Tab value="data"><List class="inline-block me-2" :size="16" />{{ $t('damages.title') }}</Tab>
+                <Tab value="report"><FileText class="inline-block me-2" :size="16" />{{ $t('reports.title') }}</Tab>
             </TabList>
             
             <TabPanels>
@@ -276,7 +277,7 @@ const getReasonLabel = (val) => {
                                 <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
                                 <InputText
                                     v-model="filters.global.value"
-                                    placeholder="بحث في السجل..."
+                                    :placeholder="$t('common.search') + '...'"
                                     class="ps-9 w-full"
                                     size="small"
                                 />
@@ -290,52 +291,41 @@ const getReasonLabel = (val) => {
                             :rows="15"
                             v-model:filters="filters"
                             :globalFilterFields="['productName', 'productSku', 'reason', 'notes', 'createdBy']"
-                            emptyMessage="لا يوجد توالف مسجلة"
+                            :emptyMessage="$t('common.noData')"
                             stripedRows
                             removableSort
                             class="main-table"
                         >
-                            <Column field="damageDate" header="التاريخ" sortable style="min-width: 130px">
-                                <template #body="{ data }">{{ formatDate(data.damageDate) }}</template>
-                            </Column>
-                            <Column field="productSku" header="كود المنتج (SKU)" sortable style="min-width: 120px">
+                            <Column field="damageDate" header="التاريخ والمسؤول" sortable style="width: 20%">
                                 <template #body="{ data }">
-                                    <span class="font-mono text-xs font-bold text-surface-600 dark:text-surface-400">{{ data.productSku }}</span>
+                                    <div class="flex flex-col">
+                                        <span class="text-xs font-bold text-surface-800 dark:text-surface-200">{{ formatDate(data.damageDate) }}</span>
+                                        <span class="text-[11px] text-surface-500 mt-0.5">{{ data.createdBy || 'عام' }}</span>
+                                    </div>
                                 </template>
                             </Column>
-                            <Column field="productName" header="اسم المنتج" sortable style="min-width: 160px">
+                            <Column field="productName" header="المنتج و SKU" sortable style="width: 32%">
                                 <template #body="{ data }">
-                                    <span class="font-bold text-surface-900 dark:text-surface-100">{{ data.productName }}</span>
+                                    <div class="flex flex-col">
+                                        <span class="font-bold text-xs text-surface-900 dark:text-surface-100">{{ data.productName }}</span>
+                                        <span class="font-mono text-[11px] text-surface-500 mt-0.5">{{ data.productSku || '—' }}</span>
+                                    </div>
                                 </template>
                             </Column>
-                            <Column field="quantity" header="الكمية" sortable style="min-width: 90px">
+                            <Column field="quantity" header="الكمية والخسارة" sortable style="width: 24%">
                                 <template #body="{ data }">
-                                    <span class="font-extrabold text-red-600 dark:text-red-400 text-base">{{ data.quantity }}</span>
+                                    <div class="flex flex-col">
+                                        <span class="font-extrabold text-rose-600 dark:text-rose-400 text-sm font-mono">{{ formatCurrency(data.totalLoss) }}</span>
+                                        <span class="text-[11px] text-surface-600 dark:text-surface-400 mt-0.5">الكمية: <strong>{{ data.quantity }}</strong> (تكلفة: {{ formatCurrency(data.costPerUnit) }})</span>
+                                    </div>
                                 </template>
                             </Column>
-                            <Column field="costPerUnit" header="تكلفة القطعة" sortable style="min-width: 110px">
+                            <Column field="reason" header="السبب والملاحظات" style="width: 24%">
                                 <template #body="{ data }">
-                                    <span class="font-medium text-surface-700 dark:text-surface-300">{{ formatCurrency(data.costPerUnit) }}</span>
-                                </template>
-                            </Column>
-                            <Column field="totalLoss" header="إجمالي الخسارة" sortable style="min-width: 120px">
-                                <template #body="{ data }">
-                                    <span class="font-extrabold text-red-600 dark:text-red-400 text-base">{{ formatCurrency(data.totalLoss) }}</span>
-                                </template>
-                            </Column>
-                            <Column field="reason" header="السبب" sortable style="min-width: 120px">
-                                <template #body="{ data }">
-                                    <span class="status-chip status-danger">{{ getReasonLabel(data.reason || data.damageReason) }}</span>
-                                </template>
-                            </Column>
-                            <Column field="notes" header="ملاحظات" style="min-width: 140px">
-                                <template #body="{ data }">
-                                    <span class="text-xs text-surface-500">{{ data.notes || '—' }}</span>
-                                </template>
-                            </Column>
-                            <Column field="createdBy" header="بواسطة" style="min-width: 110px">
-                                <template #body="{ data }">
-                                    <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">{{ data.createdBy || '—' }}</span>
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="status-chip status-danger w-max">{{ getReasonLabel(data.reason || data.damageReason) }}</span>
+                                        <span class="text-[11px] text-surface-500 truncate" :title="data.notes" v-if="data.notes">{{ data.notes }}</span>
+                                    </div>
                                 </template>
                             </Column>
                         </DataTable>

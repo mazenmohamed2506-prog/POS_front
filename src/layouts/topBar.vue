@@ -35,6 +35,8 @@
                 <span class="time-text">{{ currentTime }}</span>
             </div> -->
             <!-- Language Selector -->
+            <LanguageSwitch />
+            <!-- Theme Selector -->
             <ThemeSwitch />
             <!-- Notifications -->
             <NotificationMenu />
@@ -74,11 +76,20 @@
                         </div>
                         <div class="flex flex-col min-w-0">
                             <p class="text-sm font-semibold text-surface-900 dark:text-white truncate">
-                                {{ userFullName || "مستخدم" }}
+                                {{ userFullName || $t('auth.welcome') }}
                             </p>
                         </div>
                     </div>
-                    
+
+                    <!-- Super Admin Console Link -->
+                    <router-link
+                        to="/admin/login"
+                        class="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800 rounded transition-colors text-indigo-600 dark:text-indigo-400 no-underline font-medium text-sm"
+                    >
+                        <Shield class="w-5 h-5" />
+                        <span>{{ $t('nav.superAdmin') }}</span>
+                    </router-link>
+
                     <!-- Logout -->
                     <div
                         @click="logout"
@@ -86,22 +97,24 @@
                     >
                         <LogOut class="w-5 h-5" />
                         <span class="text-sm font-medium">
-                            تسجيل الخروج
+                            {{ $t('auth.logout') }}
                         </span>
                     </div>
                 </div>
             </Popover>
+
 
         </div>
     </div>
 </template>
 
 <script setup>
+import LanguageSwitch from "../components/LanguageSwitch.vue";
 import ThemeSwitch from "../components/themeSwitch.vue";
 import NotificationMenu from "../components/NotificationMenu.vue";
 import Breadcrumb from "../components/Breadcrumb.vue";
 import Popover from "../volt/Popover.vue";
-import { Calendar, Clock, Menu, UserCog, LogOut } from "lucide-vue-next";
+import { Calendar, Clock, Menu, UserCog, LogOut, Shield } from "lucide-vue-next";
 import { useRouter } from "vue-router";
 import { useSidebar } from "./sidebar/useSidebar";
 import { useBaseStore } from "@/stores/base/baseStore";

@@ -103,15 +103,22 @@ apiClient.interceptors.response.use(
             const disableToast = response.config.headers?.disableToast;
 
             if (!disableToast) {
+                const isAr = (localStorage.getItem("selectedLocale") || "ar") === "ar";
                 const msg = response.data?.returnMessage || response.data?.message;
                 const method = response.config.method.toLowerCase();
                 
                 if (method === "post") {
-                    toastStore.addSuccessToast(msg || "تم إضافة وحفظ البيانات بنجاح في النظام", "عملية إضافة ناجحة");
+                    const defaultMsg = isAr ? "تم إضافة وحفظ البيانات بنجاح في النظام" : "Data created and saved successfully";
+                    const title = isAr ? "عملية إضافة ناجحة" : "Created Successfully";
+                    toastStore.addSuccessToast(msg || defaultMsg, title);
                 } else if (method === "put" || method === "patch") {
-                    toastStore.addSuccessToast(msg || "تم تحديث وحفظ التعديلات بنجاح", "عملية تعديل ناجحة");
+                    const defaultMsg = isAr ? "تم تحديث وحفظ التعديلات بنجاح" : "Modifications updated and saved successfully";
+                    const title = isAr ? "عملية تعديل ناجحة" : "Updated Successfully";
+                    toastStore.addSuccessToast(msg || defaultMsg, title);
                 } else if (method === "delete") {
-                    toastStore.addSuccessToast(msg || "تم حذف البيانات وإلغاؤها بنجاح", "عملية حذف ناجحة");
+                    const defaultMsg = isAr ? "تم حذف البيانات وإلغاؤها بنجاح" : "Data deleted successfully";
+                    const title = isAr ? "عملية حذف ناجحة" : "Deleted Successfully";
+                    toastStore.addSuccessToast(msg || defaultMsg, title);
                 }
             }
         }
@@ -120,6 +127,7 @@ apiClient.interceptors.response.use(
     async (error) => {
         const config = error.config;
         const status = error?.response?.status ?? error.status ?? null;
+        const isAr = (localStorage.getItem("selectedLocale") || "ar") === "ar";
 
         // Automatic retry logic for network errors (e.g., ERR_CONNECTION_REFUSED) or 5xx server errors
         const isNetworkOrServerError = !error.response || (status >= 500 && status < 600);
@@ -138,8 +146,8 @@ apiClient.interceptors.response.use(
 
         if (status === 300) {
             const data = error?.response?.data;
-            const msg = data?.detail || data?.message || data?.returnMessage || "تنبيه متعلق بقواعد العمل في النظام";
-            toastStore.addWarningToast(`السبب: ${msg}`, "تنبيه عملي");
+            const msg = data?.detail || data?.message || data?.returnMessage || (isAr ? "تنبيه متعلق بقواعد العمل في النظام" : "Business rule notice");
+            toastStore.addWarningToast(`${isAr ? 'السبب' : 'Reason'}: ${msg}`, isAr ? "تنبيه عملي" : "Notice");
             return Promise.reject(error);
         }
 
@@ -179,16 +187,22 @@ apiClient.interceptors.response.use(
             console.warn("Unauthorized access – redirecting to login");
             window.location.hash = "/login";
         } else if (status === 403) {
-            toastStore.addErrorToast("السبب: ليس لديك الصلاحيات الكافية لتنفيذ هذا الإجراء.", "غير مصرح بالعملية");
+            toastStore.addErrorToast(
+                isAr ? "السبب: ليس لديك الصلاحيات الكافية لتنفيذ هذا الإجراء." : "Reason: You do not have sufficient permissions to perform this action.",
+                isAr ? "غير مصرح بالعملية" : "Forbidden"
+            );
         } else if (status === 404) {
-            toastStore.addErrorToast("السبب: السجل أو الصفحة المطلوبة غير موجودة بالخادم.", "العنصر غير موجود");
+            toastStore.addErrorToast(
+                isAr ? "السبب: السجل أو الصفحة المطلوبة غير موجودة بالخادم." : "Reason: The requested record or page was not found on the server.",
+                isAr ? "العنصر غير موجود" : "Not Found"
+            );
         } else if (status === 400) {
             const data = error?.response?.data;
-            let reasonStr = "خطأ في البيانات المدخلة";
+            let reasonStr = isAr ? "خطأ في البيانات المدخلة" : "Input data validation error";
             if (data) {
                 if (data.errors) {
                     const messages = Object.values(data.errors).flat();
-                    reasonStr = messages.join(' \n ') || 'يرجى مراجعة الحقول والبيانات المدخلة';
+                    reasonStr = messages.join(' \n ') || (isAr ? 'يرجى مراجعة الحقول والبيانات المدخلة' : 'Please check input fields');
                 } else if (data.detail) {
                     reasonStr = data.detail;
                 } else if (data.message) {
@@ -197,12 +211,14 @@ apiClient.interceptors.response.use(
                     reasonStr = data;
                 }
             }
-            toastStore.addErrorToast(`السبب: ${reasonStr}`, "خطأ في مدخلات البيانات");
+            toastStore.addErrorToast(`${isAr ? 'السبب' : 'Reason'}: ${reasonStr}`, isAr ? "خطأ في مدخلات البيانات" : "Validation Error");
         } else {
             const reasonStr = error?.response?.data?.detail 
                 || error?.response?.data?.message 
-                || (error.message === "Network Error" ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "حدث خطأ غير متوقع بالخادم أثناء الإجراء");
-            toastStore.addErrorToast(`السبب: ${reasonStr}`, "خطأ في الاتصال / الخادم");
+                || (error.message === "Network Error" 
+                    ? (isAr ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "Network error, please ensure server is running") 
+                    : (isAr ? "حدث خطأ غير متوقع بالخادم أثناء الإجراء" : "An unexpected server error occurred"));
+            toastStore.addErrorToast(`${isAr ? 'السبب' : 'Reason'}: ${reasonStr}`, isAr ? "خطأ في الاتصال / الخادم" : "Server Error");
         }
         return Promise.reject(error);
     }

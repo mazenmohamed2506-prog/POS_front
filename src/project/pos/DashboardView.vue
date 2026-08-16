@@ -301,15 +301,17 @@ const totalPartiallyPaidPurchases = computed(() => dashboardStore.totalPartially
 const suppliersOutstandingBalances = computed(() => dashboardStore.suppliersOutstandingBalances);
 
 const formatCurrency = (val) => {
-    return new Intl.NumberFormat("ar-EG", {
+    const locale = localStorage.getItem("selectedLocale") || "ar";
+    return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
         style: "currency",
-        currency: posStore.settings.currency || "EGP",
+        currency: posStore.settings?.currency || "EGP",
         minimumFractionDigits: 2,
     }).format(val || 0);
 };
 
 const formatDate = (dateStr) => {
-    return new Date(dateStr).toLocaleDateString("ar-EG", {
+    const locale = localStorage.getItem("selectedLocale") || "ar";
+    return new Date(dateStr).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US", {
         month: "short",
         day: "numeric",
         hour: "2-digit",
@@ -327,14 +329,14 @@ const formatDate = (dateStr) => {
                     <LayoutDashboard :size="28" class="text-primary-500" />
                 </div>
                 <div>
-                    <h1 class="dashboard-title">لوحة التحكم</h1>
-                    <p class="dashboard-subtitle">نظرة عامة على أداء المتجر في الوقت الفعلي</p>
+                    <h1 class="dashboard-title">{{ $t('nav.dashboard') }}</h1>
+                    <p class="dashboard-subtitle">{{ $t('reports.title') }}</p>
                 </div>
             </div>
 
             <!-- Help & Date Filter -->
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
             <div class="filter-control" v-click-outside="() => (showDatePicker = false)">
@@ -355,7 +357,7 @@ const formatDate = (dateStr) => {
                     v-if="isFiltered"
                     class="filter-clear-btn"
                     @click="clearFilter"
-                    title="مسح الفلتر"
+                    :title="$t('common.clearFilter')"
                     id="dashboard-clear-filter-btn"
                 >
                     <X :size="14" />
@@ -366,7 +368,7 @@ const formatDate = (dateStr) => {
                     <div v-if="showDatePicker" class="filter-panel" id="dashboard-filter-panel">
                         <!-- Quick presets -->
                         <div class="filter-section">
-                            <span class="filter-section-label">فترات سريعة</span>
+                            <span class="filter-section-label">{{ $t('reports.dateRange') }}</span>
                             <div class="preset-grid">
                                 <button
                                     v-for="preset in presets"
@@ -384,10 +386,10 @@ const formatDate = (dateStr) => {
 
                         <!-- Custom range -->
                         <div class="filter-section">
-                            <span class="filter-section-label">نطاق مخصص</span>
+                            <span class="filter-section-label">{{ $t('reports.customRange') }}</span>
                             <div class="date-inputs">
                                 <div class="date-input-group">
-                                    <label class="date-input-label">من</label>
+                                    <label class="date-input-label">{{ $t('common.from') }}</label>
                                     <input
                                         id="dashboard-start-date"
                                         type="date"
@@ -397,7 +399,7 @@ const formatDate = (dateStr) => {
                                     />
                                 </div>
                                 <div class="date-input-group">
-                                    <label class="date-input-label">إلى</label>
+                                    <label class="date-input-label">{{ $t('common.to') }}</label>
                                     <input
                                         id="dashboard-end-date"
                                         type="date"
@@ -411,10 +413,10 @@ const formatDate = (dateStr) => {
 
                         <div class="filter-actions">
                             <button class="filter-apply-btn" @click="applyFilter" id="dashboard-apply-filter-btn">
-                                تطبيق
+                                {{ $t('common.filter') }}
                             </button>
                             <button class="filter-reset-btn" @click="clearFilter" id="dashboard-reset-filter-btn">
-                                إعادة تعيين
+                                {{ $t('common.clearFilter') }}
                             </button>
                         </div>
                     </div>
@@ -438,9 +440,9 @@ const formatDate = (dateStr) => {
         <Transition name="fade">
             <div v-if="isFiltered" class="filter-active-banner">
                 <CalendarRange :size="15" class="text-primary-500" />
-                <span>تعرض الإحصائيات للفترة: <strong>{{ filterLabel }}</strong></span>
+                <span>{{ $t('reports.dateRange') }}: <strong>{{ filterLabel }}</strong></span>
                 <button class="filter-banner-clear" @click="clearFilter">
-                    <X :size="13" /> مسح الفلتر
+                    <X :size="13" /> {{ $t('common.clearFilter') }}
                 </button>
                 <div v-if="dashboardStore.isLoading" class="filter-loading-dot"></div>
             </div>
@@ -454,11 +456,11 @@ const formatDate = (dateStr) => {
                     <TrendingUp :size="22" />
                 </div>
                 <div class="kpi-info">
-                    <span class="kpi-label">صافي المبيعات</span>
+                    <span class="kpi-label">{{ $t('common.netTotal') }}</span>
                     <span class="kpi-value">{{ formatCurrency(netSales) }}</span>
                     <span class="kpi-sub text-green-600 dark:text-green-400">
                         <ArrowUpRight :size="14" class="inline" />
-                        {{ salesCount }} عملية بيع
+                        {{ salesCount }}
                     </span>
                 </div>
             </div>
@@ -469,7 +471,7 @@ const formatDate = (dateStr) => {
                     <ShoppingBag :size="22" />
                 </div>
                 <div class="kpi-info">
-                    <span class="kpi-label">المشتريات</span>
+                    <span class="kpi-label">{{ $t('nav.purchases') }}</span>
                     <span class="kpi-value">{{ formatCurrency(purchasesTotal) }}</span>
                     <span class="kpi-sub text-Purple-600 dark:text-Purple-400">
                         {{ purchasesCount }} فاتورة مستلمة

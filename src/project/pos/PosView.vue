@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick, computed } from "vue";
+import { ref, onMounted, onUnmounted, nextTick, computed, watch } from "vue";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { usePaymentMethodStore } from "@/stores/pos/paymentMethodStore";
@@ -25,7 +25,14 @@ const posMode = ref("sell");
 
 // ── Customers state ──
 const customers = ref([]);
-const selectedCustomerId = ref(null);
+const selectedCustomerId = ref(localStorage.getItem("posCustomerId") ? Number(localStorage.getItem("posCustomerId")) : null);
+watch(selectedCustomerId, (val) => {
+    if (val) {
+        localStorage.setItem("posCustomerId", String(val));
+    } else {
+        localStorage.removeItem("posCustomerId");
+    }
+});
 const showAddCustomerDialog = ref(false);
 const newCustomerForm = ref({ name: "", phone: "", notes: "" });
 
@@ -70,15 +77,23 @@ const triggerPrintFlow = async (order) => {
     }
 
     // Fallback: browser print modal
+    document.body.classList.add('printing-receipt');
     await nextTick();
     window.print();
+    setTimeout(() => {
+        document.body.classList.remove('printing-receipt');
+    }, 500);
 };
 
 const printReceipt = async () => {
     if (completedOrder.value) {
         await triggerPrintFlow(completedOrder.value);
     } else {
+        document.body.classList.add('printing-receipt');
         window.print();
+        setTimeout(() => {
+            document.body.classList.remove('printing-receipt');
+        }, 500);
     }
 };
 
@@ -212,14 +227,12 @@ const hasCreditMethod = computed(() => {
 });
 
 const getShortLabel = (pm) => {
-    const codeMap = {
-        'cash': 'نقدي',
-        'card': 'بطاقة',
-        'banktransfer': 'تحويل',
-        'bank_transfer': 'تحويل',
-        'credit': 'آجل'
-    };
-    return codeMap[pm.code.toLowerCase()] || pm.name;
+    return paymentMethodStore.getShortLabel(pm);
+};
+
+const getPaymentMethodLabel = (method, order = null) => {
+    if (order?.paymentMethodName) return order.paymentMethodName;
+    return paymentMethodStore.getLabel(method);
 };
 
 // Categories list computed dynamically
@@ -409,16 +422,33 @@ const openReturnDialog = (order) => {
             ...item,
             returnedQty: retQty,
             maxReturnable: remQty,
-            returnQty: 0,
+            returnQty: remQty > 0 ? remQty : 0,
         };
     });
     showReturnDialog.value = true;
 };
 
+const selectAllReturns = () => {
+    returnItems.value.forEach((item) => {
+        item.returnQty = item.maxReturnable > 0 ? item.maxReturnable : 0;
+    });
+};
+
+const clearAllReturns = () => {
+    returnItems.value.forEach((item) => {
+        item.returnQty = 0;
+    });
+};
+
+const totalReturnQuantity = computed(() => {
+    if (!returnItems.value) return 0;
+    return returnItems.value.reduce((sum, i) => sum + (Number(i.returnQty) || 0), 0);
+});
+
 const handleReturn = async () => {
     const itemsToReturn = returnItems.value
-        .filter((i) => i.returnQty > 0)
-        .map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.returnQty }));
+        .filter((i) => Number(i.returnQty) > 0)
+        .map((i) => ({ id: i.id, name: i.name, price: i.price, qty: Number(i.returnQty) }));
 
     if (itemsToReturn.length === 0) return;
 
@@ -429,7 +459,7 @@ const handleReturn = async () => {
 
 const returnDialogTotal = computed(() => {
     if (!returnItems.value) return 0;
-    return returnItems.value.reduce((sum, i) => sum + (i.price * i.returnQty), 0);
+    return returnItems.value.reduce((sum, i) => sum + ((Number(i.price) || 0) * (Number(i.returnQty) || 0)), 0);
 });
 
 // Format currency
@@ -491,7 +521,7 @@ const getStockClass = (stock) => {
                     <button
                         class="pos-help-btn"
                         @click="showHelp = true"
-                        title="دليل الاستخدام"
+                        :title="$t('common.info')"
                     >
                         <HelpCircle :size="16" />
                     </button>
@@ -499,10 +529,10 @@ const getStockClass = (stock) => {
                         v-if="posStore.cart.length > 0"
                         class="pos-clear-btn"
                         @click="posStore.clearCart()"
-                        title="مسح السلة"
+                        :title="$t('pos.clearCart')"
                     >
                         <XCircle :size="14" />
-                        <span>تفريغ</span>
+                        <span>{{ $t('pos.clearCart') }}</span>
                     </button>
                 </div>
             </div>
@@ -513,8 +543,8 @@ const getStockClass = (stock) => {
                     <div class="cart-empty-icon">
                         <ShoppingCart :size="40" />
                     </div>
-                    <p class="cart-empty-text">السلة فارغة</p>
-                    <p class="cart-empty-hint">اختر منتجات من القائمة لإضافتها</p>
+                    <p class="cart-empty-text">{{ $t('pos.cart') }}</p>
+                    <p class="cart-empty-hint">{{ $t('pos.emptyCart') }}</p>
                 </div>
 
                 <TransitionGroup v-else name="cart-item" tag="div" class="cart-items-list">
@@ -545,7 +575,7 @@ const getStockClass = (stock) => {
                             </template>
                             <span v-else class="cart-item-net">{{ formatCurrency(item.price * item.qty) }}</span>
                         </div>
-                        <button class="cart-item-remove" @click="posStore.removeFromCart(item.id)" title="حذف">
+                        <button class="cart-item-remove" @click="posStore.removeFromCart(item.id)" :title="$t('common.delete')">
                             <Trash2 :size="14" />
                         </button>
                     </div>
@@ -559,11 +589,11 @@ const getStockClass = (stock) => {
                     <div class="flex items-center justify-between mb-1">
                         <label class="text-xs font-bold text-surface-700 dark:text-surface-300 flex items-center gap-1">
                             <User :size="13" class="text-primary-500" />
-                            <span>العميل:</span>
+                            <span>{{ $t('pos.customer') }}:</span>
                         </label>
                         <button class="text-xs text-primary-600 dark:text-primary-400 font-bold hover:underline flex items-center gap-1" @click="showAddCustomerDialog = true">
                             <UserPlus :size="12" />
-                            <span>+ عميل جديد</span>
+                            <span>+ {{ $t('receivables.addCustomer') }}</span>
                         </button>
                     </div>
                     <Select
@@ -571,7 +601,7 @@ const getStockClass = (stock) => {
                         :options="customers"
                         optionLabel="name"
                         optionValue="id"
-                        placeholder="عميل نقدي (عام)"
+                        :placeholder="$t('pos.walkInCustomer')"
                         showClear
                         filter
                         fluid
@@ -582,20 +612,20 @@ const getStockClass = (stock) => {
 
                 <div class="checkout-summary">
                     <div class="summary-row">
-                        <span class="summary-label">المجموع الفرعي</span>
+                        <span class="summary-label">{{ $t('common.subtotal') }}</span>
                         <span class="summary-value">{{ formatCurrency(posStore.cartSubtotal) }}</span>
                     </div>
                     <div class="summary-row" v-if="posStore.cartItemDiscountTotal > 0">
-                        <span class="summary-label discount-label">خصم الأصناف</span>
+                        <span class="summary-label discount-label">{{ $t('common.discount') }}</span>
                         <span class="summary-value discount-value">-{{ formatCurrency(posStore.cartItemDiscountTotal) }}</span>
                     </div>
                     <div class="summary-row">
-                        <span class="summary-label">الضريبة ({{ (posStore.taxRate * 100).toFixed(0) }}%)</span>
+                        <span class="summary-label">{{ $t('common.tax') }} ({{ (posStore.taxRate * 100).toFixed(0) }}%)</span>
                         <span class="summary-value">{{ formatCurrency(posStore.cartTax) }}</span>
                     </div>
                     <div class="summary-divider"></div>
                     <div class="summary-row total-row">
-                        <span class="summary-label total-label">الإجمالي</span>
+                        <span class="summary-label total-label">{{ $t('common.total') }}</span>
                         <span class="summary-value total-value">{{ formatCurrency(posStore.cartTotal) }}</span>
                     </div>
                 </div>
@@ -630,7 +660,7 @@ const getStockClass = (stock) => {
                             class="pay-btn pay-credit"
                             :disabled="posStore.cart.length === 0 || posStore.loading || !posStore.isShiftOpen || !selectedCustomerId"
                             @click="handleCheckout(pm.code)"
-                            :title="!selectedCustomerId ? 'يجب اختيار عميل أولاً' : pm.name"
+                            :title="!selectedCustomerId ? $t('pos.customer') : pm.name"
                         >
                             <Wallet :size="18" />
                             <span class="pay-btn-label">{{ getShortLabel(pm) }}</span>
@@ -638,13 +668,13 @@ const getStockClass = (stock) => {
                         </button>
                     </div>
                     <div v-if="hasCreditMethod && !selectedCustomerId" class="credit-hint">
-                        <span>⚠ اختر عميل لتفعيل البيع الآجل</span>
+                        <span>⚠ {{ $t('pos.receivableCredit') }}</span>
                     </div>
                 </div>
 
                 <div v-if="!posStore.isShiftOpen" class="shift-warning">
                     <AlertTriangle :size="16" />
-                    <span>يجب فتح وردية جديدة لإجراء العمليات</span>
+                    <span>{{ $t('shifts.openShift') }}</span>
                 </div>
             </div>
         </div>
@@ -661,7 +691,7 @@ const getStockClass = (stock) => {
                         @click="posMode = 'sell'"
                     >
                         <ShoppingCart :size="16" />
-                        <span>شاشة البيع</span>
+                        <span>{{ $t('pos.title') }}</span>
                     </button>
                     <button
                         class="mode-btn"
@@ -669,7 +699,7 @@ const getStockClass = (stock) => {
                         @click="posMode = 'returns'"
                     >
                         <RotateCcw :size="16" />
-                        <span>المرتجعات</span>
+                        <span>{{ $t('returns.title') }}</span>
                     </button>
                 </div>
             </div>
@@ -685,7 +715,7 @@ const getStockClass = (stock) => {
                             <InputText
                                 ref="barcodeInputRef"
                                 v-model="searchQuery"
-                                placeholder="بحث بالاسم، الرمز، أو مسح الباركود..."
+                                :placeholder="$t('pos.scanBarcode')"
                                 autocomplete="off"
                                 size="small"
                                 fluid
@@ -701,10 +731,10 @@ const getStockClass = (stock) => {
                         <div class="category-view-header">
                             <div class="category-view-title flex items-center gap-2">
                                 <LayoutGrid :size="20" class="text-primary-500" />
-                                <h3 class="font-extrabold text-base text-surface-800 dark:text-surface-100">فئات المنتجات</h3>
-                                <span class="category-count-badge">{{ categoryCards.length }} فئة</span>
+                                <h3 class="font-extrabold text-base text-surface-800 dark:text-surface-100">{{ $t('products.categories') }}</h3>
+                                <span class="category-count-badge">{{ categoryCards.length }}</span>
                             </div>
-                            <p class="text-xs text-surface-500">اختر فئة لعرض المنتجات التابعة لها في شاشة البيع</p>
+                            <p class="text-xs text-surface-500">{{ $t('pos.quickProducts') }}</p>
                         </div>
 
                         <div class="category-grid">
@@ -889,10 +919,30 @@ const getStockClass = (stock) => {
             dismissableMask
         >
             <div class="return-dialog-content" v-if="selectedOrder">
-                <div class="return-dialog-order-info">
-                    <Receipt :size="16" class="text-primary-500" />
-                    <span>فاتورة رقم: <strong class="font-mono text-surface-900 dark:text-surface-50">{{ selectedOrder.orderNumber }}</strong></span>
-                    <span class="return-dialog-order-date">{{ formatDate(selectedOrder.date) }}</span>
+                <div class="return-dialog-order-info flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <Receipt :size="16" class="text-primary-500" />
+                        <span>فاتورة رقم: <strong class="font-mono text-surface-900 dark:text-surface-50">{{ selectedOrder.orderNumber }}</strong></span>
+                        <span class="return-dialog-order-date">{{ formatDate(selectedOrder.date) }}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            class="px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 transition-all cursor-pointer"
+                            @click="selectAllReturns"
+                            title="تحديد كل الأصناف والكميات المتاحة للإرجاع"
+                        >
+                            تحديد الكل
+                        </button>
+                        <button
+                            type="button"
+                            class="px-2.5 py-1 text-xs font-bold rounded-lg bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-300 border border-surface-300 dark:border-surface-700 transition-all cursor-pointer"
+                            @click="clearAllReturns"
+                            title="تصفير الكميات"
+                        >
+                            تصفير
+                        </button>
+                    </div>
                 </div>
 
                 <div class="return-dialog-items">
@@ -929,9 +979,11 @@ const getStockClass = (stock) => {
                     </div>
                 </div>
 
-                <div class="return-dialog-summary mt-2" v-if="returnDialogTotal > 0">
-                    <span>إجمالي القيمة المستردة:</span>
-                    <span class="return-dialog-summary-total font-mono">{{ formatCurrency(returnDialogTotal) }}</span>
+                <div class="return-dialog-summary mt-2" v-if="totalReturnQuantity > 0">
+                    <div class="flex justify-between items-center w-full">
+                        <span>إجمالي الأصناف المرتجعة: <strong class="text-primary-600 font-bold">{{ totalReturnQuantity }}</strong></span>
+                        <span>إجمالي القيمة المستردة: <strong class="return-dialog-summary-total font-mono text-base font-extrabold text-amber-600 dark:text-amber-400">{{ formatCurrency(returnDialogTotal) }}</strong></span>
+                    </div>
                 </div>
             </div>
             <template #footer>
@@ -942,7 +994,7 @@ const getStockClass = (stock) => {
                         severity="warn"
                         @click="handleReturn"
                         :loading="posStore.loading"
-                        :disabled="returnDialogTotal === 0"
+                        :disabled="totalReturnQuantity <= 0"
                     />
                 </div>
             </template>
@@ -982,61 +1034,83 @@ const getStockClass = (stock) => {
         <Dialog
             v-model:visible="showReceiptModal"
             header="إيصال فاتورة البيع"
-            :style="{ width: '400px' }"
+            :style="{ width: '420px' }"
             modal
             dismissableMask
         >
-            <div class="receipt-printable-area p-4 text-surface-900 bg-white font-mono text-sm leading-tight border border-surface-200 rounded-lg shadow-inner" v-if="completedOrder">
-                <!-- Header -->
-                <div class="text-center pb-3 mb-3 border-b border-dashed border-surface-300">
-                    <h2 class="font-black text-xl text-black">{{ posStore.settings.storeName || 'نقطة البيع' }}</h2>
-                    <p class="text-xs text-surface-600 mt-0.5">فاتورة بيع إلكترونية</p>
-                    <div class="mt-2 text-xs text-surface-600 flex justify-between px-1">
-                        <span>رقم الفاتورة: <strong class="text-black font-bold">{{ completedOrder.orderNumber }}</strong></span>
-                        <span>{{ formatDate(completedOrder.date) }}</span>
-                    </div>
-                </div>
-
-                <!-- Items -->
-                <div class="space-y-2 pb-3 border-b border-dashed border-surface-300 text-xs">
-                    <div v-for="item in completedOrder.items" :key="item.id" class="flex justify-between items-start">
-                        <div>
-                            <div class="font-bold text-black text-sm">{{ item.name }}</div>
-                            <div class="text-surface-500">{{ item.qty }} × {{ formatCurrency(item.price) }}</div>
+            <div class="receipt-printable-area" v-if="completedOrder">
+                <!-- Receipt Header -->
+                <div class="receipt-header">
+                    <h2 class="receipt-store-name">{{ posStore.settings.storeName || 'نقطة البيع' }}</h2>
+                    <p class="receipt-subtitle">فاتورة بيع إلكترونية مبسطة</p>
+                    <div class="receipt-meta-grid">
+                        <div class="meta-item">
+                            <span class="meta-label">رقم الفاتورة:</span>
+                            <span class="meta-val font-mono font-bold">{{ completedOrder.orderNumber }}</span>
                         </div>
-                        <div class="font-bold text-black text-end text-sm">{{ formatCurrency(item.total) }}</div>
+                        <div class="meta-item">
+                            <span class="meta-label">التاريخ:</span>
+                            <span class="meta-val">{{ formatDate(completedOrder.date) }}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Financial Totals -->
-                <div class="py-2.5 border-b border-dashed border-surface-300 text-xs space-y-1.5">
-                    <div class="flex justify-between">
+                <div class="receipt-divider"></div>
+
+                <!-- Receipt Items Table -->
+                <table class="receipt-items-table">
+                    <thead>
+                        <tr>
+                            <th class="col-item">الصنف</th>
+                            <th class="col-qty">الكمية</th>
+                            <th class="col-price">السعر</th>
+                            <th class="col-total">الإجمالي</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in completedOrder.items" :key="item.id">
+                            <td class="col-item">
+                                <span class="item-name">{{ item.name }}</span>
+                            </td>
+                            <td class="col-qty">{{ item.qty }}</td>
+                            <td class="col-price">{{ (item.price || 0).toFixed(2) }}</td>
+                            <td class="col-total">{{ (item.total || 0).toFixed(2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="receipt-divider"></div>
+
+                <!-- Receipt Financial Summary -->
+                <div class="receipt-summary-box">
+                    <div class="summary-line">
                         <span>المجموع الفرعي:</span>
-                        <span>{{ formatCurrency(completedOrder.subtotal) }}</span>
+                        <span class="font-mono">{{ formatCurrency(completedOrder.subtotal) }}</span>
                     </div>
-                    <div class="flex justify-between text-red-600" v-if="completedOrder.discount > 0">
+                    <div class="summary-line text-red-600" v-if="completedOrder.discount > 0">
                         <span>الخصم:</span>
-                        <span>-{{ formatCurrency(completedOrder.discount) }}</span>
+                        <span class="font-mono">-{{ formatCurrency(completedOrder.discount) }}</span>
                     </div>
-                    <div class="flex justify-between">
+                    <div class="summary-line" v-if="completedOrder.tax > 0">
                         <span>الضريبة:</span>
-                        <span>{{ formatCurrency(completedOrder.tax) }}</span>
+                        <span class="font-mono">{{ formatCurrency(completedOrder.tax) }}</span>
                     </div>
-                    <div class="flex justify-between font-extrabold text-base text-black pt-2 border-t border-surface-200">
+                    <div class="receipt-divider my-1"></div>
+                    <div class="summary-line grand-total">
                         <span>الإجمالي الكلي:</span>
-                        <span>{{ formatCurrency(completedOrder.total) }}</span>
+                        <span class="grand-total-val font-mono">{{ formatCurrency(completedOrder.total) }}</span>
                     </div>
                 </div>
 
-                <!-- Payment Info -->
-                <div class="pt-3 text-xs text-center space-y-1">
-                    <p class="font-bold text-surface-800">
-                        طريقة الدفع: 
-                        <span class="text-primary-700 font-extrabold px-2 py-0.5 rounded bg-primary-50 border border-primary-200">
-                            {{ completedOrder.paymentMethod === 'cash' ? 'نقدي (كاش)' : completedOrder.paymentMethod === 'card' ? 'بطاقة بنكية' : 'آجل (حساب عميل)' }}
-                        </span>
-                    </p>
-                    <p class="text-surface-500 text-xs mt-3">شكراً لزيارتكم ونتطلع لخدمتكم دائماً!</p>
+                <div class="receipt-divider"></div>
+
+                <!-- Payment Info & Footer -->
+                <div class="receipt-footer">
+                    <div class="payment-badge-wrap">
+                        <span class="payment-label">طريقة الدفع:</span>
+                        <span class="payment-badge">{{ getPaymentMethodLabel(completedOrder.paymentMethod, completedOrder) }}</span>
+                    </div>
+                    <p class="receipt-thanks">شكراً لزيارتكم ونتطلع لخدمتكم دائماً!</p>
                 </div>
             </div>
             <template #footer>
@@ -2650,5 +2724,134 @@ const getStockClass = (stock) => {
     .checkout-actions {
         flex-direction: column;
     }
+}
+
+/* ══════════════════════════════════════════════
+   THERMAL RECEIPT DESIGN
+   ══════════════════════════════════════════════ */
+.receipt-printable-area {
+    background: #ffffff;
+    color: #000000;
+    font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    border: 1px dashed var(--p-surface-300);
+}
+
+.receipt-header {
+    text-align: center;
+}
+
+.receipt-store-name {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #000000;
+    margin: 0;
+}
+
+.receipt-subtitle {
+    font-size: 0.75rem;
+    color: #4b5563;
+    margin: 0.25rem 0 0.5rem;
+}
+
+.receipt-meta-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: #374151;
+    margin-top: 0.35rem;
+}
+
+.receipt-divider {
+    border-top: 1px dashed #9ca3af;
+    margin: 0.6rem 0;
+}
+
+.receipt-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.775rem;
+}
+
+.receipt-items-table th {
+    font-weight: 700;
+    color: #1f2937;
+    padding: 0.35rem 0;
+    border-bottom: 1px dashed #d1d5db;
+}
+
+.receipt-items-table td {
+    padding: 0.4rem 0;
+    vertical-align: middle;
+}
+
+.col-item { text-align: start; width: 45%; }
+.col-qty { text-align: center; width: 15%; font-weight: 600; }
+.col-price { text-align: end; width: 20%; font-family: monospace; }
+.col-total { text-align: end; width: 20%; font-family: monospace; font-weight: 700; }
+
+.item-name {
+    display: block;
+    font-weight: 600;
+    color: #000000;
+    word-break: break-word;
+}
+
+.receipt-summary-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+}
+
+.summary-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.summary-line.grand-total {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #000000;
+    padding-top: 0.25rem;
+}
+
+.grand-total-val {
+    font-size: 1.15rem;
+    font-weight: 900;
+}
+
+.receipt-footer {
+    text-align: center;
+    padding-top: 0.25rem;
+}
+
+.payment-badge-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.payment-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #111827;
+    border: 1px solid #d1d5db;
+    font-weight: 800;
+}
+
+.receipt-thanks {
+    font-size: 0.725rem;
+    color: #6b7280;
+    margin: 0.5rem 0 0;
 }
 </style>

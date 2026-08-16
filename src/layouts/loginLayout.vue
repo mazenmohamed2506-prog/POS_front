@@ -1,5 +1,11 @@
 <template>
     <div class="login-layout-root">
+        <!-- Floating controls header -->
+        <div class="fixed top-4 end-4 z-50 flex items-center gap-2">
+            <LanguageSwitch />
+            <ThemeSwitch />
+        </div>
+
         <!-- Animated ambient blobs -->
         <div class="blob blob-2" aria-hidden="true"></div>
         <div class="blob blob-3" aria-hidden="true"></div>
@@ -9,7 +15,10 @@
     </div>
 </template>
 
-<script setup></script>
+<script setup>
+import LanguageSwitch from "../components/LanguageSwitch.vue";
+import ThemeSwitch from "../components/themeSwitch.vue";
+</script>
 
 <style scoped>
 .login-layout-root {

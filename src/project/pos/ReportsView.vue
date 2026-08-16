@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, nextTick } from "vue";
+import { ref, computed, nextTick, onMounted } from "vue";
 import { useReportStore } from "@/stores/pos/reportStore";
 import {
     FileBarChart, Printer, Download, HelpCircle, Calendar, DollarSign,
@@ -51,6 +51,11 @@ const generateMonthlyReport = () => {
         endDate: monthlyReportForm.value.endDate
     });
 };
+
+onMounted(() => {
+    generatePnlReport();
+    generateMonthlyReport();
+});
 
 // ── Monthly Report Helpers ──
 const isPrintingMonthly = ref(false);
@@ -176,12 +181,12 @@ const exportMonthlyReportCsv = () => {
                     <FileBarChart :size="28" class="text-indigo-500" />
                 </div>
                 <div>
-                    <h1 class="page-title">التقارير المالية</h1>
-                    <p class="page-subtitle">تقارير الأرباح والخسائر وحالة المتجر</p>
+                    <h1 class="page-title">{{ $t('reports.title') }}</h1>
+                    <p class="page-subtitle">{{ $t('reports.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
             </div>
@@ -199,274 +204,340 @@ const exportMonthlyReportCsv = () => {
 
         <Tabs value="pnl">
             <TabList>
-                <Tab value="pnl"><FileBarChart class="inline-block me-2" :size="16" />تقرير الأرباح والخسائر</Tab>
-                <Tab value="monthly"><Calendar class="inline-block me-2" :size="16" />التقرير المالي الشهري</Tab>
+                <Tab value="pnl"><FileBarChart class="inline-block me-2" :size="16" />{{ $t('reports.pnl') }}</Tab>
+                <Tab value="monthly"><Calendar class="inline-block me-2" :size="16" />{{ $t('reports.monthlyFinancial') }}</Tab>
             </TabList>
             
             <TabPanels>
-                <TabPanel value="pnl" class="px-0 py-4">
-                    <div class="content-card no-print p-4 mb-6">
-                        <div class="flex flex-col md:flex-row items-end gap-4">
-                            <div class="flex-1">
-                                <label class="font-bold block mb-2">من تاريخ</label>
-                                <InputText type="date" v-model="reportForm.startDate" class="w-full" />
+                <TabPanel value="pnl" class="px-0 py-2">
+                    <!-- Clean Executive Report Toolbar -->
+                    <div class="report-toolbar-card no-print mb-4">
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-surface-500">{{ $t('reports.dateRange') }}:</span>
+                                    <InputText type="date" v-model="reportForm.startDate" class="report-date-input" size="small" />
+                                    <span class="text-surface-400 text-xs">{{ $t('common.to') }}</span>
+                                    <InputText type="date" v-model="reportForm.endDate" class="report-date-input" size="small" />
+                                </div>
+                                <Button :label="$t('common.refresh')" @click="generatePnlReport" :loading="reportStore.isLoading" size="small" severity="primary">
+                                    <template #icon><RefreshCw :size="14" class="me-1.5" /></template>
+                                </Button>
                             </div>
-                            <div class="flex-1">
-                                <label class="font-bold block mb-2">إلى تاريخ</label>
-                                <InputText type="date" v-model="reportForm.endDate" class="w-full" />
-                            </div>
-                            <div>
-                                <Button label="إنشاء التقرير" @click="generatePnlReport" :loading="reportStore.isLoading" icon="pi pi-file-excel" />
+
+                            <div v-if="reportStore.profitLossData" class="flex items-center gap-2">
+                                <Button :label="$t('reports.printReport')" severity="secondary" outlined size="small" @click="printReport">
+                                    <template #icon><Printer :size="14" class="me-1.5" /></template>
+                                </Button>
                             </div>
                         </div>
                     </div>
 
                     <!-- Report View -->
-                    <div v-if="reportStore.profitLossData" class="pnl-report-container" id="pnl-report">
-                        <!-- Report Header for Print -->
-                        <div class="print-header">
-                            <h2>تقرير الأرباح والخسائر (P&L)</h2>
-                            <p>الفترة: {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
+                    <div v-if="reportStore.profitLossData" class="report-document-container" id="pnl-report">
+                        <!-- Printable Official Header -->
+                        <div class="print-official-header">
+                            <div class="print-header-content">
+                                <div class="print-header-brand">
+                                    <h2>قائمة الأرباح والخسائر (Income Statement)</h2>
+                                    <p>نظام إدارة نقاط البيع والمستودعات</p>
+                                </div>
+                                <div class="print-header-meta">
+                                    <p><span>الفترة:</span> {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
+                                    <p><span>تاريخ الاستخراج:</span> {{ new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
+                                </div>
+                            </div>
                         </div>
 
-                        <!-- Report Actions -->
-                        <div class="flex justify-end gap-2 mb-4 no-print">
-                            <Button label="طباعة" icon="pi pi-print" outlined severity="secondary" @click="printReport" />
+                        <!-- KPI Summary Strip -->
+                        <div class="report-kpi-grid mb-4">
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي المبيعات</span>
+                                    <div class="kpi-icon-pill green">
+                                        <TrendingUp :size="16" />
+                                    </div>
+                                </div>
+                                <div class="kpi-value-lg text-emerald-600 dark:text-emerald-400">
+                                    {{ formatCurrency(reportStore.profitLossData.totalSales) }}
+                                </div>
+                                <div class="kpi-subtext">إيرادات المبيعات المحققة</div>
+                            </div>
+
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">مجمل الربح (Gross Profit)</span>
+                                    <div class="kpi-icon-pill blue">
+                                        <Layers :size="16" />
+                                    </div>
+                                </div>
+                                <div class="kpi-value-lg text-indigo-600 dark:text-indigo-400">
+                                    {{ formatCurrency(reportStore.profitLossData.grossProfit) }}
+                                </div>
+                                <div class="kpi-subtext">المبيعات بعد خصم تكلفة البضاعة</div>
+                            </div>
+
+                            <div class="report-kpi-card highlight-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">صافي الربح النهائي (Net Profit)</span>
+                                    <div class="kpi-icon-pill" :class="(reportStore.profitLossData.netProfit ?? 0) >= 0 ? 'green' : 'amber'">
+                                        <DollarSign :size="16" />
+                                    </div>
+                                </div>
+                                <div class="kpi-value-lg font-black" :class="(reportStore.profitLossData.netProfit ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
+                                    {{ formatCurrency(reportStore.profitLossData.netProfit) }}
+                                </div>
+                                <div class="kpi-subtext">الربح بعد خصم كافة المصروفات والتوالف</div>
+                            </div>
                         </div>
 
-                        <div class="report-paper">
-                            <!-- Section 1: Income -->
-                            <div class="report-section">
-                                <h3 class="section-title">الإيرادات المباشرة</h3>
-                                <div class="report-row">
-                                    <span>إجمالي المبيعات (Net Sales)</span>
-                                    <span class="font-bold text-green-600">{{ formatCurrency(reportStore.profitLossData.totalSales) }}</span>
+                        <!-- Statement Document Sheet -->
+                        <div class="report-sheet-card">
+                            <div class="report-sheet-header no-print">
+                                <div class="flex items-center gap-2">
+                                    <FileBarChart :size="18" class="text-primary-600" />
+                                    <span class="font-bold text-surface-800 dark:text-surface-200 text-sm">بيان الدخل التفصيلي للأعمال</span>
                                 </div>
                             </div>
 
-                            <!-- Section 2: COGS -->
-                            <div class="report-section">
-                                <h3 class="section-title">تكلفة البضاعة المباعة (COGS)</h3>
-                                <div class="report-row">
-                                    <span>إجمالي تكلفة المبيعات</span>
-                                    <span class="font-bold text-red-500">- {{ formatCurrency(reportStore.profitLossData.totalCogs ?? reportStore.profitLossData.totalCostOfGoodsSold ?? 0) }}</span>
+                            <div class="p-4 sm:p-6 flex flex-col gap-4">
+                                <!-- Group 1: Revenues -->
+                                <div class="pnl-statement-group">
+                                    <div class="pnl-group-title text-emerald-700 dark:text-emerald-400">
+                                        <span>1. الإيرادات والمبيعات</span>
+                                    </div>
+                                    <div class="pnl-row">
+                                        <span class="pnl-row-label">إجمالي إيرادات المبيعات (Net Sales Revenue)</span>
+                                        <span class="pnl-row-value text-emerald-600 font-bold">{{ formatCurrency(reportStore.profitLossData.totalSales) }}</span>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <!-- Gross Profit -->
-                            <div class="report-section total-section">
-                                <div class="report-row">
-                                    <span class="font-black text-lg">مجمل الربح (Gross Profit)</span>
-                                    <span class="font-black text-lg" :class="reportStore.profitLossData.grossProfit >= 0 ? 'text-green-600' : 'text-red-500'">
-                                        {{ formatCurrency(reportStore.profitLossData.grossProfit) }}
-                                    </span>
+                                <!-- Group 2: Cost of Goods Sold -->
+                                <div class="pnl-statement-group">
+                                    <div class="pnl-group-title text-surface-700 dark:text-surface-300">
+                                        <span>2. تكلفة البضاعة المباعة (COGS)</span>
+                                    </div>
+                                    <div class="pnl-row">
+                                        <span class="pnl-row-label">إجمالي تكلفة المبيعات (Cost of Goods Sold)</span>
+                                        <span class="pnl-row-value text-rose-500 font-semibold">- {{ formatCurrency(reportStore.profitLossData.totalCogs ?? reportStore.profitLossData.totalCostOfGoodsSold ?? 0) }}</span>
+                                    </div>
+                                    <div class="pnl-row subtotal">
+                                        <span class="pnl-row-label font-bold text-surface-900 dark:text-surface-100">مجمل الربح (Gross Profit)</span>
+                                        <span class="pnl-row-value font-bold" :class="(reportStore.profitLossData.grossProfit ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-500'">
+                                            {{ formatCurrency(reportStore.profitLossData.grossProfit) }}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <!-- Section 3: Operating Expenses -->
-                            <div class="report-section">
-                                <h3 class="section-title">المصروفات التشغيلية والتوالف</h3>
-                                <div class="report-row indent">
-                                    <span>المصروفات (إيجار، كهرباء، الخ)</span>
-                                    <span class="text-red-500">{{ formatCurrency(reportStore.profitLossData.totalExpenses) }}</span>
+                                <!-- Group 3: Expenses & Loss -->
+                                <div class="pnl-statement-group">
+                                    <div class="pnl-group-title text-amber-700 dark:text-amber-400">
+                                        <span>3. المصروفات التشغيلية والتكاليف الأخرى</span>
+                                    </div>
+                                    <div class="pnl-row indent">
+                                        <span class="pnl-row-label">المصروفات التشغيلية والعمومية (General Expenses)</span>
+                                        <span class="pnl-row-value text-rose-500">- {{ formatCurrency(reportStore.profitLossData.totalExpenses) }}</span>
+                                    </div>
+                                    <div class="pnl-row indent">
+                                        <span class="pnl-row-label">إجمالي رواتب وأجور الموظفين (Payroll)</span>
+                                        <span class="pnl-row-value text-rose-500">- {{ formatCurrency(reportStore.profitLossData.totalSalaries ?? reportStore.profitLossData.totalPayroll ?? 0) }}</span>
+                                    </div>
+                                    <div class="pnl-row indent">
+                                        <span class="pnl-row-label">خسائر التوالف والفاقد بالمخزون (Damages Loss)</span>
+                                        <span class="pnl-row-value text-rose-500">- {{ formatCurrency(reportStore.profitLossData.totalDamagedLoss ?? reportStore.profitLossData.totalDamagesCost ?? 0) }}</span>
+                                    </div>
                                 </div>
-                                <div class="report-row indent">
-                                    <span>رواتب الموظفين (Payroll)</span>
-                                    <span class="text-red-500">{{ formatCurrency(reportStore.profitLossData.totalSalaries ?? reportStore.profitLossData.totalPayroll ?? 0) }}</span>
-                                </div>
-                                <div class="report-row indent">
-                                    <span>قيمة التوالف والفاقد (Damages)</span>
-                                    <span class="text-red-500">{{ formatCurrency(reportStore.profitLossData.totalDamagedLoss ?? reportStore.profitLossData.totalDamagesCost ?? 0) }}</span>
-                                </div>
-                            </div>
 
-                            <!-- Net Profit -->
-                            <div class="report-section final-total-section">
-                                <div class="report-row">
-                                    <span class="font-black text-xl">صافي الربح (Net Profit)</span>
-                                    <span class="font-black text-2xl" :class="reportStore.profitLossData.netProfit >= 0 ? 'text-green-600' : 'text-red-500'">
-                                        {{ formatCurrency(reportStore.profitLossData.netProfit) }}
-                                    </span>
+                                <!-- Final Group: Net Income -->
+                                <div class="pnl-final-box" :class="(reportStore.profitLossData.netProfit ?? 0) >= 0 ? 'profit-box' : 'loss-box'">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex flex-col">
+                                            <span class="text-xs uppercase tracking-wider font-bold opacity-75">صافي الأرباح التشغيلية</span>
+                                            <span class="text-lg font-black">الربح الصافي للفترة (Net Profit / Loss)</span>
+                                        </div>
+                                        <span class="text-2xl font-black">
+                                            {{ formatCurrency(reportStore.profitLossData.netProfit) }}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                     
-                    <div v-else-if="!reportStore.isLoading" class="empty-state">
+                    <div v-else-if="!reportStore.isLoading" class="content-card p-8 text-center border-dashed">
                         <FileBarChart :size="48" class="text-surface-300 mx-auto mb-4" />
                         <p class="text-surface-500">قم بتحديد الفترة الزمنية واضغط على إنشاء التقرير لعرض النتائج.</p>
                     </div>
                 </TabPanel>
 
-                <TabPanel value="monthly" class="px-0 py-4">
-                    <!-- Report Controls Card -->
-                    <div class="content-card no-print p-4 mb-6">
-                        <div class="flex flex-col md:flex-row items-end justify-between gap-4">
-                            <div class="flex flex-col md:flex-row items-end gap-4 flex-1">
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">من تاريخ</label>
-                                    <InputText type="date" v-model="monthlyReportForm.startDate" class="w-full" size="small" />
+                <TabPanel value="monthly" class="px-0 py-2">
+                    <!-- Clean Executive Report Toolbar -->
+                    <div class="report-toolbar-card no-print mb-4">
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-surface-500">الفترة:</span>
+                                    <InputText type="date" v-model="monthlyReportForm.startDate" class="report-date-input" size="small" />
+                                    <span class="text-surface-400 text-xs">إلى</span>
+                                    <InputText type="date" v-model="monthlyReportForm.endDate" class="report-date-input" size="small" />
                                 </div>
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">إلى تاريخ</label>
-                                    <InputText type="date" v-model="monthlyReportForm.endDate" class="w-full" size="small" />
-                                </div>
-                                <Button label="إنشاء التقرير" @click="generateMonthlyReport" :loading="reportStore.isLoading">
-                                    <template #icon><RefreshCw :size="16" class="me-1" /></template>
+                                <Button label="تحديث" @click="generateMonthlyReport" :loading="reportStore.isLoading" size="small" severity="primary">
+                                    <template #icon><RefreshCw :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
                             
-                            <div v-if="reportStore.monthlyFinancialData" class="flex items-center gap-2">
-                                <Button label="طباعة" severity="secondary" outlined size="small" @click="printMonthlyReport">
-                                    <template #icon><Printer :size="16" class="me-1" /></template>
+                            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                                <div class="relative w-full sm:w-64">
+                                    <Search :size="15" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                                    <InputText v-model="monthlySearchQuery" placeholder="بحث بالبند أو الفئة..." class="ps-9 pe-3 w-full" size="small" />
+                                </div>
+                                <Button v-if="reportStore.monthlyFinancialData" label="طباعة" severity="secondary" outlined size="small" @click="printMonthlyReport">
+                                    <template #icon><Printer :size="14" class="me-1.5" /></template>
                                 </Button>
-                                <Button label="تصدير CSV" severity="secondary" outlined size="small" @click="exportMonthlyReportCsv">
-                                    <template #icon><Download :size="16" class="me-1" /></template>
+                                <Button v-if="reportStore.monthlyFinancialData" label="تصدير Excel" severity="secondary" outlined size="small" @click="exportMonthlyReportCsv">
+                                    <template #icon><Download :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
                         </div>
                     </div>
 
-                    <div v-if="reportStore.monthlyFinancialData">
+                    <div v-if="reportStore.monthlyFinancialData" class="report-document-container">
                         <!-- Printable Official Header -->
                         <div class="print-official-header">
                             <div class="print-header-content">
                                 <div class="print-header-brand">
-                                    <h2>التقرير المالي الشهري</h2>
-                                    <p>نظام إدارة المبيعات والمخازن (POS System)</p>
+                                    <h2>التقرير المالي الشامل للأعمال</h2>
+                                    <p>نظام إدارة نقاط البيع والمستودعات</p>
                                 </div>
                                 <div class="print-header-meta">
                                     <p><span>الفترة:</span> {{ monthlyReportForm.startDate }} إلى {{ monthlyReportForm.endDate }}</p>
-                                    <p><span>تاريخ الطباعة:</span> {{ new Date().toLocaleDateString('ar-EG') }}</p>
+                                    <p><span>تاريخ الاستخراج:</span> {{ new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
                                 </div>
                             </div>
                         </div>
 
                         <!-- KPI Summary Cards -->
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-green-500">
-                                <div class="w-10 h-10 rounded-lg bg-green-50 dark:bg-green-950/40 text-green-600 flex items-center justify-center flex-shrink-0">
-                                    <TrendingUp :size="20" />
+                        <div class="report-kpi-grid mb-4">
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي المبيعات</span>
+                                    <div class="kpi-icon-pill green">
+                                        <TrendingUp :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">إجمالي المبيعات</span>
-                                    <span class="text-lg font-bold text-green-600">{{ formatCurrency(monthlyReportSummary.totalSales) }}</span>
+                                <div class="kpi-value-lg text-emerald-600 dark:text-emerald-400">
+                                    {{ formatCurrency(monthlyReportSummary.totalSales) }}
                                 </div>
+                                <div class="kpi-subtext">إيرادات المبيعات</div>
                             </div>
 
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-blue-500">
-                                <div class="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center flex-shrink-0">
-                                    <ShoppingBag :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي المشتريات</span>
+                                    <div class="kpi-icon-pill blue">
+                                        <ShoppingBag :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">إجمالي المشتريات</span>
-                                    <span class="text-lg font-bold text-blue-600">{{ formatCurrency(monthlyReportSummary.totalPurchases) }}</span>
+                                <div class="kpi-value-lg text-indigo-600 dark:text-indigo-400">
+                                    {{ formatCurrency(monthlyReportSummary.totalPurchases) }}
                                 </div>
+                                <div class="kpi-subtext">فواتير الشراء الواردة</div>
                             </div>
 
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-red-500">
-                                <div class="w-10 h-10 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 flex items-center justify-center flex-shrink-0">
-                                    <TrendingDown :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي المصروفات</span>
+                                    <div class="kpi-icon-pill amber">
+                                        <TrendingDown :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">إجمالي المصروفات</span>
-                                    <span class="text-lg font-bold text-red-500">{{ formatCurrency(monthlyReportSummary.totalExpenses) }}</span>
+                                <div class="kpi-value-lg text-rose-600 dark:text-rose-400">
+                                    {{ formatCurrency(monthlyReportSummary.totalExpenses) }}
                                 </div>
+                                <div class="kpi-subtext">المصروفات والرواتب والتوالف</div>
                             </div>
 
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4" :class="monthlyReportSummary.netIncome >= 0 ? 'border-s-emerald-600' : 'border-s-rose-600'">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" :class="monthlyReportSummary.netIncome >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'">
-                                    <DollarSign :size="20" />
+                            <div class="report-kpi-card highlight-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">صافي الدخل</span>
+                                    <div class="kpi-icon-pill" :class="monthlyReportSummary.netIncome >= 0 ? 'green' : 'amber'">
+                                        <DollarSign :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">صافي الدخل</span>
-                                    <span class="text-lg font-bold" :class="monthlyReportSummary.netIncome >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                                        {{ formatCurrency(monthlyReportSummary.netIncome) }}
-                                    </span>
+                                <div class="kpi-value-lg font-black" :class="monthlyReportSummary.netIncome >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
+                                    {{ formatCurrency(monthlyReportSummary.netIncome) }}
                                 </div>
+                                <div class="kpi-subtext">النتيجة المالية للفترة</div>
                             </div>
                         </div>
 
                         <!-- Report DataTable Card -->
-                        <div class="content-card p-4">
-                            <div class="flex justify-between items-center mb-4 no-print">
-                                <div class="relative flex-1 max-w-sm">
-                                    <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
-                                    <InputText v-model="monthlySearchQuery" placeholder="بحث بالشهر أو السنة..." class="ps-9 w-full" size="small" />
+                        <div class="report-sheet-card">
+                            <div class="report-sheet-header no-print">
+                                <div class="flex items-center gap-2">
+                                    <FileText :size="18" class="text-primary-600" />
+                                    <span class="font-bold text-surface-800 dark:text-surface-200 text-sm">بنود التقرير المالي</span>
                                 </div>
+                                <span class="text-xs text-surface-500">عدد البنود: {{ filteredMonthlyReportItems.length }}</span>
                             </div>
 
                             <DataTable
                                 :value="filteredMonthlyReportItems"
                                 :paginator="!isPrintingMonthly"
                                 :rows="isPrintingMonthly ? 999999 : 15"
+                                :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
                                 responsiveLayout="scroll"
+                                class="clean-report-datatable"
                             >
                                 <Column field="category" header="الفئة المالية" sortable style="min-width: 160px">
                                     <template #body="{ data }">
-                                        <span v-if="data.category" class="font-bold text-surface-700 dark:text-surface-300 text-sm">
-                                            {{ data.category }}
-                                        </span>
-                                        <span v-else class="font-bold text-surface-900 dark:text-surface-100">
-                                            {{ data.monthName || data.month || 'الشهر الحالي' }} {{ data.year ? `(${data.year})` : '' }}
+                                        <span class="report-category-pill">
+                                            {{ data.category || data.monthName || 'بند عام' }}
                                         </span>
                                     </template>
                                 </Column>
 
                                 <Column field="item" header="البيان / البند" sortable style="min-width: 220px">
                                     <template #body="{ data }">
-                                        <span v-if="data.item" class="font-semibold text-surface-900 dark:text-surface-100">
-                                            {{ data.item }}
-                                        </span>
-                                        <span v-else class="text-surface-500">
-                                            -
+                                        <span class="text-sm font-semibold text-surface-900 dark:text-surface-100">
+                                            {{ data.item || '-' }}
                                         </span>
                                     </template>
                                 </Column>
 
-                                <Column field="value" header="القيمة المالية" sortable style="min-width: 160px">
+                                <Column field="value" header="القيمة المالية" sortable style="min-width: 150px; text-align: end">
                                     <template #body="{ data }">
-                                        <template v-if="data.item">
-                                            <span v-if="data.type === 'income'" class="font-bold text-green-600">
-                                                {{ formatCurrency(data.value) }}
-                                            </span>
-                                            <span v-else-if="data.type === 'expense' || data.type === 'summary_expense'" class="font-bold text-red-500">
-                                                - {{ formatCurrency(data.value) }}
-                                            </span>
-                                            <span v-else-if="data.type === 'profit'" class="font-black text-emerald-600 text-base">
-                                                {{ formatCurrency(data.value) }}
-                                            </span>
-                                            <span v-else-if="data.type === 'loss'" class="font-black text-rose-600 text-base">
-                                                {{ formatCurrency(data.value) }}
-                                            </span>
-                                            <span v-else class="font-semibold text-surface-800 dark:text-surface-200">
-                                                {{ formatCurrency(data.value) }}
-                                            </span>
-                                        </template>
-                                        <template v-else>
-                                            <span class="font-semibold text-green-600">
-                                                {{ formatCurrency(data.totalSales || data.sales || 0) }}
-                                            </span>
-                                        </template>
+                                        <span v-if="data.type === 'income'" class="font-bold text-emerald-600 text-sm">
+                                            {{ formatCurrency(data.value) }}
+                                        </span>
+                                        <span v-else-if="data.type === 'expense' || data.type === 'summary_expense'" class="font-bold text-rose-500 text-sm">
+                                            - {{ formatCurrency(data.value) }}
+                                        </span>
+                                        <span v-else-if="data.type === 'profit'" class="font-black text-emerald-600 text-base">
+                                            {{ formatCurrency(data.value) }}
+                                        </span>
+                                        <span v-else-if="data.type === 'loss'" class="font-black text-rose-600 text-base">
+                                            {{ formatCurrency(data.value) }}
+                                        </span>
+                                        <span v-else class="font-semibold text-surface-800 dark:text-surface-200 text-sm">
+                                            {{ formatCurrency(data.value) }}
+                                        </span>
                                     </template>
                                 </Column>
 
-                                <Column field="notes" header="التفاصيل والملاحظات" style="min-width: 180px">
+                                <Column field="notes" header="الملاحظات" style="min-width: 180px">
                                     <template #body="{ data }">
-                                        <span v-if="data.notes" class="text-sm text-surface-500 dark:text-surface-400">
-                                            {{ data.notes }}
-                                        </span>
-                                        <span v-else-if="data.netIncome !== undefined" class="font-bold" :class="(data.netIncome ?? data.netProfit ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-500'">
-                                            صافي الدخل: {{ formatCurrency(data.netIncome ?? data.netProfit ?? 0) }}
+                                        <span class="text-xs text-surface-500 dark:text-surface-400">
+                                            {{ data.notes || '—' }}
                                         </span>
                                     </template>
                                 </Column>
                             </DataTable>
                         </div>
                     </div>
-                    <div v-else-if="!reportStore.isLoading" class="empty-state">
+                    <div v-else-if="!reportStore.isLoading" class="content-card p-8 text-center border-dashed">
                         <Calendar :size="48" class="text-surface-300 mx-auto mb-4" />
                         <p class="text-surface-500">قم بتحديد الفترة الزمنية واضغط على إنشاء التقرير لعرض النتائج.</p>
                     </div>
@@ -481,8 +552,8 @@ const exportMonthlyReportCsv = () => {
     padding: 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
-    max-width: 1000px; /* Narrower for reports */
+    gap: 1.25rem;
+    max-width: 1300px;
     margin: 0 auto;
     width: 100%;
 }
@@ -494,21 +565,20 @@ const exportMonthlyReportCsv = () => {
     width: 100%;
     flex-wrap: wrap;
     gap: 1rem;
-    margin-bottom: 0.5rem;
 }
 
 .header-icon-wrap {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 1rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.875rem;
     border: 1px solid var(--p-surface-200);
 }
 
 .page-title {
-    font-size: 1.5rem;
+    font-size: 1.4rem;
     font-weight: 800;
     color: var(--p-surface-900);
     margin: 0;
@@ -516,119 +586,79 @@ const exportMonthlyReportCsv = () => {
 .dark .page-title { color: var(--p-surface-0); }
 
 .page-subtitle {
-    font-size: 0.875rem;
-    color: var(--p-surface-500);
+    font-size: 0.825rem;
+    color: var(--p-surface-450);
     margin: 0.125rem 0 0;
 }
 
-.content-card {
-    border-radius: 1rem;
-    border: 1px solid var(--p-surface-200);
-    background: var(--p-surface-0);
+/* PnL Statement Layout */
+.pnl-statement-group {
+    border-bottom: 1px solid var(--p-surface-150);
+    padding-bottom: 0.75rem;
 }
-.dark .content-card {
-    background: var(--p-surface-900);
-    border-color: var(--p-surface-800);
-}
+.dark .pnl-statement-group { border-color: var(--p-surface-800); }
 
-.empty-state {
-    text-align: center;
-    padding: 4rem 2rem;
-    border: 2px dashed var(--p-surface-200);
-    border-radius: 1rem;
-}
-.dark .empty-state { border-color: var(--p-surface-700); }
-
-/* Report Styles */
-.report-paper {
-    background: var(--p-surface-0);
-    border: 1px solid var(--p-surface-200);
-    border-radius: 0.5rem;
-    padding: 2rem;
-    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
-}
-.dark .report-paper {
-    background: var(--p-surface-900);
-    border-color: var(--p-surface-700);
-}
-
-.report-section {
-    margin-bottom: 1.5rem;
-}
-
-.section-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--p-surface-500);
-    border-bottom: 1px solid var(--p-surface-200);
-    padding-bottom: 0.5rem;
+.pnl-group-title {
+    font-size: 0.85rem;
+    font-weight: 750;
     margin-bottom: 0.5rem;
 }
-.dark .section-title {
-    color: var(--p-surface-400);
-    border-color: var(--p-surface-700);
-}
 
-.report-row {
+.pnl-row {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 0.5rem 0;
-    font-size: 1.05rem;
+    justify-content: space-between;
+    padding: 0.4rem 0.25rem;
+    font-size: 0.9rem;
 }
 
-.report-row.indent {
-    padding-inline-start: 1.5rem;
-    font-size: 0.95rem;
+.pnl-row.indent {
+    padding-inline-start: 1rem;
+    font-size: 0.85rem;
     color: var(--p-surface-600);
 }
-.dark .report-row.indent { color: var(--p-surface-300); }
+.dark .pnl-row.indent { color: var(--p-surface-350); }
 
-.total-section {
+.pnl-row.subtotal {
     background: var(--p-surface-50);
-    padding: 1rem;
     border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin-top: 0.25rem;
 }
-.dark .total-section { background: var(--p-surface-800); }
+.dark .pnl-row.subtotal { background: var(--p-surface-800); }
 
-.final-total-section {
-    background: var(--p-surface-100);
-    padding: 1.5rem;
-    border-radius: 0.5rem;
-    border-top: 2px solid var(--p-surface-300);
+.pnl-final-box {
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    margin-top: 0.5rem;
 }
-.dark .final-total-section { 
-    background: var(--p-surface-800);
-    border-color: var(--p-surface-600);
+.pnl-final-box.profit-box {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+.dark .pnl-final-box.profit-box {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.3);
+    color: #34d399;
+}
+.pnl-final-box.loss-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+.dark .pnl-final-box.loss-box {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #f87171;
 }
 
-.print-header {
-    display: none;
-    text-align: center;
-    margin-bottom: 2rem;
-}
-
-/* Print Styles */
 @media print {
     .no-print {
         display: none !important;
     }
     .reports-page {
-        padding: 0;
-    }
-    .report-paper {
-        border: none;
-        box-shadow: none;
-        padding: 0;
-        background: transparent !important;
-        color: #000 !important;
-    }
-    .print-header {
-        display: block;
-    }
-    .total-section, .final-total-section {
-        background: transparent !important;
-        border: 1px solid #000;
+        padding: 0 !important;
     }
 }
 </style>

@@ -3,7 +3,8 @@ import { ref, onMounted, computed } from "vue";
 import { useUserStore } from "@/stores/pos/userStore";
 import {
     Users, Plus, Pencil, Trash2, Search, HelpCircle, Shield,
-    ShieldCheck, ShieldAlert, ToggleLeft, ToggleRight, Check
+    ShieldCheck, ShieldAlert, ToggleLeft, ToggleRight, Check,
+    Store, Lock, AlertCircle, UserCheck
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 import { useToastStore } from "@/stores/base/toastStore";
@@ -14,29 +15,28 @@ const userStore = useUserStore();
 const showHelp = ref(false);
 const usersHelpSections = [
     {
-        title: "إدارة حسابات المستخدمين",
+        title: "إدارة حسابات موظفي المحل",
         icon: Users,
         color: "#dbeafe",
         iconColor: "#2563eb",
         steps: [
-            { title: "إضافة حساب جديد", desc: "إدخال اسم المستخدم، كلمة السر، وتحديد الدور الوظيفي (مدير / كاشير)." },
-            { title: "تفعيل وإيقاف الحسابات", desc: "تغيير حالة الحساب (نشط / معطل) لمنع الدخول دون حذف الحساب." },
+            { title: "إضافة حساب جديد", desc: "إدخال اسم المستخدم، كلمة السر، وتحديد الدور الوظيفي للموظف (كاشير، مدير...)." },
+            { title: "تفعيل وإيقاف الحسابات", desc: "تغيير حالة الحساب (نشط / معطل) للتحكم بدخول الموظف دون حذف حسابه." },
         ],
     },
     {
-        title: "تخصيص صلاحيات الأدوار",
+        title: "تخصيص صلاحيات الموظفين",
         icon: Shield,
         color: "#fef3c7",
         iconColor: "#d97706",
         steps: [
-            { title: "تعيين صلاحيات الشاشات", desc: "تحديد الصفحات المسموح لكل دور الوصول إليها من جدول الصلاحيات." },
-            { title: "تطبيق التغيرات التلقائي", desc: "أي تعديل في صلاحيات الدور ينعكس فوراً على كل الموظفين المرتبطين به." },
+            { title: "تحديد صلاحيات الموظف", desc: "اختر الدور الوظيفي للموظف وقم بتحديد الصفحات المسموح له بدخولها." },
+            { title: "النطاق المتاح للمحل", desc: "يمكنك فقط إعطاء الموظفين صفحات من المزايا المتاحة والمصرح بها لمحلّك من Super Admin." },
         ],
     }
 ];
 const usersHelpTips = [
-    "صلاحيات حساب المدير كاملة ويجب حمايتها بكلمة مرور قوية.",
-    "تغيير صلاحيات أي دور يؤثر آلياً على كافة مستخدمي هذا الدور بالنظام.",
+    "مدير المحل يستطيع منح الصلاحيات للموظفين فقط من الميز المفعلة لمحلّه.",
 ];
 // ── Tab State ──
 const activeTab = ref(0);
@@ -73,8 +73,23 @@ const selectedRole = computed(() => {
     return userStore.roles.find(r => r.id === selectedRoleId.value) || null;
 });
 
+// Main Owner / Admin Role for the Market
+const marketOwnerRole = computed(() => {
+    return userStore.roles.find(r => r.name.toLowerCase() === 'admin' || r.name.toLowerCase() === 'manager') || userStore.roles[0];
+});
+
+// Page IDs allowed for the Market (derived from Admin/Manager role)
+const marketAllowedPageIds = computed(() => {
+    if (!marketOwnerRole.value || !marketOwnerRole.value.pages) return userStore.allPages.map(p => p.id);
+    return marketOwnerRole.value.pages.map(p => p.id);
+});
+
+const isPageLockedInMarket = (pageId) => {
+    return !marketAllowedPageIds.value.includes(pageId);
+};
+
 const roleNameAr = (name) => {
-    const map = { admin: 'مدير', manager: 'مدير إداري', cashier: 'كاشير' };
+    const map = { admin: 'مدير (مالك المحل)', manager: 'مدير إداري', cashier: 'كاشير' };
     return name ? (map[name.toLowerCase()] || name) : name;
 };
 
@@ -138,7 +153,7 @@ const roleSeverity = (name) => {
 const roleIcon = (name) => {
     if (!name) return Shield;
     const lowerName = name.toLowerCase();
-    if (lowerName === 'admin') return ShieldAlert;
+    if (lowerName === 'admin') return Store;
     if (lowerName === 'manager') return ShieldCheck;
     return Shield;
 };
@@ -157,7 +172,6 @@ onMounted(async () => {
         userStore.fetchRoles(),
         userStore.fetchAllPages(),
     ]);
-    // Auto-select first role
     if (userStore.roles.length > 0) {
         selectRole(userStore.roles[0].id);
     }
@@ -181,7 +195,6 @@ const openEditUser = (user) => {
 };
 
 const saveUser = async () => {
-    // Basic frontend validation
     if (!userForm.value.username || userForm.value.username.trim() === '') {
         useToastStore().addWarningToast("يرجى إدخال اسم المستخدم");
         return;
@@ -206,7 +219,6 @@ const saveUser = async () => {
         }
         showUserDialog.value = false;
     } catch (e) {
-        // Error handled by store, keeping dialog open so user can fix issues
         console.error("Save user failed:", e);
     }
 };
@@ -227,7 +239,7 @@ const confirmDelete = async (user) => {
         try {
             await userStore.deleteUser(user.id);
         } catch {
-            // Error handled by store
+            // Handled
         }
     }
 };
@@ -240,13 +252,12 @@ const openNewRole = () => {
 
 const saveNewRole = async () => {
     if (!newRoleName.value || newRoleName.value.trim() === "") {
-        useToastStore().addWarningToast("يرجى إدخال اسم الدور");
+        useToastStore().addWarningToast("يرجى إدخال اسم الدور الوظيفي");
         return;
     }
     try {
         await userStore.createRole(newRoleName.value.trim(), newRolePageIds.value);
         showRoleDialog.value = false;
-        // Select the newly created role
         const newRole = userStore.roles.find(r => r.name.toLowerCase() === newRoleName.value.trim().toLowerCase());
         if (newRole) selectRole(newRole.id);
     } catch (e) {
@@ -255,7 +266,7 @@ const saveNewRole = async () => {
 };
 
 const deleteCustomRole = async (role) => {
-    if (confirm(`هل أنت متأكد من حذف الدور "${role.name}"؟\nلا يمكن التراجع عن هذا الإجراء.`)) {
+    if (confirm(`هل أنت متأكد من حذف الدور "${role.name}"؟`)) {
         try {
             await userStore.deleteRole(role.id);
             if (selectedRoleId.value === role.id) {
@@ -266,7 +277,7 @@ const deleteCustomRole = async (role) => {
                 }
             }
         } catch (e) {
-            // Handled in store
+            // Handled
         }
     }
 };
@@ -279,11 +290,11 @@ const toggleActive = async (user) => {
     try {
         await userStore.toggleUserActive(user.id);
     } catch {
-        // Error handled by store
+        // Handled
     }
 };
 
-// ── Permissions ──
+// ── Permissions Handlers ──
 const selectRole = (roleId) => {
     selectedRoleId.value = roleId;
     const role = userStore.roles.find(r => r.id === roleId);
@@ -291,6 +302,10 @@ const selectRole = (roleId) => {
 };
 
 const togglePage = (pageId) => {
+    if (isPageLockedInMarket(pageId)) {
+        useToastStore().addWarningToast("هذه الصفحة غير مدمجة ضمن المزايا المتاحة لمحلّك من قبل Super Admin");
+        return;
+    }
     const idx = editingPageIds.value.indexOf(pageId);
     if (idx >= 0) {
         editingPageIds.value.splice(idx, 1);
@@ -316,17 +331,16 @@ const savePermissions = async () => {
     savingPermissions.value = true;
     try {
         await userStore.assignPagesToRole(selectedRoleId.value, editingPageIds.value);
-        // Re-select to refresh
         selectRole(selectedRoleId.value);
     } catch {
-        // Error handled by store
+        // Handled
     } finally {
         savingPermissions.value = false;
     }
 };
 
 const selectAllPages = () => {
-    editingPageIds.value = userStore.allPages.map(p => p.id);
+    editingPageIds.value = [...marketAllowedPageIds.value];
 };
 
 const deselectAllPages = () => {
@@ -340,18 +354,18 @@ const deselectAllPages = () => {
         <div class="users-header">
             <div class="flex items-center gap-3">
                 <div class="header-icon-wrap">
-                    <Users :size="28" class="text-primary-500" />
+                    <Store :size="28" class="text-blue-500" />
                 </div>
                 <div>
-                    <h1 class="users-title">إدارة المستخدمين والصلاحيات</h1>
-                    <p class="users-subtitle">إدارة حسابات المستخدمين وتعيين صلاحيات الأدوار</p>
+                    <h1 class="users-title">{{ $t('users.title') }}</h1>
+                    <p class="users-subtitle">{{ $t('users.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button v-if="activeTab === 0" label="إضافة مستخدم" @click="openNewUser">
+                <Button v-if="activeTab === 0" :label="$t('users.addUser')" @click="openNewUser">
                     <template #icon>
                         <Plus :size="18" />
                     </template>
@@ -362,10 +376,10 @@ const deselectAllPages = () => {
         <!-- Help Drawer -->
         <HelpDrawer
             v-model="showHelp"
-            page-title="إدارة المستخدمين والصلاحيات"
-            page-subtitle="إنشاء حسابات المستخدمين وتعيين صلاحيات الأدوار"
-            :page-icon="Users"
-            header-gradient="linear-gradient(135deg, #7c3aed 0%, #2563eb 100%)"
+            page-title="إدارة مستخدمي وصلاحيات المحل"
+            page-subtitle="إدارة حسابات الموظفين وتخصيص الصلاحيات المتاحة لمحلّك"
+            :page-icon="Store"
+            header-gradient="linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)"
             :sections="usersHelpSections"
             :tips="usersHelpTips"
         />
@@ -378,7 +392,7 @@ const deselectAllPages = () => {
                     <template #header>
                         <div class="tab-header-custom">
                             <Users :size="16" />
-                            <span>المستخدمون</span>
+                            <span>{{ $t('users.title') }}</span>
                         </div>
                     </template>
 
@@ -388,7 +402,7 @@ const deselectAllPages = () => {
                             <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400 dark:text-surface-500" />
                             <InputText
                                 v-model="filters.global.value"
-                                placeholder="بحث عن مستخدم..."
+                                :placeholder="$t('users.searchPlaceholder')"
                                 class="ps-9 w-full"
                                 autocomplete="off"
                                 size="small"
@@ -396,7 +410,7 @@ const deselectAllPages = () => {
                         </div>
                         <div class="users-count-badge">
                             <Users :size="14" />
-                            <span>{{ userStore.users.length }} مستخدم</span>
+                            <span>{{ userStore.users.length }} موظف</span>
                         </div>
                     </div>
 
@@ -433,7 +447,7 @@ const deselectAllPages = () => {
                                 </div>
                             </template>
                         </Column>
-                        <Column field="role" header="الدور" sortable style="min-width: 150px">
+                        <Column field="role" header="الدور" sortable style="min-width: 170px">
                             <template #body="{ data }">
                                 <Tag
                                     :value="roleNameAr(data.role)"
@@ -478,20 +492,31 @@ const deselectAllPages = () => {
                     </DataTable>
                 </TabPanel>
 
-                <!-- ═══ Tab 2: Permissions ═══ -->
+                <!-- ═══ Tab 2: Staff Permissions ═══ -->
                 <TabPanel>
                     <template #header>
                         <div class="tab-header-custom">
                             <Shield :size="16" />
-                            <span>الصلاحيات</span>
+                            <span>صلاحيات الموظفين</span>
                         </div>
                     </template>
+
+                    <!-- Scope Banner for Market Admin Mode -->
+                    <div class="market-scope-banner">
+                        <AlertCircle :size="20" class="text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                        <div class="text-sm">
+                            <span class="font-bold text-blue-900 dark:text-blue-200">المزايا المصرح بها لمحلّك: </span>
+                            <span class="text-blue-800 dark:text-blue-300">
+                                تم تخصيص <strong>{{ marketAllowedPageIds.length }}</strong> صفحة من أصل <strong>{{ userStore.allPages.length }}</strong> بالأنظمة لمحلّك من قبل Super Admin. يمكنك تخصيص الصلاحيات للموظفين حصراً من ضمن هذه القائمة.
+                            </span>
+                        </div>
+                    </div>
 
                     <div class="permissions-container">
                         <!-- Role Selector -->
                         <div class="permissions-sidebar">
                             <div class="flex justify-between items-center mb-4">
-                                <h3 class="permissions-sidebar-title !mb-0">الأدوار</h3>
+                                <h3 class="permissions-sidebar-title !mb-0">أدوار الموظفين</h3>
                                 <Button size="small" icon="pi pi-plus" label="إضافة دور" outlined @click="openNewRole" />
                             </div>
                             <div class="role-list">
@@ -509,7 +534,6 @@ const deselectAllPages = () => {
                                         <span class="role-card-name">{{ roleNameAr(role.name) }}</span>
                                         <span class="role-card-count">{{ role.pages.length }} صفحة</span>
                                     </div>
-                                    <!-- Show specific pages only for custom roles -->
                                     <div v-if="!role.name || !['admin', 'manager', 'cashier'].includes(role.name.toLowerCase())" class="ms-auto" @click.stop>
                                         <button class="action-delete-btn" @click.stop="deleteCustomRole(role)" title="حذف الدور">
                                             <Trash2 :size="15" />
@@ -527,10 +551,10 @@ const deselectAllPages = () => {
                                         <h3 class="permissions-role-title">
                                             صلاحيات دور: <Tag :value="roleNameAr(selectedRole.name)" :severity="roleSeverity(selectedRole.name)" />
                                         </h3>
-                                        <p class="permissions-role-desc">حدد الصفحات التي يمكن لمستخدمي هذا الدور الوصول لها</p>
+                                        <p class="permissions-role-desc">حدد الشاشات المتاحة لهذا الموظف من ضمن المزايا المفعلة لمحلّك</p>
                                     </div>
                                     <div class="flex gap-2">
-                                        <Button label="تحديد الكل" size="small" outlined severity="secondary" @click="selectAllPages" />
+                                        <Button label="تحديد المتاح" size="small" outlined severity="secondary" @click="selectAllPages" />
                                         <Button label="إلغاء الكل" size="small" outlined severity="secondary" @click="deselectAllPages" />
                                     </div>
                                 </div>
@@ -540,14 +564,23 @@ const deselectAllPages = () => {
                                         v-for="page in userStore.allPages"
                                         :key="page.id"
                                         class="page-check-card"
-                                        :class="{ 'page-check-selected': isPageSelected(page.id) }"
+                                        :class="{
+                                            'page-check-selected': isPageSelected(page.id),
+                                            'page-check-locked': isPageLockedInMarket(page.id)
+                                        }"
                                         @click="togglePage(page.id)"
                                     >
-                                        <div class="page-check-indicator">
-                                            <Check v-if="isPageSelected(page.id)" :size="14" />
+                                        <div class="page-check-indicator" :class="{ 'indicator-locked': isPageLockedInMarket(page.id) }">
+                                            <Lock v-if="isPageLockedInMarket(page.id)" :size="12" class="text-surface-400" />
+                                            <Check v-else-if="isPageSelected(page.id)" :size="14" />
                                         </div>
                                         <div class="page-check-info">
-                                            <span class="page-check-name">{{ pageNameAr(page) }}</span>
+                                            <div class="flex items-center gap-1">
+                                                <span class="page-check-name" :class="{ 'line-through text-surface-400 dark:text-surface-600': isPageLockedInMarket(page.id) }">
+                                                    {{ pageNameAr(page) }}
+                                                </span>
+                                                <Tag v-if="isPageLockedInMarket(page.id)" value="محجوبة" severity="secondary" style="font-size: 0.65rem; padding: 0.1rem 0.3rem;" />
+                                            </div>
                                             <code class="page-check-path">{{ page.path }}</code>
                                         </div>
                                     </button>
@@ -555,7 +588,7 @@ const deselectAllPages = () => {
 
                                 <!-- Save Bar -->
                                 <div v-if="hasPermissionsChanged" class="permissions-save-bar">
-                                    <span class="permissions-save-text">لديك تغييرات غير محفوظة في الصلاحيات</span>
+                                    <span class="permissions-save-text">لديك تغييرات غير محفوظة في صلاحيات الموظف</span>
                                     <Button
                                         label="حفظ الصلاحيات"
                                         @click="savePermissions"
@@ -570,7 +603,7 @@ const deselectAllPages = () => {
                             </div>
                             <div v-else class="permissions-empty">
                                 <Shield :size="48" class="text-surface-300 dark:text-surface-600" />
-                                <p>اختر دورًا من القائمة لعرض وتعديل صلاحياته</p>
+                                <p>اختر دورًا وظيفياً لعرض وتعديل صلاحياته</p>
                             </div>
                         </div>
                     </div>
@@ -581,7 +614,7 @@ const deselectAllPages = () => {
         <!-- User Dialog -->
         <Dialog
             v-model:visible="showUserDialog"
-            :header="editingUser ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم جديد'"
+            :header="editingUser ? 'تعديل بيانات الموظف' : 'إضافة موظف جديد'"
             :style="{ width: '460px' }"
             modal
             dismissableMask
@@ -602,26 +635,23 @@ const deselectAllPages = () => {
                         :disabled="editingUser && isSuperAdmin(editingUser)"
                         :placeholder="editingUser && isSuperAdmin(editingUser) ? 'لا يمكن تعديل كلمة مرور SuperAdmin' : 'أدخل كلمة المرور'"
                     />
-                    <small v-if="editingUser && isSuperAdmin(editingUser)" class="text-amber-600 dark:text-amber-400 text-xs mt-1 block">
-                        كلمات المرور مشفرة ولا يمكن كشفها أو تعديل كلمة مرور SuperAdmin من هنا.
-                    </small>
                 </div>
                 <div class="form-field">
-                    <label class="required">الدور</label>
+                    <label class="required">الدور الوظيفي</label>
                     <Select
                         v-model="userForm.role"
                         :options="roleOptions"
                         optionLabel="label"
                         optionValue="value"
                         fluid
-                        placeholder="اختر دور المستخدم"
+                        placeholder="اختر دور الموظف"
                     />
                 </div>
             </div>
             <template #footer>
                 <div class="flex gap-2 justify-end w-full">
                     <Button label="إلغاء" outlined severity="secondary" @click="showUserDialog = false" />
-                    <Button label="حفظ المستخدم" @click="saveUser" :loading="userStore.loading" />
+                    <Button label="حفظ الموظف" @click="saveUser" :loading="userStore.loading" />
                 </div>
             </template>
         </Dialog>
@@ -629,7 +659,7 @@ const deselectAllPages = () => {
         <!-- Add Role Dialog -->
         <Dialog
             v-model:visible="showRoleDialog"
-            header="إضافة دور جديد"
+            header="إضافة دور وظيفي جديد"
             :style="{ width: '460px' }"
             modal
             dismissableMask
@@ -640,13 +670,14 @@ const deselectAllPages = () => {
                     <InputText v-model="newRoleName" fluid placeholder="مثال: محاسب، مشرف مستودع" />
                 </div>
                 <div class="form-field">
-                    <label>صلاحيات مبدئية</label>
+                    <label>صلاحيات مبدئية (من المتاح لمحلّك)</label>
                     <div style="max-height: 250px; overflow-y: auto; border: 1px solid var(--p-surface-200); border-radius: 0.375rem; padding: 0.5rem;" class="dark:border-surface-700">
                         <div v-for="page in userStore.allPages" :key="page.id" class="flex items-center gap-2 mb-2 last:mb-0">
-                            <Checkbox v-model="newRolePageIds" :inputId="'page-' + page.id" name="pages" :value="page.id" />
-                            <label :for="'page-' + page.id" class="text-sm cursor-pointer">{{ pageNameAr(page) }}</label>
+                            <Checkbox v-model="newRolePageIds" :disabled="isPageLockedInMarket(page.id)" :inputId="'page-' + page.id" name="pages" :value="page.id" />
+                            <label :for="'page-' + page.id" class="text-sm cursor-pointer" :class="{ 'line-through text-surface-400': isPageLockedInMarket(page.id) }">
+                                {{ pageNameAr(page) }}
+                            </label>
                         </div>
-                        <div v-if="userStore.allPages.length === 0" class="text-surface-500 text-sm text-center">لا توجد صفحات متاحة</div>
                     </div>
                 </div>
             </div>
@@ -1281,5 +1312,164 @@ const deselectAllPages = () => {
 
 .dark .form-field label {
     color: var(--p-surface-200);
+}
+
+/* ═══ Dual Level Permissions Switcher ═══ */
+.permission-mode-toggle-bar {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--p-surface-200);
+    background: var(--p-surface-50);
+}
+
+.dark .permission-mode-toggle-bar {
+    border-color: var(--p-surface-800);
+    background: var(--p-surface-950);
+}
+
+.mode-buttons-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.75rem;
+}
+
+.mode-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 1rem;
+    border-radius: 0.75rem;
+    border: 1.5px solid var(--p-surface-200);
+    background: var(--p-surface-0);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dark .mode-btn {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.mode-btn:hover {
+    border-color: var(--p-primary-300);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.mode-btn-active {
+    border-color: var(--p-primary-500) !important;
+    background: var(--p-primary-50) !important;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+}
+
+.dark .mode-btn-active {
+    background: rgba(99, 102, 241, 0.12) !important;
+}
+
+.mode-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--p-surface-900);
+}
+
+.dark .mode-title {
+    color: var(--p-surface-0);
+}
+
+.mode-desc {
+    font-size: 0.75rem;
+    color: var(--p-surface-500);
+}
+
+/* Market Scope Banner */
+.market-scope-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1.25rem;
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+}
+
+.dark .market-scope-banner {
+    background: rgba(30, 58, 138, 0.2);
+    border-bottom-color: rgba(30, 58, 138, 0.4);
+}
+
+/* Presets Bar */
+.presets-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.625rem;
+    background: var(--p-surface-100);
+    border: 1px solid var(--p-surface-200);
+    flex-wrap: wrap;
+}
+
+.dark .presets-bar {
+    background: var(--p-surface-800);
+    border-color: var(--p-surface-700);
+}
+
+.presets-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--p-surface-700);
+}
+
+.dark .presets-title {
+    color: var(--p-surface-200);
+}
+
+.preset-chip {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.35rem 0.75rem;
+    border-radius: 2rem;
+    border: 1px solid var(--p-surface-300);
+    background: var(--p-surface-0);
+    color: var(--p-surface-700);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dark .preset-chip {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-600);
+    color: var(--p-surface-200);
+}
+
+.preset-chip:hover {
+    border-color: var(--p-primary-400);
+    background: var(--p-primary-50);
+    color: var(--p-primary-700);
+}
+
+.dark .preset-chip:hover {
+    background: rgba(99, 102, 241, 0.2);
+    color: var(--p-primary-300);
+}
+
+/* Locked Card in Market Scope */
+.page-check-locked {
+    opacity: 0.6;
+    background: var(--p-surface-100) !important;
+    border-color: var(--p-surface-200) !important;
+    cursor: not-allowed !important;
+}
+
+.dark .page-check-locked {
+    background: var(--p-surface-950) !important;
+    border-color: var(--p-surface-800) !important;
+}
+
+.indicator-locked {
+    background: var(--p-surface-200) !important;
+    border-color: var(--p-surface-300) !important;
+}
+
+.dark .indicator-locked {
+    background: var(--p-surface-800) !important;
+    border-color: var(--p-surface-700) !important;
 }
 </style>

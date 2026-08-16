@@ -275,6 +275,195 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     color: var(--p-primary-400);
 }
 
+/* ─── Universal Executive Report System ─── */
+.report-toolbar-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 0.875rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+.dark .report-toolbar-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.report-date-input {
+    width: 8.5rem !important;
+}
+
+.report-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.875rem;
+}
+
+.report-kpi-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: all 0.2s ease;
+}
+.dark .report-kpi-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+.report-kpi-card.highlight-card {
+    border-color: var(--p-primary-200);
+    background: linear-gradient(180deg, var(--p-surface-0) 0%, rgba(16, 185, 129, 0.03) 100%);
+}
+.dark .report-kpi-card.highlight-card {
+    border-color: rgba(16, 185, 129, 0.3);
+    background: linear-gradient(180deg, var(--p-surface-900) 0%, rgba(16, 185, 129, 0.05) 100%);
+}
+
+.kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.kpi-title {
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: var(--p-surface-500);
+}
+.kpi-icon-pill {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kpi-icon-pill.green { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.kpi-icon-pill.blue { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+.kpi-icon-pill.purple { background: rgba(124, 58, 237, 0.1); color: #7c3aed; }
+.kpi-icon-pill.amber { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+
+.kpi-value-lg {
+    font-size: 1.35rem;
+    font-weight: 850;
+    line-height: 1.2;
+}
+.kpi-subtext {
+    font-size: 0.7rem;
+    color: var(--p-surface-400);
+}
+
+.report-sheet-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+.dark .report-sheet-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.report-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--p-surface-150);
+    background: var(--p-surface-50);
+}
+.dark .report-sheet-header {
+    border-color: var(--p-surface-800);
+    background: var(--p-surface-950);
+}
+
+.report-category-pill {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 9999px;
+    background: var(--p-surface-100);
+    color: var(--p-surface-700);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.dark .report-category-pill {
+    background: var(--p-surface-800);
+    color: var(--p-surface-300);
+}
+
+.clean-status-tag {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.725rem;
+    font-weight: 700;
+}
+.clean-status-tag.status-success {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+.clean-status-tag.status-warning {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+.clean-status-tag.status-danger {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+.clean-status-tag.status-amber {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #ffedd5;
+}
+.dark .clean-status-tag.status-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+.dark .clean-status-tag.status-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+.dark .clean-status-tag.status-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+
+.report-table-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1.5rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--p-surface-50);
+    border-top: 2px solid var(--p-surface-200);
+    flex-wrap: wrap;
+}
+.dark .report-table-footer {
+    background: var(--p-surface-950);
+    border-color: var(--p-surface-800);
+}
+.footer-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.footer-label {
+    font-size: 0.8rem;
+    color: var(--p-surface-500);
+    font-weight: 600;
+}
+.footer-value {
+    font-size: 0.9rem;
+    font-weight: 750;
+    color: var(--p-surface-800);
+}
+.dark .footer-value { color: var(--p-surface-200); }
+.footer-stat.highlight .footer-label {
+    color: #059669;
+    font-weight: 700;
+}
+.footer-value-highlight {
+    font-size: 1.1rem;
+    font-weight: 850;
+    color: #059669;
+}
+
 /* ─── Universal Business Document Print System ─── */
 .print-official-header {
     display: none;
@@ -435,13 +624,52 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
         display: none !important;
     }
 
-    /* ── Receipt Modal Printing Overrides ── */
-    body * {
+    /* ── Scope Receipt Modal Printing Overrides only when printing a receipt ── */
+    body.printing-receipt {
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+    }
+
+    body.printing-receipt * {
         visibility: hidden;
     }
-    .p-dialog-mask,
-    .p-dialog,
-    .p-dialog-content {
+
+    body.printing-receipt .p-dialog-mask {
+        position: static !important;
+        display: block !important;
+        inset: auto !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: auto !important;
+        max-height: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        transform: none !important;
+        visibility: visible !important;
+    }
+
+    body.printing-receipt .p-dialog {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        transform: none !important;
+        visibility: visible !important;
+    }
+
+    body.printing-receipt .p-dialog-content {
         display: block !important;
         visibility: visible !important;
         background: transparent !important;
@@ -449,25 +677,78 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
-        position: static !important;
-        width: auto !important;
-        max-width: none !important;
+        overflow: visible !important;
+        height: auto !important;
     }
-    .p-dialog-header,
-    .p-dialog-footer {
+
+    body.printing-receipt .p-dialog-header,
+    body.printing-receipt .p-dialog-footer {
         display: none !important;
     }
-    .receipt-printable-area, .receipt-printable-area * {
+
+    body.printing-receipt .receipt-printable-area,
+    body.printing-receipt .receipt-printable-area * {
         visibility: visible !important;
     }
-    .receipt-printable-area {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
+
+    body.printing-receipt .receipt-printable-area {
+        position: static !important;
+        display: block !important;
+        width: 80mm !important;
+        max-width: 80mm !important;
+        margin: 0 auto !important;
+        padding: 4mm !important;
         border: none !important;
         box-shadow: none !important;
-        padding: 0 !important;
-        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-sizing: border-box !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
     }
-}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   Universal Zero-Horizontal-Scroll System
+   ══════════════════════════════════════════════════════════════════ */
+html, body {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+}
+
+#app,
+.main-layout,
+.content-area,
+.content-scroll {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+}
+
+/* Eliminate horizontal scrollbar on all PrimeVue DataTables */
+.p-datatable {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+.p-datatable-table-container {
+    overflow-x: hidden !important;
+    max-width: 100% !important;
+    width: 100% !important;
+}
+
+.p-datatable-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+}
+
+.p-datatable .p-datatable-thead > tr > th,
+.p-datatable .p-datatable-tbody > tr > td {
+    white-space: normal !important;
+    word-break: break-word !important;
+}
+

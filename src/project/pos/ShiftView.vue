@@ -136,13 +136,13 @@ onMounted(() => {
                     <Clock :size="24" class="text-primary-600 dark:text-primary-400" />
                 </div>
                 <div>
-                    <h1 class="shift-title">ورديتي</h1>
-                    <p class="shift-subtitle">فتح وإغلاق الوردية الحالية الخاصة بك</p>
+                    <h1 class="shift-title">{{ $t('shifts.myShift') }}</h1>
+                    <p class="shift-subtitle">{{ $t('shifts.title') }}</p>
                 </div>
             </div>
-            <button class="help-btn" @click="showHelp = true" title="دليل الاستخدام">
+            <button class="help-btn" @click="showHelp = true" :title="$t('common.info')">
                 <HelpCircle :size="18" />
-                <span>دليل الاستخدام</span>
+                <span>{{ $t('common.info') }}</span>
             </button>
         </header>
 
@@ -166,12 +166,12 @@ onMounted(() => {
                     <div class="card-header border-emerald-100 dark:border-emerald-950 bg-emerald-50/50 dark:bg-emerald-950/20">
                         <div class="flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400">
                             <DoorOpen :size="20" />
-                            <span class="font-bold text-base">فتح وردية جديدة</span>
+                            <span class="font-bold text-base">{{ $t('shifts.openShift') }}</span>
                         </div>
                     </div>
                     <div class="card-body">
                         <div class="shift-field">
-                            <label class="field-label">المبلغ الافتتاحي في الدرج (كاش)</label>
+                            <label class="field-label">{{ $t('shifts.startingCash') }}</label>
                             <InputNumber
                                 v-model="startingCash"
                                 :min="0"
@@ -188,11 +188,11 @@ onMounted(() => {
                             <button type="button" class="quick-chip" @click="setQuickCash(100, 'start')">+100</button>
                             <button type="button" class="quick-chip" @click="setQuickCash(200, 'start')">+200</button>
                             <button type="button" class="quick-chip" @click="setQuickCash(500, 'start')">+500</button>
-                            <button type="button" class="quick-chip danger" @click="startingCash = 0">تصفير</button>
+                            <button type="button" class="quick-chip danger" @click="startingCash = 0">{{ $t('common.delete') }}</button>
                         </div>
 
                         <Button
-                            label="فتح الوردية الآن"
+                            :label="$t('shifts.openShift')"
                             icon="pi pi-check"
                             class="w-full mt-4 open-shift-btn"
                             @click="handleOpenShift"
@@ -206,17 +206,17 @@ onMounted(() => {
                     <div class="card-header border-green-200 dark:border-green-900 bg-green-50/80 dark:bg-green-950/40 justify-between">
                         <div class="flex items-center gap-2 text-green-700 dark:text-green-400">
                             <Clock :size="18" />
-                            <span class="font-bold">الوردية الحالية النشطة</span>
+                            <span class="font-bold">{{ $t('shifts.currentShift') }}</span>
                         </div>
                         <div class="active-badge">
                             <span class="pulse-dot"></span>
-                            <span>مفتوحة</span>
+                            <span>{{ $t('shifts.open') }}</span>
                         </div>
                     </div>
                     <div class="card-body">
                         <div class="active-shift-details">
                             <div class="info-row">
-                                <span class="info-label">الكاشير:</span>
+                                <span class="info-label">{{ $t('shifts.cashier') }}:</span>
                                 <span class="info-val font-bold text-surface-900 dark:text-surface-50 flex items-center gap-1.5">
                                     <User :size="14" class="text-primary-500" />
                                     {{ shiftStore.currentShift?.cashier }}

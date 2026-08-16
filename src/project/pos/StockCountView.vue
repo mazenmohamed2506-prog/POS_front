@@ -157,6 +157,7 @@ const sessionForm = ref({
 
 onMounted(() => {
     stockCountStore.fetchSessions();
+    generateReport();
 });
 
 const openNewSession = () => {
@@ -376,20 +377,20 @@ const getStatusConfig = (status) => {
                         <ClipboardList :size="28" class="text-primary-500" />
                     </div>
                     <div>
-                        <h1 class="page-title">جرد المخزون</h1>
-                        <p class="page-subtitle">إدارة جلسات تسوية وجرد المخزون</p>
+                        <h1 class="page-title">{{ $t('stockCount.title') }}</h1>
+                        <p class="page-subtitle">{{ $t('stockCount.subtitle') }}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <Tag
-                        :value="canManageStock ? 'صلاحية كاملة (إدارة الجرد)' : 'عرض فقط (بدون تعديل)'"
+                        :value="canManageStock ? $t('common.status') : $t('common.status')"
                         :severity="canManageStock ? 'success' : 'info'"
                         class="me-1 font-semibold"
                     />
-                    <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                    <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                         <HelpCircle :size="18" />
                     </button>
-                    <Button label="بدء جرد جديد" @click="openNewSession" v-if="canManageStock">
+                    <Button :label="$t('stockCount.newSession')" @click="openNewSession" v-if="canManageStock">
                         <template #icon>
                             <Plus :size="18" />
                         </template>

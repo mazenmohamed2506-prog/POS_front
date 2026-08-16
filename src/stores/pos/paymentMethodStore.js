@@ -54,11 +54,54 @@ export const usePaymentMethodStore = defineStore("paymentMethod", () => {
         return methodsByContext.value[context] || fallbackMethods[context] || fallbackMethods.pos_sale;
     }
 
+    function getLabel(codeOrName) {
+        if (!codeOrName) return "نقدي (كاش)";
+        const target = String(codeOrName).trim().toLowerCase();
+        
+        // Find among all loaded methods from backend
+        const allMethods = Object.values(methodsByContext.value).flat();
+        const found = allMethods.find(m => 
+            (m.code && m.code.toLowerCase() === target) ||
+            (m.name && m.name.toLowerCase() === target) ||
+            (m.shortName && m.shortName.toLowerCase() === target)
+        );
+        if (found) return found.name;
+
+        // Check fallback
+        const allFallbacks = Object.values(fallbackMethods).flat();
+        const foundFallback = allFallbacks.find(m => 
+            (m.code && m.code.toLowerCase() === target) ||
+            (m.name && m.name.toLowerCase() === target)
+        );
+        if (foundFallback) return foundFallback.name;
+
+        return codeOrName;
+    }
+
+    function getShortLabel(pm) {
+        if (!pm) return "";
+        if (typeof pm === 'object') {
+            if (pm.shortName) return pm.shortName;
+            const code = pm.code || "";
+            const target = String(code).trim().toLowerCase();
+            const allMethods = Object.values(methodsByContext.value).flat();
+            const found = allMethods.find(m => m.code && m.code.toLowerCase() === target);
+            if (found?.shortName) return found.shortName;
+            return pm.name || code;
+        }
+        const target = String(pm).trim().toLowerCase();
+        const allMethods = Object.values(methodsByContext.value).flat();
+        const found = allMethods.find(m => (m.code && m.code.toLowerCase() === target) || (m.name && m.name.toLowerCase() === target));
+        return found?.shortName || found?.name || pm;
+    }
+
     return {
         methodsByContext,
         loading,
         error,
         fetchPaymentMethods,
-        getMethodsForContext
+        getMethodsForContext,
+        getLabel,
+        getShortLabel
     };
 });

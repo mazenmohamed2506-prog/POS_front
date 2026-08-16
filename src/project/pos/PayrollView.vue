@@ -601,6 +601,7 @@ onMounted(() => {
     loadPaymentsLog();
     loadAdjustments();
     userStore.fetchUsers();
+    generateReport();
 });
 
 // ── Formatting Helpers ──
@@ -661,25 +662,25 @@ const getMonthLabel = (m) => {
                     <Users :size="28" class="text-blue-500" />
                 </div>
                 <div>
-                    <h1 class="page-title">الموظفون والرواتب</h1>
-                    <p class="page-subtitle">إدارة ملفات الموظفين، ربط الحسابات، القسائم الشهرية، وسجل الرواتب والمستحقات</p>
+                    <h1 class="page-title">{{ $t('payroll.title') }}</h1>
+                    <p class="page-subtitle">{{ $t('payroll.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button label="إضافة موظف" @click="openNewEmployee">
+                <Button :label="$t('payroll.addEmployee')" @click="openNewEmployee">
                     <template #icon>
                         <UserPlus :size="18" />
                     </template>
                 </Button>
-                <Button label="تسجيل راتب" severity="secondary" outlined @click="() => openNewSalary()">
+                <Button :label="$t('payroll.recordSalary')" severity="secondary" outlined @click="() => openNewSalary()">
                     <template #icon>
                         <Plus :size="18" />
                     </template>
                 </Button>
-                <Button label="سُلفة / خصم / مكافأة" severity="warn" outlined @click="() => openNewAdjustment('Advance')">
+                <Button :label="$t('payroll.addAdvance')" severity="warn" outlined @click="() => openNewAdjustment('Advance')">
                     <template #icon>
                         <Coins :size="18" />
                     </template>
@@ -700,11 +701,11 @@ const getMonthLabel = (m) => {
         <!-- Tabs Container -->
         <Tabs v-model:value="activeTab">
             <TabList>
-                <Tab value="employees"><Users class="inline-block me-2" :size="16" />قائمة الموظفين</Tab>
-                <Tab value="slips"><Layers class="inline-block me-2" :size="16" />القسائم الشهرية</Tab>
-                <Tab value="adjustments"><Coins class="inline-block me-2" :size="16" />السُلف والخصومات والمكافآت</Tab>
-                <Tab value="data"><List class="inline-block me-2" :size="16" />سجل الرواتب</Tab>
-                <Tab value="report"><FileText class="inline-block me-2" :size="16" />تقرير الرواتب</Tab>
+                <Tab value="employees"><Users class="inline-block me-2" :size="16" />{{ $t('payroll.employees') }}</Tab>
+                <Tab value="slips"><Layers class="inline-block me-2" :size="16" />{{ $t('payroll.monthlySlips') }}</Tab>
+                <Tab value="adjustments"><Coins class="inline-block me-2" :size="16" />{{ $t('payroll.advances') }}</Tab>
+                <Tab value="data"><List class="inline-block me-2" :size="16" />{{ $t('payroll.salaryHistory') }}</Tab>
+                <Tab value="report"><FileText class="inline-block me-2" :size="16" />{{ $t('reports.title') }}</Tab>
             </TabList>
             
             <TabPanels>

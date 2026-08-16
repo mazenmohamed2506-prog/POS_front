@@ -1,0 +1,1490 @@
+<script setup>
+import { ref, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { superAdminApi } from "../services/superAdminApi";
+import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
+import { useToastStore } from "@/stores/base/toastStore";
+import {
+    Store,
+    Layers,
+    Users,
+    ShieldAlert,
+    FileText,
+    Save,
+    ExternalLink,
+    Check,
+    AlertCircle,
+    CheckCircle2,
+    Calendar,
+    Package,
+    Receipt,
+    Globe,
+    Building2,
+    SlidersHorizontal,
+    Sparkles,
+    ArrowRight,
+    KeyRound,
+    UserPlus,
+    Eye,
+    EyeOff,
+    Copy,
+    Lock,
+    X
+} from "lucide-vue-next";
+
+const route = useRoute();
+const router = useRouter();
+const authStore = useSuperAdminAuthStore();
+const toastStore = useToastStore();
+
+const tenantId = route.params.id;
+const activeTab = ref("branding"); // 'branding' | 'modules' | 'users' | 'danger' | 'audit'
+const loading = ref(true);
+const savingBranding = ref(false);
+const savingModules = ref(false);
+
+const tenant = ref(null);
+const presetsList = ref([]);
+const auditLogs = ref([]);
+
+// Available Modules for granular toggles
+const availableModules = [
+    { key: "dashboard", name: "لوحة التحكم", desc: "إحصائيات المبيعات والأداء اللحظي", category: "core" },
+    { key: "pos", name: "نقطة البيع السريعة (POS)", desc: "واجهة الكاشير وإصدار الفواتير", category: "core" },
+    { key: "products", name: "إدارة المنتجات والخدمات", desc: "دليل الأصناف والأسعار والوحدات", category: "core" },
+    { key: "inventory", name: "إدارة المخزون والمستودعات", desc: "تتبع الكميات وحركات الصرف والإضافة", category: "inventory" },
+    { key: "purchases", name: "فواتير المشتريات", desc: "تسجيل فواتير الشراء وتكلفة البضاعة", category: "inventory" },
+    { key: "suppliers", name: "الموردون وحساباتهم", desc: "سندات الصرف ومستحقات الموردين", category: "inventory" },
+    { key: "returns", name: "إدارة المرتجعات", desc: "مرتجعات المبيعات واسترداد المبالغ", category: "sales" },
+    { key: "orders", name: "سجل الطلبات والفواتير", desc: "أرشيف الفواتير وإعادة الطباعة", category: "sales" },
+    { key: "stock-count", name: "جلسات الجرد الدوري", desc: "مطابقة الرصيد الفعلي بالدفتري", category: "inventory" },
+    { key: "damages", name: "سجل التلفيات والهوالك", desc: "إثبات البضاعة التالفة وخسائرها", category: "inventory" },
+    { key: "prescriptions", name: "الروشتات الطبية", desc: "إدارة وتتبع الوصفات الطبية للصيدليات", category: "special" },
+    { key: "appointments", name: "حجز المواعيد والخدمات", desc: "جدولة مواعيد العملاء والموظفين", category: "special" },
+    { key: "receivables", name: "العملاء والذمم المدينة", desc: "البيع الآجل والتحصيلات", category: "finance" },
+    { key: "shifts", name: "متابعة وتقفيل الورديات", desc: "عهدة الكاشير وتسليم الدرج", category: "operations" },
+    { key: "expenses", name: "سجل المصروفات والنثريات", desc: "المصاريف التشغيلية والإيجارات", category: "finance" },
+    { key: "payroll", name: "شؤون الموظفين والمرتبات", desc: "مسيرات الرواتب والسلف والمكافآت", category: "hr" },
+    { key: "reports", name: "التقارير المالية والأرباح", desc: "قائمة الدخل والضرائب وحركة الصندوق", category: "finance" },
+    { key: "notifications", name: "مركز التنبيهات الذكي", desc: "نواقص المخزون وتنبيهات السيولة", category: "core" },
+    { key: "users", name: "إدارة المستخدمين", desc: "حسابات موظفي المتجر", category: "admin" },
+    { key: "rbac", name: "صلاحيات الأدوار والصفحات", desc: "تحديد صلاحيات كل شاشة", category: "admin" },
+    { key: "settings", name: "إعدادات المتجر والطابعات", desc: "الضريبة، الترويسة، والتخصيص", category: "admin" },
+];
+
+const brandingForm = ref({
+    name: "",
+    businessName: "",
+    subdomain: "",
+    logoUrl: "",
+    businessType: "retail"
+});
+
+const modulesForm = ref({
+    enabledModules: [],
+    hasInventoryTracking: true,
+    hasExpirationDates: true,
+    hasPrescriptions: false,
+    hasAppointments: false,
+    hasTablesManagement: false,
+    hasPayroll: true,
+    hasDamages: true,
+    hasStockCount: true,
+    hasReceivables: true,
+    hasExpenses: true,
+    hasSuppliers: true,
+    hasPurchases: true,
+    hasReturns: true,
+    hasShifts: true,
+    hasReports: true
+});
+
+const suspendReasonInput = ref("");
+
+// User Management Modals & Passwords
+const visiblePasswords = ref({});
+const togglePasswordVisibility = (userId) => {
+    visiblePasswords.value[userId] = !visiblePasswords.value[userId];
+};
+
+const copyToClipboard = async (text, label = "كلمة المرور") => {
+    try {
+        await navigator.clipboard.writeText(text);
+        toastStore.addSuccessToast(`تم نسخ ${label} إلى الحافظة`);
+    } catch (e) {
+        toastStore.addErrorToast("فشل النسخ إلى الحافظة");
+    }
+};
+
+const showResetModal = ref(false);
+const selectedUser = ref(null);
+const newPasswordInput = ref("");
+const resetSubmitting = ref(false);
+
+const showAddUserModal = ref(false);
+const addUserSubmitting = ref(false);
+const newUserForm = ref({
+    username: "",
+    password: "",
+    roleId: 1
+});
+
+const openResetModal = (user) => {
+    selectedUser.value = user;
+    newPasswordInput.value = "";
+    showResetModal.value = true;
+};
+
+const handleResetPassword = async () => {
+    if (!selectedUser.value || !newPasswordInput.value) {
+        toastStore.addWarningToast("يرجى كتابة كلمة المرور الجديدة");
+        return;
+    }
+    if (newPasswordInput.value.length < 6) {
+        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 6 أحرف");
+        return;
+    }
+
+    resetSubmitting.value = true;
+    try {
+        await superAdminApi.resetTenantUserPassword(tenantId, selectedUser.value.id, newPasswordInput.value);
+        toastStore.addSuccessToast(`تمت إعادة تعيين كلمة مرور '${selectedUser.value.username}' بنجاح`);
+        showResetModal.value = false;
+    } catch (e) {
+        // handled
+    } finally {
+        resetSubmitting.value = false;
+    }
+};
+
+const openAddUserModal = () => {
+    newUserForm.value = {
+        username: "",
+        password: "",
+        roleId: 1
+    };
+    showAddUserModal.value = true;
+};
+
+const handleCreateUser = async () => {
+    if (!newUserForm.value.username || !newUserForm.value.password) {
+        toastStore.addWarningToast("يرجى كتابة اسم المستخدم وكلمة المرور");
+        return;
+    }
+    if (newUserForm.value.password.length < 6) {
+        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 6 أحرف");
+        return;
+    }
+
+    addUserSubmitting.value = true;
+    try {
+        await superAdminApi.createTenantUser(tenantId, newUserForm.value);
+        toastStore.addSuccessToast(`تم إنشاء حساب المستخدم '${newUserForm.value.username}' بنجاح`);
+        showAddUserModal.value = false;
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        addUserSubmitting.value = false;
+    }
+};
+
+const loadTenantDetail = async () => {
+    loading.value = true;
+    try {
+        const [tRes, pRes, aRes] = await Promise.all([
+            superAdminApi.getTenantDetail(tenantId),
+            superAdminApi.getPresets(),
+            superAdminApi.getTenantAuditLogs(tenantId)
+        ]);
+
+        tenant.value = tRes.data;
+        presetsList.value = pRes.data;
+        auditLogs.value = aRes.data.items || [];
+
+        // Fill branding
+        brandingForm.value = {
+            name: tenant.value.name,
+            businessName: tenant.value.businessName || tenant.value.name,
+            subdomain: tenant.value.subdomain || "",
+            logoUrl: tenant.value.logoUrl || "",
+            businessType: tenant.value.businessType || "retail"
+        };
+
+        // Fill modules
+        modulesForm.value.enabledModules = [...(tenant.value.enabledModules || [])];
+        if (tenant.value.features) {
+            Object.assign(modulesForm.value, tenant.value.features);
+        }
+
+        suspendReasonInput.value = tenant.value.suspendedReason || "";
+    } catch (e) {
+        toastStore.addErrorToast("فشل تحميل بيانات المتجر");
+    } finally {
+        loading.value = false;
+    }
+};
+
+const handleSaveBranding = async () => {
+    savingBranding.value = true;
+    try {
+        await superAdminApi.updateTenantBranding(tenantId, brandingForm.value);
+        toastStore.addSuccessToast("تم حفظ بيانات وهوية المتجر بنجاح");
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        savingBranding.value = false;
+    }
+};
+
+const toggleModule = (key) => {
+    const list = modulesForm.value.enabledModules;
+    const idx = list.indexOf(key);
+    if (idx >= 0) {
+        list.splice(idx, 1);
+    } else {
+        list.push(key);
+    }
+};
+
+const handleSaveModules = async () => {
+    savingModules.value = true;
+    try {
+        await superAdminApi.updateTenantModules(tenantId, modulesForm.value);
+        toastStore.addSuccessToast("تم حفظ مصفوفة موديولات المتجر بنجاح");
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        savingModules.value = false;
+    }
+};
+
+const handleStatusToggle = async () => {
+    if (!tenant.value) return;
+    const newActiveState = !tenant.value.isActive;
+
+    try {
+        await superAdminApi.toggleTenantStatus(tenantId, {
+            isActive: newActiveState,
+            reason: !newActiveState ? suspendReasonInput.value : undefined
+        });
+
+        toastStore.addSuccessToast(
+            newActiveState ? "تمت إعادة تفعيل المتجر بنجاح" : "تم إيقاف اشتراك المتجر بنجاح",
+            "حالة المتجر"
+        );
+        loadTenantDetail();
+    } catch (e) {
+        toastStore.addErrorToast("فشل تحديث حالة المتجر");
+    }
+};
+
+const handleImpersonate = async () => {
+    try {
+        await authStore.impersonateTenant(tenantId, router);
+    } catch (e) {
+        toastStore.addErrorToast("فشل بدء جلسة المحاكاة");
+    }
+};
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return "-";
+    const d = new Date(dateStr);
+    return d.toLocaleString("ar-EG", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
+onMounted(() => {
+    loadTenantDetail();
+});
+</script>
+
+<template>
+    <div v-if="tenant" class="tenant-detail-page">
+        <!-- Top Back Bar & Action -->
+        <div class="top-nav-bar">
+            <router-link to="/admin/tenants" class="back-link">
+                <ArrowRight class="w-4 h-4" />
+                <span>العودة لقائمة المتاجر</span>
+            </router-link>
+
+            <div class="top-actions">
+                <button
+                    v-if="tenant.isActive"
+                    class="impersonate-btn"
+                    @click="handleImpersonate"
+                >
+                    <ExternalLink class="w-4 h-4" />
+                    <span>الدخول كمدير لهذا المتجر (Impersonate)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Store Overview Header Card -->
+        <div class="store-hero-card">
+            <div class="store-hero-main">
+                <div class="store-hero-avatar" :style="tenant.logoUrl ? { backgroundImage: `url(${tenant.logoUrl})` } : {}">
+                    <span v-if="!tenant.logoUrl">{{ tenant.name?.charAt(0) || 'S' }}</span>
+                </div>
+
+                <div class="store-hero-meta">
+                    <div class="store-title-row">
+                        <h1 class="store-hero-title">{{ tenant.businessName || tenant.name }}</h1>
+                        <span :class="tenant.isActive ? 'badge-status active' : 'badge-status suspended'">
+                            {{ tenant.isActive ? 'نشط' : 'موقوف' }}
+                        </span>
+                    </div>
+
+                    <div class="store-badges-row">
+                        <span class="store-badge code">{{ tenant.code }}</span>
+                        <span class="store-badge type">{{ tenant.businessType }}</span>
+                        <span v-if="tenant.subdomain" class="store-badge subdomain">{{ tenant.subdomain }}.yourpos.com</span>
+                        <span class="store-date">تاريخ الانضمام: {{ formatDate(tenant.createdAt) }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mini stats row -->
+            <div class="mini-stats-grid">
+                <div class="mini-stat">
+                    <Users class="w-4 h-4 text-indigo-500" />
+                    <span class="mini-stat-val">{{ tenant.usersCount }}</span>
+                    <span class="mini-stat-label">مستخدمين</span>
+                </div>
+                <div class="mini-stat">
+                    <Package class="w-4 h-4 text-blue-500" />
+                    <span class="mini-stat-val">{{ tenant.productsCount }}</span>
+                    <span class="mini-stat-label">أصناف</span>
+                </div>
+                <div class="mini-stat">
+                    <Receipt class="w-4 h-4 text-emerald-500" />
+                    <span class="mini-stat-val">{{ tenant.ordersCount }}</span>
+                    <span class="mini-stat-label">فواتير</span>
+                </div>
+                <div class="mini-stat">
+                    <Layers class="w-4 h-4 text-purple-500" />
+                    <span class="mini-stat-val">{{ tenant.enabledModules?.length || 0 }}</span>
+                    <span class="mini-stat-label">موديولات</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs-bar">
+            <button
+                class="tab-btn"
+                :class="{ 'is-active': activeTab === 'branding' }"
+                @click="activeTab = 'branding'"
+            >
+                <Building2 class="w-4 h-4" />
+                <span>الهوية والبيانات</span>
+            </button>
+
+            <button
+                class="tab-btn"
+                :class="{ 'is-active': activeTab === 'modules' }"
+                @click="activeTab = 'modules'"
+            >
+                <Layers class="w-4 h-4" />
+                <span>الموديولات والمزايا ({{ modulesForm.enabledModules.length }})</span>
+            </button>
+
+            <button
+                class="tab-btn"
+                :class="{ 'is-active': activeTab === 'users' }"
+                @click="activeTab = 'users'"
+            >
+                <Users class="w-4 h-4" />
+                <span>المستخدمين ({{ tenant.users?.length || 0 }})</span>
+            </button>
+
+            <button
+                class="tab-btn"
+                :class="{ 'is-active': activeTab === 'audit' }"
+                @click="activeTab = 'audit'"
+            >
+                <FileText class="w-4 h-4" />
+                <span>سجل الرقابة للمتجر</span>
+            </button>
+
+            <button
+                class="tab-btn danger"
+                :class="{ 'is-active': activeTab === 'danger' }"
+                @click="activeTab = 'danger'"
+            >
+                <ShieldAlert class="w-4 h-4" />
+                <span>منطقة الخطر والتعليق</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: Branding Form -->
+        <div v-if="activeTab === 'branding'" class="tab-card">
+            <h3 class="tab-section-title">تعديل بيانات وهوية المتجر</h3>
+            <form @submit.prevent="handleSaveBranding" class="branding-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label required">اسم المتجر الأساسي</label>
+                        <input v-model="brandingForm.name" type="text" class="form-input" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">الاسم التجاري المطبوع بالفواتير</label>
+                        <input v-model="brandingForm.businessName" type="text" class="form-input" />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">النطاق الفرعي (Subdomain)</label>
+                        <input v-model="brandingForm.subdomain" type="text" class="form-input" />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">نوع النشاط التجاري</label>
+                        <select v-model="brandingForm.businessType" class="form-select">
+                            <option v-for="p in presetsList" :key="p.id" :value="p.businessTypeKey">
+                                {{ p.name }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group col-span-2">
+                        <label class="form-label">رابط الشعار (Logo URL)</label>
+                        <input v-model="brandingForm.logoUrl" type="url" class="form-input" placeholder="https://..." />
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="save-btn" :disabled="savingBranding">
+                        <Save class="w-4 h-4" />
+                        <span v-if="!savingBranding">حفظ تعديلات الهوية</span>
+                        <span v-else>جاري الحفظ...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 2: Modules Toggle Matrix -->
+        <div v-if="activeTab === 'modules'" class="tab-card">
+            <div class="modules-header">
+                <div>
+                    <h3 class="tab-section-title mb-1">التحكم بالموديولات والمزايا التنافسية</h3>
+                    <p class="tab-section-desc">
+                        قم بتفعيل أو تعطيل أي موديول لهذا المتجر تحديداً. الموديول المعطل يختفي من القائمة الجانبية وتُحظر الـ APIs الخاصة به تلقائياً.
+                    </p>
+                </div>
+
+                <button class="save-btn" :disabled="savingModules" @click="handleSaveModules">
+                    <Save class="w-4 h-4" />
+                    <span v-if="!savingModules">حفظ إعدادات الموديولات</span>
+                    <span v-else>جاري الحفظ...</span>
+                </button>
+            </div>
+
+            <div class="modules-matrix-grid">
+                <div
+                    v-for="mod in availableModules"
+                    :key="mod.key"
+                    class="module-matrix-card"
+                    :class="{ 'is-active': modulesForm.enabledModules.includes(mod.key) }"
+                    @click="toggleModule(mod.key)"
+                >
+                    <div class="matrix-card-top">
+                        <div class="matrix-checkbox">
+                            <Check v-if="modulesForm.enabledModules.includes(mod.key)" class="w-4 h-4 text-white" />
+                        </div>
+                        <span class="matrix-badge">{{ mod.category }}</span>
+                    </div>
+
+                    <h4 class="matrix-name">{{ mod.name }}</h4>
+                    <p class="matrix-desc">{{ mod.desc }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: Users List -->
+        <div v-if="activeTab === 'users'" class="tab-card">
+            <div class="users-header">
+                <div>
+                    <h3 class="tab-section-title mb-1">مستخدمو المتجر وموظفوه</h3>
+                    <p class="tab-section-desc">
+                        يمكنك إدارة حسابات الموظفين، إنشاء حسابات إدارية جديدة، أو إعادة تعيين كلمات المرور مباشرة.
+                    </p>
+                </div>
+
+                <button class="add-user-btn" @click="openAddUserModal">
+                    <UserPlus class="w-4 h-4" />
+                    <span>إضافة مستخدم جديد</span>
+                </button>
+            </div>
+
+            <div class="table-wrapper mt-4">
+                <table class="users-table">
+                    <thead>
+                        <tr>
+                            <th>اسم المستخدم</th>
+                            <th>الدور الوظيفي</th>
+                            <th>كلمة المرور الحالية</th>
+                            <th>الحالة</th>
+                            <th>تاريخ التسجيل</th>
+                            <th class="text-center">إجراءات الأمان</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="u in tenant.users" :key="u.id">
+                            <td>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950/60 flex items-center justify-center text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                                        {{ u.username?.charAt(0)?.toUpperCase() }}
+                                    </div>
+                                    <span class="font-bold text-sa-primary">{{ u.username }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge-role">{{ u.roleName }}</span>
+                            </td>
+                            <td>
+                                <div class="cred-pass-box">
+                                    <span class="font-mono text-sm tracking-wide">
+                                        {{ visiblePasswords[u.id] ? (u.plainPasswordHint || '••••••••') : '••••••••' }}
+                                    </span>
+                                    <button
+                                        class="cred-icon-btn"
+                                        @click="togglePasswordVisibility(u.id)"
+                                        :title="visiblePasswords[u.id] ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
+                                    >
+                                        <EyeOff v-if="visiblePasswords[u.id]" class="w-3.5 h-3.5 text-indigo-500" />
+                                        <Eye v-else class="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        class="cred-icon-btn"
+                                        @click="copyToClipboard(u.plainPasswordHint || '', 'كلمة المرور')"
+                                        title="نسخ كلمة المرور"
+                                    >
+                                        <Copy class="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </td>
+                            <td>
+                                <span :class="u.isActive ? 'badge-status active' : 'badge-status suspended'">
+                                    {{ u.isActive ? 'نشط' : 'معطل' }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="text-date">{{ formatDate(u.createdAt) }}</span>
+                            </td>
+                            <td>
+                                <div class="flex items-center justify-center gap-2">
+                                    <button
+                                        class="user-action-btn reset"
+                                        @click="openResetModal(u)"
+                                        title="إعادة تعيين كلمة المرور لهذا المستخدم"
+                                    >
+                                        <KeyRound class="w-3.5 h-3.5" />
+                                        <span>تغيير كلمة المرور</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="!tenant.users?.length">
+                            <td colspan="6" class="empty-state">لا يوجد مستخدمون مسجلون في هذا المتجر</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: Store Audit Logs -->
+        <div v-if="activeTab === 'audit'" class="tab-card">
+            <h3 class="tab-section-title">سجل العمليات والرقابة على هذا المتجر</h3>
+            <div class="audit-timeline">
+                <div v-for="log in auditLogs" :key="log.id" class="audit-item">
+                    <div class="audit-dot"></div>
+                    <div class="audit-content">
+                        <div class="audit-header">
+                            <span class="audit-action-badge">{{ log.actionName || log.action }}</span>
+                            <span class="audit-user">بواسطة: {{ log.superAdminUsername }}</span>
+                            <span class="audit-time">{{ formatDate(log.timestamp) }}</span>
+                        </div>
+                        <div v-if="log.details" class="audit-details">
+                            <code>{{ log.details }}</code>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="!auditLogs.length" class="empty-state">
+                    لا توجد سجلات رقابة لهذا المتجر حتى الآن.
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 5: Danger Zone -->
+        <div v-if="activeTab === 'danger'" class="tab-card danger-card">
+            <div class="danger-header">
+                <ShieldAlert class="w-7 h-7 text-rose-500" />
+                <div>
+                    <h3 class="danger-title">منطقة العمليات الحساسة وإيقاف الاشتراك</h3>
+                    <p class="danger-desc">
+                        يمكنك تعليق المتجر مؤقتاً أو إعادة تفعيله. تعليق المتجر هو إجراء آمن وقابل للتراجع في أي وقت دون فقدان البيانات.
+                    </p>
+                </div>
+            </div>
+
+            <div class="danger-body">
+                <div class="danger-status-box" :class="tenant.isActive ? 'is-active' : 'is-suspended'">
+                    <div>
+                        <h4 class="font-bold mb-1">
+                            حالة المتجر الحالية: {{ tenant.isActive ? 'نشط ويعمل' : 'موقوف مؤقتاً' }}
+                        </h4>
+                        <p v-if="!tenant.isActive && tenant.suspendedReason" class="text-sm text-sa-muted">
+                            سبب الإيقاف: {{ tenant.suspendedReason }}
+                        </p>
+                    </div>
+
+                    <button
+                        class="toggle-status-btn"
+                        :class="tenant.isActive ? 'btn-suspend' : 'btn-activate'"
+                        @click="handleStatusToggle"
+                    >
+                        {{ tenant.isActive ? 'إيقاف اشتراك هذا المتجر الآن' : 'إعادة تفعيل المتجر واستئناف العمل' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reset Password Modal -->
+        <div v-if="showResetModal" class="modal-backdrop" @click.self="showResetModal = false">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-indigo">
+                        <KeyRound class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title">إعادة تعيين كلمة مرور المستخدم</h3>
+                        <p class="modal-subtitle">المستخدم: {{ selectedUser?.username }} ({{ selectedUser?.roleName }})</p>
+                    </div>
+                    <button class="modal-close" @click="showResetModal = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label required">كلمة المرور الجديدة</label>
+                        <input
+                            v-model="newPasswordInput"
+                            type="password"
+                            class="form-input"
+                            placeholder="أدخل 6 أحرف على الأقل..."
+                            autocomplete="new-password"
+                        />
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="showResetModal = false">إلغاء</button>
+                    <button
+                        class="modal-btn confirm primary"
+                        :disabled="resetSubmitting"
+                        @click="handleResetPassword"
+                    >
+                        {{ resetSubmitting ? 'جاري الحفظ...' : 'تحديث كلمة المرور' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add User Modal -->
+        <div v-if="showAddUserModal" class="modal-backdrop" @click.self="showAddUserModal = false">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-blue">
+                        <UserPlus class="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title">إضافة مستخدم جديد للمتجر</h3>
+                        <p class="modal-subtitle">سيتم إنشاء الحساب وربطه فوراً بمتجر: {{ tenant.name }}</p>
+                    </div>
+                    <button class="modal-close" @click="showAddUserModal = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="form-group mb-3">
+                        <label class="form-label required">اسم المستخدم (Username)</label>
+                        <input
+                            v-model="newUserForm.username"
+                            type="text"
+                            class="form-input"
+                            placeholder="مثال: cashier_1"
+                            autocomplete="username"
+                        />
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label class="form-label required">كلمة المرور</label>
+                        <input
+                            v-model="newUserForm.password"
+                            type="password"
+                            class="form-input"
+                            placeholder="••••••••"
+                            autocomplete="new-password"
+                        />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">الدور والصلاحيات</label>
+                        <select v-model="newUserForm.roleId" class="form-select">
+                            <option :value="1">مدير متجر (Store Admin)</option>
+                            <option :value="2">كاشير (Cashier)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="showAddUserModal = false">إلغاء</button>
+                    <button
+                        class="modal-btn confirm primary"
+                        :disabled="addUserSubmitting"
+                        @click="handleCreateUser"
+                    >
+                        {{ addUserSubmitting ? 'جاري الإنشاء...' : 'إنشاء المستخدم' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.tenant-detail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* Top Nav Bar */
+.top-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--sa-text-muted);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: color 0.15s;
+}
+
+.back-link:hover {
+    color: var(--sa-text-primary);
+}
+
+.impersonate-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--sa-accent-light);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    color: var(--sa-accent-text);
+    padding: 0.6rem 1.1rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.impersonate-btn:hover {
+    background: rgba(99, 102, 241, 0.25);
+}
+
+/* Store Hero Card */
+.store-hero-card {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 20px;
+    padding: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    box-shadow: var(--sa-shadow-md);
+}
+
+.store-hero-main {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.store-hero-avatar {
+    width: 72px;
+    height: 72px;
+    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+    background-size: cover;
+    background-position: center;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.75rem;
+    color: #fff;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 24px rgba(79, 70, 229, 0.25);
+}
+
+.store-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+
+.store-hero-title {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+    margin: 0;
+}
+
+.store-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.store-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.store-badge.code {
+    background: var(--sa-accent-light);
+    color: var(--sa-accent-text);
+}
+
+.store-badge.type {
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+}
+
+.store-badge.subdomain {
+    background: rgba(59, 130, 246, 0.12);
+    color: #2563eb;
+}
+
+.store-date {
+    font-size: 0.78rem;
+    color: var(--sa-text-muted);
+    margin-right: 0.5rem;
+}
+
+/* Mini Stats Grid */
+.mini-stats-grid {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    border-radius: 14px;
+    padding: 0.85rem 1.5rem;
+}
+
+.mini-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.mini-stat-val {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+}
+
+.mini-stat-label {
+    font-size: 0.72rem;
+    color: var(--sa-text-muted);
+}
+
+/* Tabs */
+.tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--sa-border);
+    padding-bottom: 0.5rem;
+}
+
+.tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: transparent;
+    border: none;
+    color: var(--sa-text-secondary);
+    padding: 0.65rem 1.2rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.tab-btn:hover {
+    color: var(--sa-text-primary);
+    background: var(--sa-surface-hover);
+}
+
+.tab-btn.is-active {
+    background: var(--sa-accent-light);
+    color: var(--sa-accent-text);
+}
+
+.tab-btn.danger {
+    margin-right: auto;
+    color: #dc2626;
+}
+
+.tab-btn.danger.is-active {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+}
+
+/* Tab Card */
+.tab-card {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 18px;
+    padding: 1.75rem;
+    box-shadow: var(--sa-shadow-md);
+}
+
+.tab-section-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.5rem;
+}
+
+.tab-section-desc {
+    font-size: 0.85rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+}
+
+/* Forms */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+}
+
+.col-span-2 {
+    grid-column: span 2;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.form-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--sa-text-secondary);
+}
+
+.form-label.required::after {
+    content: " *";
+    color: #f87171;
+}
+
+.form-input, .form-select {
+    width: 100%;
+    background: var(--sa-input-bg);
+    border: 1px solid var(--sa-input-border);
+    border-radius: 10px;
+    padding: 0.7rem 1rem;
+    color: var(--sa-text-primary);
+    font-size: 0.9rem;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.form-input:focus, .form-select:focus {
+    border-color: #6366f1;
+}
+
+.form-actions {
+    margin-top: 1.5rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    color: #fff;
+    padding: 0.65rem 1.5rem;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+
+/* Modules Matrix */
+.modules-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.modules-matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 1rem;
+}
+
+.module-matrix-card {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: var(--sa-shadow-sm);
+}
+
+.module-matrix-card:hover {
+    border-color: rgba(99, 102, 241, 0.5);
+    transform: translateY(-2px);
+    box-shadow: var(--sa-shadow-md);
+}
+
+.module-matrix-card.is-active {
+    background: var(--sa-accent-light);
+    border-color: #6366f1;
+    box-shadow: 0 0 16px rgba(99, 102, 241, 0.2);
+}
+
+.matrix-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.matrix-checkbox {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.module-matrix-card.is-active .matrix-checkbox {
+    background: #6366f1;
+    border-color: #818cf8;
+}
+
+.matrix-badge {
+    font-size: 0.7rem;
+    color: var(--sa-text-muted);
+    text-transform: uppercase;
+}
+
+.matrix-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.35rem;
+}
+
+.matrix-desc {
+    font-size: 0.78rem;
+    color: var(--sa-text-muted);
+    line-height: 1.4;
+    margin: 0;
+}
+
+/* Danger Zone */
+.danger-card {
+    border-color: rgba(239, 68, 68, 0.25);
+}
+
+.danger-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.danger-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #dc2626;
+    margin: 0 0 0.35rem;
+}
+
+.danger-desc {
+    font-size: 0.85rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+}
+
+.danger-status-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+
+.toggle-status-btn {
+    padding: 0.75rem 1.5rem;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+}
+
+.toggle-status-btn.btn-suspend {
+    background: #ef4444;
+    color: #fff;
+}
+
+.toggle-status-btn.btn-activate {
+    background: #10b981;
+    color: #fff;
+}
+
+/* Audit Timeline */
+.audit-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.audit-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.85rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    border-radius: 10px;
+}
+
+.audit-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6366f1;
+    margin-top: 6px;
+}
+
+.audit-content {
+    flex: 1;
+}
+
+.audit-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+}
+
+.audit-action-badge {
+    background: var(--sa-accent-light);
+    color: var(--sa-accent-text);
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+
+.audit-user {
+    color: var(--sa-text-primary);
+    font-weight: 500;
+}
+
+.audit-time {
+    color: var(--sa-text-muted);
+    margin-right: auto;
+    font-size: 0.75rem;
+}
+
+.audit-details {
+    margin-top: 0.5rem;
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    color: var(--sa-text-secondary);
+    overflow-x: auto;
+}
+
+.badge-status {
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.badge-status.active {
+    background: rgba(16, 185, 129, 0.15);
+    color: #059669;
+}
+
+.badge-status.suspended {
+    background: rgba(239, 68, 68, 0.15);
+    color: #dc2626;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: var(--sa-text-muted);
+    font-size: 0.85rem;
+}
+
+/* Users Tab Styles */
+.users-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.add-user-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--sa-accent-light);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    color: var(--sa-accent-text);
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.add-user-btn:hover {
+    background: rgba(99, 102, 241, 0.25);
+}
+
+.users-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.users-table th {
+    text-align: right;
+    padding: 0.75rem 1rem;
+    color: var(--sa-text-muted);
+    font-weight: 600;
+    background: var(--sa-surface-hover);
+    border-bottom: 1px solid var(--sa-border);
+}
+
+.users-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--sa-border-subtle);
+}
+
+.badge-role {
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.cred-pass-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    color: var(--sa-text-primary);
+}
+
+.cred-icon-btn {
+    background: transparent;
+    border: none;
+    padding: 0.15rem;
+    border-radius: 4px;
+    color: var(--sa-text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+
+.cred-icon-btn:hover {
+    color: var(--sa-text-primary);
+    background: var(--sa-border);
+}
+
+.user-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.user-action-btn.reset:hover {
+    background: rgba(99, 102, 241, 0.15);
+    color: #4f46e5;
+    border-color: #6366f1;
+}
+
+/* Modals */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 1rem;
+}
+
+.modal-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 18px;
+    padding: 1.75rem;
+    box-shadow: var(--sa-shadow-lg);
+    color: var(--sa-text-primary);
+}
+
+.modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    position: relative;
+}
+
+.modal-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.modal-icon.bg-indigo {
+    background: rgba(99, 102, 241, 0.12);
+}
+
+.modal-icon.bg-blue {
+    background: rgba(59, 130, 246, 0.12);
+}
+
+.modal-title-group {
+    flex: 1;
+}
+
+.modal-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.2rem;
+}
+
+.modal-subtitle {
+    font-size: 0.8rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+}
+
+.modal-close {
+    background: transparent;
+    border: none;
+    color: var(--sa-text-muted);
+    cursor: pointer;
+}
+
+.modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.modal-btn {
+    padding: 0.6rem 1.25rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+}
+
+.modal-btn.cancel {
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+}
+
+.modal-btn.confirm.primary {
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    color: #fff;
+}
+</style>

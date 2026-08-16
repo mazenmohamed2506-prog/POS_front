@@ -11,9 +11,11 @@ import Column from "primevue/column";
 import Tag from "primevue/tag";
 import ProgressSpinner from "primevue/progressspinner";
 
-// RTL setup
+import { i18n, primeVueLocales, applyLocaleAttributes } from "./i18n";
+
+// Locale & Direction Setup
 const savedLocale = localStorage.getItem("selectedLocale") || "ar";
-document.documentElement.setAttribute("dir", savedLocale === "ar" ? "rtl" : "ltr");
+applyLocaleAttributes(savedLocale);
 
 // Default to light (white) mode if no theme preference has been saved yet
 if (!localStorage.getItem("vueuse-color-scheme")) {
@@ -24,8 +26,12 @@ if (!localStorage.getItem("vueuse-color-scheme")) {
 const app = createApp(App);
 
 app.use(createPinia());
+app.use(i18n);
 app.use(router);
-app.use(PrimeVue, { unstyled: true });
+app.use(PrimeVue, {
+    unstyled: true,
+    locale: primeVueLocales[savedLocale] || primeVueLocales.ar
+});
 app.use(ToastService);
 
 app.component("Column", Column);

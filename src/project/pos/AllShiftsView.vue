@@ -147,13 +147,13 @@ onMounted(() => {
                     <Clock :size="24" class="text-primary-600 dark:text-primary-400" />
                 </div>
                 <div>
-                    <h1 class="shift-title">متابعة الورديات</h1>
-                    <p class="shift-subtitle">متابعة سجل الورديات للفرع وتقاريرها المالية</p>
+                    <h1 class="shift-title">{{ $t('shifts.title') }}</h1>
+                    <p class="shift-subtitle">{{ $t('shifts.subtitle') }}</p>
                 </div>
             </div>
-            <button class="help-btn" @click="showHelp = true" title="دليل الاستخدام">
+            <button class="help-btn" @click="showHelp = true" :title="$t('common.info')">
                 <HelpCircle :size="18" />
-                <span>دليل الاستخدام</span>
+                <span>{{ $t('common.info') }}</span>
             </button>
         </header>
 

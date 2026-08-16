@@ -327,6 +327,24 @@ export const useProductStore = defineStore("product", () => {
         }
     }
 
+    async function importProducts(items) {
+        loading.value = true;
+        try {
+            const response = await apiPost("/Products/import", { products: items }, false);
+            const data = response.data;
+            toastStore.addSuccessToast(`تم استيراد ${data.totalCreated || items.length} منتج بنجاح`, "استيراد المنتجات");
+            await fetchProducts();
+            return data;
+        } catch (err) {
+            console.error("Failed to import products:", err);
+            const detail = err.response?.data?.message || err.response?.data?.detail || "حدث خطأ أثناء استيراد المنتجات";
+            toastStore.addErrorToast(detail, "فشل الاستيراد");
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
     return {
         products,
         categories,
@@ -337,6 +355,7 @@ export const useProductStore = defineStore("product", () => {
         createProduct,
         updateProduct,
         deleteProduct,
+        importProducts,
         getProductById,
         getCategoryById,
         createCategory,

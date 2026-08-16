@@ -1,8 +1,10 @@
 <script setup>
 import { ref, watch, onBeforeMount, computed } from "vue";
 import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { ChevronDown } from "lucide-vue-next";
 const route = useRoute();
+const { locale, t } = useI18n();
 
 const props = defineProps({
     item: {
@@ -81,10 +83,13 @@ function checkActiveRoute(item) {
 
 // Get the display name based on current locale
 const displayName = computed(() => {
-    if (props.item.nameAr) {
-        return props.item.nameAr;
+    if (props.item.i18nKey) {
+        return t(props.item.i18nKey);
     }
-    return props.item.nameEn || props.item.label || "";
+    if (locale.value === "ar") {
+        return props.item.nameAr || props.item.nameEn || props.item.label || "";
+    }
+    return props.item.nameEn || props.item.nameAr || props.item.label || "";
 });
 </script>
 

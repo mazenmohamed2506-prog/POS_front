@@ -33,13 +33,23 @@ export const usePosStore = defineStore("pos", () => {
     };
 
     // ═══════════════════════════════════════════
-    //  AUTH STATE
+    //  AUTH & TENANT MODULES STATE
     // ═══════════════════════════════════════════
     const user = ref(JSON.parse(localStorage.getItem("posUser") || "null"));
     const role = ref(localStorage.getItem("posRole") || ""); // "Manager" | "Cashier"
     const pages = ref(JSON.parse(localStorage.getItem("posPages") || "[]")); // Array of authorized paths
+    const tenantModules = ref(JSON.parse(localStorage.getItem("posModules") || "null")); // Array of enabled module keys
+    const tenantFeatures = ref(JSON.parse(localStorage.getItem("posFeatures") || "null"));
     const hasValidAccessToken = () => !!localStorage.getItem("accessToken");
     const isAuthenticated = computed(() => !!user.value && hasValidAccessToken());
+
+    const hasModule = (modName) => {
+        if (!modName) return true;
+        // Core management and system modules are always allowed
+        if (["system-permissions", "dashboard", "settings", "users", "notifications"].includes(modName)) return true;
+        if (!tenantModules.value || tenantModules.value.length === 0) return true; // If not loaded yet, allow default
+        return tenantModules.value.includes(modName);
+    };
 
     // ═══════════════════════════════════════════
     //  SHIFT STATE
@@ -127,9 +137,14 @@ export const usePosStore = defineStore("pos", () => {
             user.value = userData;
             role.value = userData.role;
             pages.value = data.pages || [];
+            tenantModules.value = data.enabledModules || [];
+            tenantFeatures.value = data.features || null;
+
             localStorage.setItem("posUser", JSON.stringify(userData));
             localStorage.setItem("posRole", userData.role);
             localStorage.setItem("posPages", JSON.stringify(pages.value));
+            localStorage.setItem("posModules", JSON.stringify(tenantModules.value));
+            localStorage.setItem("posFeatures", JSON.stringify(tenantFeatures.value));
             localStorage.setItem("accessToken", data.token);
             if (data.refreshToken) {
                 localStorage.setItem("refreshToken", data.refreshToken);
@@ -171,10 +186,14 @@ export const usePosStore = defineStore("pos", () => {
         user.value = null;
         role.value = "";
         pages.value = [];
+        tenantModules.value = null;
+        tenantFeatures.value = null;
         cart.value = [];
         localStorage.removeItem("posUser");
         localStorage.removeItem("posRole");
         localStorage.removeItem("posPages");
+        localStorage.removeItem("posModules");
+        localStorage.removeItem("posFeatures");
         localStorage.removeItem("accessToken");
         localStorage.removeItem("currentShift");
 
@@ -183,6 +202,53 @@ export const usePosStore = defineStore("pos", () => {
             authStore.logout();
         } catch (e) {
             window.location.hash = "/login";
+        }
+    }
+
+    async function fetchTenantFeatures() {
+        try {
+            const res = await apiGet("/TenantFeatures");
+            if (res.data) {
+                tenantFeatures.value = res.data;
+                tenantModules.value = res.data.enabledModules || [];
+                localStorage.setItem("posFeatures", JSON.stringify(tenantFeatures.value));
+                localStorage.setItem("posModules", JSON.stringify(tenantModules.value));
+            }
+            return res.data;
+        } catch (e) {
+            console.error("Failed to fetch tenant features:", e);
+        }
+    }
+
+    async function updateTenantFeatures(updateDto) {
+        try {
+            const res = await apiPut("/TenantFeatures", updateDto);
+            if (res.data) {
+                tenantFeatures.value = res.data;
+                tenantModules.value = res.data.enabledModules || [];
+                localStorage.setItem("posFeatures", JSON.stringify(tenantFeatures.value));
+                localStorage.setItem("posModules", JSON.stringify(tenantModules.value));
+            }
+            return res.data;
+        } catch (e) {
+            console.error("Failed to update tenant features:", e);
+            throw e;
+        }
+    }
+
+    async function applyTenantPreset(presetName) {
+        try {
+            const res = await apiPost(`/TenantFeatures/preset/${presetName}`, {});
+            if (res.data) {
+                tenantFeatures.value = res.data;
+                tenantModules.value = res.data.enabledModules || [];
+                localStorage.setItem("posFeatures", JSON.stringify(tenantFeatures.value));
+                localStorage.setItem("posModules", JSON.stringify(tenantModules.value));
+            }
+            return res.data;
+        } catch (e) {
+            console.error(`Failed to apply preset ${presetName}:`, e);
+            throw e;
         }
     }
 
@@ -560,6 +626,9 @@ export const usePosStore = defineStore("pos", () => {
         fetchSettings, updateSettings,
         // QZ Tray settings
         useQZTray, qzPrinterName, autoOpenDrawer,
+        // Tenant Features & Modules
+        tenantModules, tenantFeatures, hasModule,
+        fetchTenantFeatures, updateTenantFeatures, applyTenantPreset,
         // Data
         products, inventory, orders, purchases, settings, loading, pages,
         // Demo

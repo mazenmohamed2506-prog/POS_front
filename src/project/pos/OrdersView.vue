@@ -173,12 +173,12 @@ const getPaymentConfig = (method) => {
                     <Receipt :size="26" />
                 </div>
                 <div class="header-text">
-                    <h1 class="orders-title">سجل الطلبات والفواتير</h1>
-                    <p class="orders-subtitle">متابعة وعرض تفاصيل المبيعات والمبالغ المستلمة</p>
+                    <h1 class="orders-title">{{ $t('orders.title') }}</h1>
+                    <p class="orders-subtitle">{{ $t('orders.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
             </div>
@@ -203,7 +203,7 @@ const getPaymentConfig = (method) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ orderStats.totalOrders }}</span>
-                    <span class="stat-label">إجمالي الطلبات</span>
+                    <span class="stat-label">{{ $t('orders.title') }}</span>
                 </div>
                 <div class="stat-accent blue"></div>
             </div>
@@ -213,7 +213,7 @@ const getPaymentConfig = (method) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ formatCurrency(orderStats.totalSales) }}</span>
-                    <span class="stat-label">إجمالي المبيعات</span>
+                    <span class="stat-label">{{ $t('common.netTotal') }}</span>
                 </div>
                 <div class="stat-accent green"></div>
             </div>
@@ -223,7 +223,7 @@ const getPaymentConfig = (method) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ orderStats.completedOrders }}</span>
-                    <span class="stat-label">طلبات مكتملة</span>
+                    <span class="stat-label">{{ $t('common.paid') }}</span>
                 </div>
                 <div class="stat-accent emerald"></div>
             </div>
@@ -233,7 +233,7 @@ const getPaymentConfig = (method) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ orderStats.pendingOrders }}</span>
-                    <span class="stat-label">طلبات معلقة</span>
+                    <span class="stat-label">{{ $t('common.pending') }}</span>
                 </div>
                 <div class="stat-accent orange"></div>
             </div>
@@ -290,10 +290,9 @@ const getPaymentConfig = (method) => {
                 emptyMessage="لا توجد فواتير بيع مطابقة"
                 stripedRows
                 removableSort
-                scrollable
                 class="orders-table"
             >
-                <Column field="orderNumber" header="رقم الفاتورة" sortable style="min-width: 180px">
+                <Column field="orderNumber" header="رقم الفاتورة" sortable style="width: 20%">
                     <template #body="{ data }">
                         <div class="inv-number-cell">
                             <div class="inv-number-icon">
@@ -303,28 +302,23 @@ const getPaymentConfig = (method) => {
                         </div>
                     </template>
                 </Column>
-                <Column field="date" header="التاريخ" sortable style="min-width: 200px">
+                <Column field="date" header="التاريخ والكاشير" sortable style="width: 24%">
                     <template #body="{ data }">
-                        <div class="date-cell">
-                            <Calendar :size="13" class="date-icon" />
-                            <span>{{ formatDate(data.date) }}</span>
+                        <div class="flex flex-col">
+                            <span class="text-xs font-semibold text-surface-800 dark:text-surface-200">{{ formatDate(data.date) }}</span>
+                            <span class="text-[11px] text-surface-500 flex items-center gap-1 mt-0.5">
+                                <UserIcon :size="11" />
+                                {{ data.cashier }}
+                            </span>
                         </div>
                     </template>
                 </Column>
-                <Column field="cashier" header="الكاشير" sortable style="min-width: 140px">
+                <Column field="total" header="الإجمالي" sortable style="width: 18%">
                     <template #body="{ data }">
-                        <div class="cashier-cell">
-                            <UserIcon :size="13" class="cashier-icon" />
-                            <span class="cashier-name">{{ data.cashier }}</span>
-                        </div>
+                        <span class="total-cell font-mono">{{ formatCurrency(data.total) }}</span>
                     </template>
                 </Column>
-                <Column field="total" header="الإجمالي" sortable style="min-width: 150px">
-                    <template #body="{ data }">
-                        <span class="total-cell">{{ formatCurrency(data.total) }}</span>
-                    </template>
-                </Column>
-                <Column field="paymentMethod" header="طريقة الدفع" sortable style="min-width: 130px">
+                <Column field="paymentMethod" header="طريقة الدفع" sortable style="width: 18%">
                     <template #body="{ data }">
                         <span class="payment-chip" :class="getPaymentConfig(data.paymentMethod).class">
                             <component :is="getPaymentConfig(data.paymentMethod).icon" :size="12" />
@@ -332,7 +326,7 @@ const getPaymentConfig = (method) => {
                         </span>
                     </template>
                 </Column>
-                <Column field="status" header="الحالة" sortable style="min-width: 120px">
+                <Column field="status" header="الحالة" sortable style="width: 12%">
                     <template #body="{ data }">
                         <span class="status-chip" :class="getStatusConfig(data.status).class">
                             <component :is="getStatusConfig(data.status).icon" :size="12" />
@@ -340,7 +334,7 @@ const getPaymentConfig = (method) => {
                         </span>
                     </template>
                 </Column>
-                <Column header="عرض" style="min-width: 80px; text-align: center">
+                <Column header="التفاصيل" style="width: 8%; text-align: center">
                     <template #body="{ data }">
                         <button class="act-btn act-view" @click="viewOrderDetails(data)" title="عرض التفاصيل">
                             <Eye :size="15" />

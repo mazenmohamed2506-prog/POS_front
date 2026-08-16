@@ -1,6 +1,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { ArrowRightLeft, ChevronDown, Layers, MapPin, Calendar, Hash, TrendingDown, AlertTriangle, ShieldCheck, Clock, PackageX, Package } from 'lucide-vue-next';
+
+const { t } = useI18n();
 
 const props = defineProps({
     items: {
@@ -106,25 +109,24 @@ const groupedInventory = computed(() => {
     });
 });
 
-// Filter grouped inventory based on active filter button
+// Filter grouped inventory
 const filteredGroupedInventory = computed(() => {
-    let result = groupedInventory.value;
-    const filter = props.activeFilter;
-    if (!filter || filter === 'all') return result;
-
-    if (filter === 'healthy') {
-        return result.filter(g => g.status === 'healthy');
+    if (!props.activeFilter || props.activeFilter === 'all') {
+        return groupedInventory.value;
     }
-    if (filter === 'low') {
-        return result.filter(g => g.status === 'lowStock');
+    if (props.activeFilter === 'healthy') {
+        return groupedInventory.value.filter(p => p.status === 'healthy');
     }
-    if (filter === 'out') {
-        return result.filter(g => g.status === 'outOfStock');
+    if (props.activeFilter === 'low') {
+        return groupedInventory.value.filter(p => p.status === 'lowStock');
     }
-    if (filter === 'expiry') {
-        return result.filter(g => g.status === 'expired' || g.status === 'expiringSoon');
+    if (props.activeFilter === 'out') {
+        return groupedInventory.value.filter(p => p.status === 'outOfStock');
     }
-    return result;
+    if (props.activeFilter === 'expiry') {
+        return groupedInventory.value.filter(p => p.status === 'expired' || p.status === 'expiringSoon');
+    }
+    return groupedInventory.value;
 });
 
 // Pagination
@@ -147,18 +149,18 @@ const goToPage = (page) => {
 
 const getStatusConfig = (status) => {
     const configs = {
-        outOfStock: { label: 'نفذ المخزون', class: 'status-danger', icon: PackageX },
-        lowStock: { label: 'مخزون منخفض', class: 'status-warning', icon: TrendingDown },
-        expired: { label: 'دفعة منتهية', class: 'status-danger', icon: AlertTriangle },
-        expiringSoon: { label: 'تنتهي قريباً', class: 'status-amber', icon: Clock },
-        healthy: { label: 'متوفر', class: 'status-success', icon: ShieldCheck },
+        outOfStock: { label: t('inventory.outOfStock'), class: 'status-danger', icon: PackageX },
+        lowStock: { label: t('inventory.lowStock'), class: 'status-warning', icon: TrendingDown },
+        expired: { label: t('inventory.expired'), class: 'status-danger', icon: AlertTriangle },
+        expiringSoon: { label: t('inventory.expiringSoon'), class: 'status-amber', icon: Clock },
+        healthy: { label: t('inventory.inStock'), class: 'status-success', icon: ShieldCheck },
     };
     return configs[status] || configs.healthy;
 };
 
 const formatDate = (dateStr) => {
     if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleDateString("ar-EG");
+    return new Date(dateStr).toLocaleDateString();
 };
 
 const getBatchExpiryInfo = (batch) => {
@@ -169,10 +171,10 @@ const getBatchExpiryInfo = (batch) => {
     const timeDiff = expDate.getTime() - today.getTime();
     const days = Math.ceil(timeDiff / (1000 * 3600 * 24));
     
-    if (days < 0) return { label: 'منتهي', class: 'expiry-expired', days: Math.abs(days) };
-    if (days <= 7) return { label: `${days} أيام`, class: 'expiry-critical', days };
-    if (days <= 30) return { label: `${days} يوم`, class: 'expiry-warning', days };
-    return { label: `${days} يوم`, class: 'expiry-safe', days };
+    if (days < 0) return { label: t('inventory.expired'), class: 'expiry-expired', days: Math.abs(days) };
+    if (days <= 7) return { label: `${days} ${t('common.time')}`, class: 'expiry-critical', days };
+    if (days <= 30) return { label: `${days} ${t('common.time')}`, class: 'expiry-warning', days };
+    return { label: `${days} ${t('common.time')}`, class: 'expiry-safe', days };
 };
 
 const getStockPercentage = (quantity) => {
@@ -181,10 +183,9 @@ const getStockPercentage = (quantity) => {
 };
 
 const getStockBarClass = (quantity) => {
-    if (quantity <= 0) return 'bar-empty';
-    if (quantity <= 5) return 'bar-low';
-    if (quantity <= 15) return 'bar-medium';
-    return 'bar-healthy';
+    if (quantity === 0) return 'bar-danger';
+    if (quantity <= 5) return 'bar-warning';
+    return 'bar-success';
 };
 </script>
 
@@ -206,8 +207,8 @@ const getStockBarClass = (quantity) => {
         <!-- Empty State -->
         <div v-else-if="filteredGroupedInventory.length === 0" class="inv-empty">
             <Package :size="48" class="inv-empty-icon" />
-            <p class="inv-empty-title">لا توجد بيانات مخزون</p>
-            <p class="inv-empty-sub">لا توجد منتجات تطابق الفلتر المحدد</p>
+            <p class="inv-empty-title">{{ $t('common.noData') }}</p>
+            <p class="inv-empty-sub">{{ $t('common.noResults') }}</p>
         </div>
 
         <!-- Product Rows -->
@@ -228,11 +229,11 @@ const getStockBarClass = (quantity) => {
                             <div class="inv-product-info">
                                 <div class="inv-product-name-row">
                                     <span class="inv-product-name">{{ product.productName }}</span>
-                                    <span v-if="!product.isActive" class="inv-inactive-badge">غير نشط</span>
+                                    <span v-if="!product.isActive" class="inv-inactive-badge">{{ $t('common.inactive') }}</span>
                                 </div>
                                 <span class="inv-product-meta">
                                     <Layers :size="13" />
-                                    {{ product.batches.length }} {{ product.batches.length === 1 ? 'دفعة' : 'دفعات' }}
+                                    {{ product.batches.length }} {{ $t('inventory.batches') }}
                                 </span>
                             </div>
                         </div>
@@ -242,7 +243,7 @@ const getStockBarClass = (quantity) => {
                             <div class="inv-stock-col">
                                 <div class="inv-stock-header">
                                     <span class="inv-stock-qty">{{ product.totalQuantity }}</span>
-                                    <span class="inv-stock-unit">وحدة</span>
+                                    <span class="inv-stock-unit">{{ $t('common.unit') }}</span>
                                 </div>
                                 <div class="inv-stock-bar">
                                     <div

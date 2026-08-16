@@ -157,11 +157,16 @@ class QZService {
             </tr>
         `).join("");
 
-        const paymentMethodText = order.paymentMethod === 'cash' 
+        const methodRaw = String(order.paymentMethod || 'cash').trim().toLowerCase();
+        const paymentMethodText = (methodRaw === 'cash' || methodRaw === 'نقدي')
             ? 'نقدي (كاش)' 
-            : order.paymentMethod === 'card' 
+            : (methodRaw === 'card' || methodRaw === 'بطاقة')
                 ? 'بطاقة بنكية' 
-                : 'آجل (على الحساب)';
+                : (methodRaw === 'banktransfer' || methodRaw === 'bank_transfer' || methodRaw === 'تحويل')
+                    ? 'تحويل بنكي'
+                    : (methodRaw === 'credit' || methodRaw === 'آجل' || methodRaw === 'اجل')
+                        ? 'آجل (على الحساب)'
+                        : (order.paymentMethod || 'نقدي (كاش)');
 
         const discountHtml = order.discount > 0 
             ? `<tr>

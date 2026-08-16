@@ -1,5 +1,18 @@
 <template>
     <div class="pos-layout" :class="{ dark: isDark }">
+        <!-- Impersonation Warning Banner -->
+        <div v-if="isImpersonated" class="impersonation-banner" dir="rtl">
+            <div class="impersonation-content">
+                <span class="impersonation-badge">⚠️ وضع المدير العام</span>
+                <span class="impersonation-text">
+                    أنت تتصفح نقطة بيع متجر <strong>"{{ impersonatedStoreName }}"</strong> بصلاحيات محاكاة Super Admin.
+                </span>
+            </div>
+            <button class="exit-impersonation-btn" @click="exitImpersonation">
+                العودة للوحة تحكم المنصة &larr;
+            </button>
+        </div>
+
         <!-- Minimal top bar -->
         <header class="pos-topbar">
             <div class="pos-topbar-start">
@@ -31,15 +44,28 @@
     </div>
 </template>
 
+
 <script setup>
 import { ref, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import { useDark } from "@vueuse/core";
 import { usePosStore } from "@/stores/pos/posStore";
 import ThemeSwitch from "@/components/themeSwitch.vue";
 import { Store, User, Clock, LogOut } from "lucide-vue-next";
 
+const router = useRouter();
 const posStore = usePosStore();
 const isDark = useDark({ initialValue: 'light' });
+
+const isImpersonated = ref(sessionStorage.getItem("isImpersonated") === "true");
+const impersonatedStoreName = ref(sessionStorage.getItem("impersonatedTenantName") || "المتجر");
+
+const exitImpersonation = () => {
+    sessionStorage.removeItem("isImpersonated");
+    sessionStorage.removeItem("impersonatedTenantName");
+    sessionStorage.removeItem("impersonatedTenantId");
+    router.push("/admin/tenants");
+};
 
 const currentTime = ref("");
 let timeInterval = null;
@@ -71,6 +97,48 @@ onUnmounted(() => {
     height: 100vh;
     background-color: var(--p-surface-100);
     overflow: hidden;
+}
+
+.impersonation-banner {
+    background: linear-gradient(90deg, #b45309 0%, #d97706 50%, #b45309 100%);
+    color: #fff;
+    padding: 0.4rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+}
+
+.impersonation-content {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.impersonation-badge {
+    background: rgba(0, 0, 0, 0.25);
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+.exit-impersonation-btn {
+    background: #1e1b4b;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.exit-impersonation-btn:hover {
+    background: #0f172a;
 }
 
 .dark .pos-layout {

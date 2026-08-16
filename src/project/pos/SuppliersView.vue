@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, nextTick } from "vue";
+import * as XLSX from "xlsx";
 import { useSupplierStore } from "@/stores/pos/supplierStore";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useReportStore } from "@/stores/pos/reportStore";
@@ -8,7 +9,7 @@ import { isValidEmail, isValidEgyptianPhone } from "@/utilities/validations";
 import {
     Truck, Plus, Pencil, Trash2, Search, HelpCircle, Eye, DollarSign,
     Wallet, CreditCard, Receipt, FileText, List, Printer, Download, RefreshCw, Phone, Users,
-    Mail, MapPin, Hash, Building2, StickyNote
+    Mail, MapPin, Hash, Building2, StickyNote, FileSpreadsheet, Upload, FileCheck, Check
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
@@ -16,6 +17,137 @@ const supplierStore = useSupplierStore();
 const posStore = usePosStore();
 const reportStore = useReportStore();
 const toastStore = useToastStore();
+
+// ── Excel Import State ──
+const showImportDialog = ref(false);
+const fileInputRef = ref(null);
+const importFile = ref(null);
+const importRows = ref([]);
+const isImporting = ref(false);
+const importSummary = ref({ total: 0, valid: 0, invalid: 0 });
+
+const triggerFileInput = () => {
+    if (fileInputRef.value) {
+        fileInputRef.value.click();
+    }
+};
+
+const downloadSampleExcel = () => {
+    const sampleData = [
+        {
+            "اسم المورد": "شركة الأهرام للتوزيع",
+            "رقم الهاتف": "01012345678",
+            "البريد الإلكتروني": "ahram@example.com",
+            "العنوان": "القاهرة - المنطقة الصناعية",
+            "الرقم الضريبي": "123-456-789",
+            "ملاحظات": "مورد رئيسي للمشروبات"
+        },
+        {
+            "اسم المورد": "مؤسسة النور للتجارة",
+            "رقم الهاتف": "01198765432",
+            "البريد الإلكتروني": "nour@example.com",
+            "العنوان": "الجيزة - الدقي",
+            "الرقم الضريبي": "987-654-321",
+            "ملاحظات": "مورد أغذية مجففة"
+        }
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(sampleData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "الموردين");
+    XLSX.writeFile(wb, "قالب_استيراد_الموردين.xlsx");
+};
+
+const handleFileUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    importFile.value = file;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: "array" });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+            if (!rawJson || rawJson.length === 0) {
+                toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
+                importRows.value = [];
+                return;
+            }
+
+            importRows.value = rawJson.map((row, idx) => {
+                const name = String(row["اسم المورد"] || row["المورد"] || row["الاسم"] || row["Name"] || row["SupplierName"] || "").trim();
+                const phone = String(row["رقم الهاتف"] || row["الهاتف"] || row["Phone"] || row["phone"] || "").trim();
+                const email = String(row["البريد الإلكتروني"] || row["الإيميل"] || row["Email"] || row["email"] || "").trim();
+                const address = String(row["العنوان"] || row["Address"] || row["address"] || "").trim();
+                const taxNumber = String(row["الرقم الضريبي"] || row["TaxNumber"] || row["tax_number"] || "").trim();
+                const notes = String(row["ملاحظات"] || row["Notes"] || row["notes"] || "").trim();
+
+                const isValid = name.length > 0;
+
+                return {
+                    rowIndex: idx + 2,
+                    name,
+                    phone: phone || null,
+                    email: email || null,
+                    address: address || null,
+                    taxNumber: taxNumber || null,
+                    notes: notes || null,
+                    isValid,
+                    errorMessage: isValid ? null : "اسم المورد مطلوب"
+                };
+            });
+
+            importSummary.value = {
+                total: importRows.value.length,
+                valid: importRows.value.filter((r) => r.isValid).length,
+                invalid: importRows.value.filter((r) => !r.isValid).length,
+            };
+        } catch (err) {
+            console.error("Failed to parse excel file:", err);
+            toastStore.addErrorToast("فشل في قراءة ملف الإكسيل. يرجى التأكد من صيغة الملف (.xlsx أو .csv).");
+        }
+    };
+    reader.readAsArrayBuffer(file);
+};
+
+const executeImport = async () => {
+    const validItems = importRows.value.filter((r) => r.isValid);
+    if (validItems.length === 0) {
+        toastStore.addWarningToast("لا توجد سجلات صالحة للاستيراد");
+        return;
+    }
+
+    isImporting.value = true;
+    try {
+        const payload = validItems.map(item => ({
+            name: item.name,
+            phone: item.phone,
+            email: item.email,
+            address: item.address,
+            taxNumber: item.taxNumber,
+            notes: item.notes
+        }));
+
+        await supplierStore.importSuppliers(payload);
+        showImportDialog.value = false;
+        importFile.value = null;
+        importRows.value = [];
+    } catch (err) {
+        // Handled in store
+    } finally {
+        isImporting.value = false;
+    }
+};
+
+const resetImportState = () => {
+    importFile.value = null;
+    importRows.value = [];
+    if (fileInputRef.value) fileInputRef.value.value = "";
+};
 
 const reportForm = ref({
     startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
@@ -36,8 +168,14 @@ const reportSearchQuery = ref("");
 const reportItems = computed(() => {
     const data = reportStore.accountsPayableData;
     if (!data) return [];
-    if (Array.isArray(data)) return data;
-    return data.items || data.payables || data.suppliers || data.records || [];
+    const list = Array.isArray(data) ? data : (data.items || data.payables || data.suppliers || data.records || []);
+    return list.map(item => {
+        const resolvedPhone = item.phone || supplierStore.suppliers.find(s => s.id === item.supplierId || (s.name && item.supplierName && s.name.trim() === item.supplierName.trim()))?.phone || '';
+        return {
+            ...item,
+            phone: resolvedPhone
+        };
+    });
 });
 
 const filteredReportItems = computed(() => {
@@ -211,6 +349,7 @@ const getPaymentStatusConfig = (status) => {
 
 onMounted(() => {
     supplierStore.fetchSuppliers();
+    generateReport();
 });
 
 // ── Filtered Suppliers ──
@@ -285,15 +424,18 @@ const confirmDelete = async (supplier) => {
                     <Truck :size="26" />
                 </div>
                 <div class="header-text">
-                    <h1 class="suppliers-title">إدارة الموردين</h1>
-                    <p class="suppliers-subtitle">إضافة وتعديل بيانات الموردين ومتابعة حساباتهم</p>
+                    <h1 class="suppliers-title">{{ $t('suppliers.title') }}</h1>
+                    <p class="suppliers-subtitle">{{ $t('suppliers.subtitle') }}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
-                <Button label="إضافة مورد" @click="openNewSupplier">
+                <Button :label="$t('common.importExcel')" outlined severity="success" @click="showImportDialog = true">
+                    <template #icon><FileSpreadsheet :size="17" class="me-1" /></template>
+                </Button>
+                <Button :label="$t('suppliers.addSupplier')" @click="openNewSupplier">
                     <template #icon><Plus :size="18" /></template>
                 </Button>
             </div>
@@ -378,10 +520,9 @@ const confirmDelete = async (supplier) => {
                 emptyMessage="لا يوجد موردين مطابِقين"
                 stripedRows
                 removableSort
-                scrollable
                 class="suppliers-table"
             >
-                <Column field="name" header="المورد" sortable style="min-width: 220px">
+                <Column field="name" header="المورد" sortable style="width: 40%">
                     <template #body="{ data }">
                         <div class="supplier-name-cell">
                             <div class="supplier-avatar">
@@ -397,35 +538,35 @@ const confirmDelete = async (supplier) => {
                         </div>
                     </template>
                 </Column>
-                <Column field="phone" header="الهاتف" sortable style="min-width: 150px">
+                <Column field="phone" header="الهاتف" sortable style="width: 25%">
                     <template #body="{ data }">
                         <div class="phone-cell" v-if="data.phone">
                             <Phone :size="13" class="phone-icon" />
-                            <span class="phone-text">{{ data.phone }}</span>
+                            <span class="phone-text font-mono">{{ data.phone }}</span>
                         </div>
                         <span v-else class="empty-cell">—</span>
                     </template>
                 </Column>
-                <Column field="taxNumber" header="الرقم الضريبي" sortable style="min-width: 150px">
+                <Column field="taxNumber" header="الرقم الضريبي" sortable style="width: 20%">
                     <template #body="{ data }">
-                        <span class="tax-chip" v-if="data.taxNumber">
+                        <span class="tax-chip font-mono" v-if="data.taxNumber">
                             <Hash :size="11" />
                             {{ data.taxNumber }}
                         </span>
                         <span v-else class="empty-cell">—</span>
                     </template>
                 </Column>
-                <Column header="إجراءات" style="min-width: 130px; text-align: center">
+                <Column header="إجراءات" style="width: 15%; text-align: center">
                     <template #body="{ data }">
-                        <div class="actions-cell">
+                        <div class="actions-cell justify-center">
                             <button class="act-btn act-view" @click="openDetails(data.id)" title="عرض التفاصيل">
-                                <Eye :size="15" />
+                                <Eye :size="14" />
                             </button>
                             <button class="act-btn act-edit" @click="openEditSupplier(data)" title="تعديل">
-                                <Pencil :size="15" />
+                                <Pencil :size="14" />
                             </button>
                             <button v-if="posStore.role === 'Manager' || posStore.role === 'Admin'" class="act-btn act-delete" @click="confirmDelete(data)" title="حذف">
-                                <Trash2 :size="15" />
+                                <Trash2 :size="14" />
                             </button>
                         </div>
                     </template>
@@ -434,120 +575,162 @@ const confirmDelete = async (supplier) => {
         </div>
                 </TabPanel>
 
-                <TabPanel value="report" class="px-0 py-4">
-                    <!-- Report Controls Card -->
-                    <div class="content-card no-print p-4 mb-4">
-                        <div class="flex flex-col md:flex-row items-end justify-between gap-4">
-                            <div class="flex flex-col md:flex-row items-end gap-4 flex-1">
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">من تاريخ</label>
-                                    <InputText type="date" v-model="reportForm.startDate" class="w-full" size="small" />
+                <TabPanel value="report" class="px-0 py-2">
+                    <!-- Clean Executive Report Toolbar -->
+                    <div class="report-toolbar-card no-print mb-4">
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <!-- Left: Date Filters -->
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-surface-500">الفترة:</span>
+                                    <InputText type="date" v-model="reportForm.startDate" class="report-date-input" size="small" />
+                                    <span class="text-surface-400 text-xs">إلى</span>
+                                    <InputText type="date" v-model="reportForm.endDate" class="report-date-input" size="small" />
                                 </div>
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">إلى تاريخ</label>
-                                    <InputText type="date" v-model="reportForm.endDate" class="w-full" size="small" />
-                                </div>
-                                <Button label="توليد التقرير" @click="generateReport" :loading="reportStore.isLoading">
-                                    <template #icon><RefreshCw :size="16" class="me-1" /></template>
+                                <Button label="تحديث" @click="generateReport" :loading="reportStore.isLoading" size="small" severity="primary">
+                                    <template #icon><RefreshCw :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
 
-                            <div v-if="reportStore.accountsPayableData" class="flex items-center gap-2">
-                                <Button label="طباعة" severity="secondary" outlined size="small" @click="printReport">
-                                    <template #icon><Printer :size="16" class="me-1" /></template>
+                            <!-- Right: Search & Actions -->
+                            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                                <div class="relative w-full sm:w-64">
+                                    <Search :size="15" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                                    <InputText v-model="reportSearchQuery" placeholder="بحث باسم المورد أو الهاتف..." class="ps-9 pe-3 w-full" size="small" />
+                                </div>
+                                <Button v-if="reportStore.accountsPayableData" label="طباعة" severity="secondary" outlined size="small" @click="printReport">
+                                    <template #icon><Printer :size="14" class="me-1.5" /></template>
                                 </Button>
-                                <Button label="تصدير CSV" severity="secondary" outlined size="small" @click="exportReportCsv">
-                                    <template #icon><Download :size="16" class="me-1" /></template>
+                                <Button v-if="reportStore.accountsPayableData" label="تصدير Excel" severity="secondary" outlined size="small" @click="exportReportCsv">
+                                    <template #icon><Download :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
                         </div>
                     </div>
 
-                    <div v-if="reportStore.accountsPayableData">
-                        <!-- Printable Official Header -->
+                    <div v-if="reportStore.accountsPayableData" class="report-document-container">
+                        <!-- Official Clean Printable Header -->
                         <div class="print-official-header">
                             <div class="print-header-content">
                                 <div class="print-header-brand">
                                     <h2>تقرير مستحقات ودفعات الموردين (الذمم الدائنة)</h2>
-                                    <p>نظام إدارة المبيعات والمخازن (POS System)</p>
+                                    <p>نظام إدارة نقاط البيع والمستودعات</p>
                                 </div>
                                 <div class="print-header-meta">
                                     <p><span>الفترة:</span> {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
-                                    <p><span>تاريخ الطباعة:</span> {{ new Date().toLocaleDateString('ar-EG') }}</p>
+                                    <p><span>تاريخ الاستخراج:</span> {{ new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- KPI Summary Cards -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-indigo-500">
-                                <div class="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 flex items-center justify-center flex-shrink-0">
-                                    <CreditCard :size="20" />
+                        <!-- Sleek Metric Strip -->
+                        <div class="report-kpi-grid mb-4">
+                            <div class="report-kpi-card highlight-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي المبالغ المستحقة</span>
+                                    <div class="kpi-icon-pill amber">
+                                        <CreditCard :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">إجمالي المستحقات للموردين</span>
-                                    <span class="text-lg font-bold text-indigo-600">{{ formatCurrency(reportSummary.totalBalance) }}</span>
+                                <div class="kpi-value-lg text-amber-600 dark:text-amber-400">
+                                    {{ formatCurrency(reportSummary.totalBalance) }}
                                 </div>
+                                <div class="kpi-subtext">ديون مستحقة السداد للموردين</div>
                             </div>
 
-                            <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-blue-500">
-                                <div class="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center flex-shrink-0">
-                                    <Truck :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">عدد فواتير / سجلات الموردين</span>
+                                    <div class="kpi-icon-pill blue">
+                                        <Truck :size="16" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-xs font-medium text-surface-500 block">عدد الموردين المستحق لهم مبالغ</span>
-                                    <span class="text-lg font-bold text-surface-900 dark:text-surface-100">{{ reportSummary.totalSuppliers }} مورد</span>
+                                <div class="kpi-value-lg text-surface-900 dark:text-surface-100">
+                                    {{ filteredReportItems.length }} <span class="text-xs font-normal text-surface-500">سجل</span>
                                 </div>
+                                <div class="kpi-subtext">الموردين المسجلين في الفترة</div>
                             </div>
                         </div>
 
-                        <!-- Report DataTable Card -->
-                        <div class="content-card p-4">
-                            <div class="flex justify-between items-center mb-4 no-print">
-                                <div class="relative flex-1 max-w-sm">
-                                    <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
-                                    <InputText v-model="reportSearchQuery" placeholder="بحث باسم المورد أو رقم الهاتف..." class="ps-9 w-full" size="small" />
+                        <!-- Report Data Sheet Table -->
+                        <div class="report-sheet-card">
+                            <div class="report-sheet-header no-print">
+                                <div class="flex items-center gap-2">
+                                    <FileText :size="18" class="text-primary-600" />
+                                    <span class="font-bold text-surface-800 dark:text-surface-200 text-sm">كشف حسابات ومستحقات الموردين</span>
                                 </div>
-                                <div class="text-sm font-semibold text-surface-600 dark:text-surface-400">
-                                    عدد السجلات: {{ filteredReportItems.length }}
-                                </div>
+                                <span class="text-xs text-surface-500">عدد النتائج: {{ filteredReportItems.length }} مورد</span>
                             </div>
 
                             <DataTable
                                 :value="filteredReportItems"
                                 :paginator="!isPrintingReport"
-                                :rows="isPrintingReport ? 999999 : 10"
+                                :rows="isPrintingReport ? 999999 : 15"
+                                :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
                                 responsiveLayout="scroll"
+                                class="clean-report-datatable"
                             >
-                                <Column field="supplierName" header="اسم المورد" sortable style="min-width: 200px">
+                                <Column field="supplierName" header="المورد" sortable style="min-width: 200px">
                                     <template #body="{ data }">
-                                        <div class="flex items-center gap-2">
-                                            <Truck :size="16" class="text-surface-400" />
-                                            <span class="font-semibold text-surface-900 dark:text-surface-100 text-sm">
+                                        <div class="flex flex-col">
+                                            <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">
                                                 {{ data.supplierName || data.name || 'مورد غير مسمى' }}
+                                            </span>
+                                            <span class="text-[11px] text-surface-400 font-mono" v-if="data.purchaseNo">
+                                                {{ data.purchaseNo }}
                                             </span>
                                         </div>
                                     </template>
                                 </Column>
 
-                                <Column field="phone" header="رقم الهاتف" style="min-width: 140px">
+                                <Column field="phone" header="رقم الهاتف" style="min-width: 130px">
                                     <template #body="{ data }">
                                         <span class="font-mono text-xs text-surface-600 dark:text-surface-400" v-if="data.phone">
-                                            <Phone :size="12" class="inline me-1" />{{ data.phone }}
+                                            {{ data.phone }}
                                         </span>
                                         <span v-else class="text-xs text-surface-400">—</span>
                                     </template>
                                 </Column>
 
-                                <Column field="remaining" header="المبلغ المستحق للمورد" sortable style="min-width: 170px">
+                                <Column field="purchaseTotal" header="إجمالي الفاتورة" sortable style="min-width: 130px; text-align: end" v-if="filteredReportItems.some(i => i.purchaseTotal)">
                                     <template #body="{ data }">
-                                        <span class="font-bold text-indigo-600 text-base">
+                                        <span class="text-sm font-medium text-surface-700 dark:text-surface-300">
+                                            {{ formatCurrency(data.purchaseTotal || 0) }}
+                                        </span>
+                                    </template>
+                                </Column>
+
+                                <Column field="paid" header="المدفوع" sortable style="min-width: 120px; text-align: end" v-if="filteredReportItems.some(i => i.paid)">
+                                    <template #body="{ data }">
+                                        <span class="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                                            {{ formatCurrency(data.paid || 0) }}
+                                        </span>
+                                    </template>
+                                </Column>
+
+                                <Column field="remaining" header="المبلغ المستحق" sortable style="min-width: 150px; text-align: end">
+                                    <template #body="{ data }">
+                                        <span class="font-bold text-amber-600 dark:text-amber-400 text-sm">
                                             {{ formatCurrency(data.remaining ?? data.balance ?? data.totalDue ?? data.amount ?? 0) }}
                                         </span>
                                     </template>
                                 </Column>
+
+                                <!-- Summary Footer Row -->
+                                <template #footer>
+                                    <div class="report-table-footer">
+                                        <div class="footer-stat">
+                                            <span class="footer-label">إجمالي السجلات:</span>
+                                            <span class="footer-value">{{ filteredReportItems.length }}</span>
+                                        </div>
+                                        <div class="footer-stat highlight">
+                                            <span class="footer-label">إجمالي المستحقات للموردين:</span>
+                                            <span class="footer-value-highlight text-amber-600">{{ formatCurrency(reportSummary.totalBalance) }}</span>
+                                        </div>
+                                    </div>
+                                </template>
                             </DataTable>
                         </div>
                     </div>
@@ -796,6 +979,124 @@ const confirmDelete = async (supplier) => {
                 <div class="dialog-footer">
                     <Button label="إلغاء" outlined severity="secondary" @click="showPaymentDialog = false" />
                     <Button label="تأكيد الدفع" @click="savePayment" :loading="supplierStore.loading" severity="success" />
+                </div>
+            </template>
+        </Dialog>
+
+        <!-- ═══ EXCEL IMPORT DIALOG ═══ -->
+        <Dialog
+            v-model:visible="showImportDialog"
+            header="استيراد الموردين من ملف إكسيل / CSV"
+            :style="{ width: '800px', maxWidth: '95vw' }"
+            modal
+            dismissableMask
+        >
+            <div class="excel-import-dialog-body flex flex-col gap-4">
+                <!-- Hidden file input -->
+                <input
+                    ref="fileInputRef"
+                    type="file"
+                    accept=".xlsx, .xls, .csv"
+                    class="hidden"
+                    @change="handleFileUpload"
+                />
+
+                <!-- Upload Card / Dropzone -->
+                <div
+                    class="import-dropzone border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer"
+                    :class="importFile ? 'border-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20' : 'border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 hover:border-primary-400'"
+                    @click="triggerFileInput"
+                >
+                    <div class="flex flex-col items-center justify-center gap-2">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="importFile ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600' : 'bg-primary-50 dark:bg-primary-950/50 text-primary-600'">
+                            <FileCheck v-if="importFile" :size="28" />
+                            <Upload v-else :size="28" />
+                        </div>
+                        <div v-if="importFile">
+                            <span class="font-bold text-sm text-surface-900 dark:text-surface-100 block">{{ importFile.name }}</span>
+                            <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">تم تحميل وقراءة الملف بنجاح (انقر لتغيير الملف)</span>
+                        </div>
+                        <div v-else>
+                            <span class="font-bold text-sm text-surface-800 dark:text-surface-200 block">انقر لاختيار ملف إكسيل للموردين أو اسحبه هنا</span>
+                            <span class="text-xs text-surface-500 mt-1 block">الصيغ المدعومة: Excel (.xlsx, .xls) أو CSV</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Template Download Bar -->
+                <div class="flex items-center justify-between p-3 rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                    <div class="flex items-center gap-2">
+                        <FileSpreadsheet :size="18" class="text-emerald-600 dark:text-emerald-400" />
+                        <span class="text-xs font-bold text-surface-700 dark:text-surface-300">تحميل القالب المعتمد للموردين:</span>
+                    </div>
+                    <Button label="تحميل قالب إكسيل تجريبي" severity="secondary" size="small" outlined @click="downloadSampleExcel">
+                        <template #icon><Download :size="14" class="me-1" /></template>
+                    </Button>
+                </div>
+
+                <!-- Preview Table & Stats if file loaded -->
+                <div v-if="importRows.length > 0" class="import-preview-section flex flex-col gap-3">
+                    <!-- Stats Strip -->
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 p-2.5 rounded-lg bg-surface-100 dark:bg-surface-800 border text-center">
+                            <span class="text-xs text-surface-500 block">إجمالي السجلات بالملف</span>
+                            <span class="font-mono font-bold text-sm text-surface-900 dark:text-surface-100">{{ importSummary.total }}</span>
+                        </div>
+                        <div class="flex-1 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-center">
+                            <span class="text-xs text-emerald-700 dark:text-emerald-300 block">جاهز للاستيراد (صالح)</span>
+                            <span class="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">{{ importSummary.valid }}</span>
+                        </div>
+                        <div v-if="importSummary.invalid > 0" class="flex-1 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-center">
+                            <span class="text-xs text-rose-700 dark:text-rose-300 block">سجلات بها نواقص</span>
+                            <span class="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">{{ importSummary.invalid }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Live Preview Sheet Table -->
+                    <div class="max-h-60 overflow-y-auto border border-surface-200 dark:border-surface-700 rounded-xl">
+                        <table class="w-full text-xs text-start">
+                            <thead class="bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 sticky top-0 font-bold border-b border-surface-200">
+                                <tr>
+                                    <th class="p-2 text-start">#</th>
+                                    <th class="p-2 text-start">اسم المورد</th>
+                                    <th class="p-2 text-start">رقم الهاتف</th>
+                                    <th class="p-2 text-start">البريد الإلكتروني</th>
+                                    <th class="p-2 text-start">العنوان</th>
+                                    <th class="p-2 text-start">الرقم الضريبي</th>
+                                    <th class="p-2 text-start">الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-surface-100 dark:divide-surface-800">
+                                <tr v-for="row in importRows.slice(0, 50)" :key="row.rowIndex" :class="row.isValid ? '' : 'bg-rose-50/50 dark:bg-rose-950/20'">
+                                    <td class="p-2 font-mono text-surface-400">{{ row.rowIndex }}</td>
+                                    <td class="p-2 font-bold text-surface-900 dark:text-surface-100">{{ row.name || '—' }}</td>
+                                    <td class="p-2 font-mono text-surface-600">{{ row.phone || '—' }}</td>
+                                    <td class="p-2 text-surface-500">{{ row.email || '—' }}</td>
+                                    <td class="p-2 text-surface-500">{{ row.address || '—' }}</td>
+                                    <td class="p-2 font-mono text-surface-500">{{ row.taxNumber || '—' }}</td>
+                                    <td class="p-2">
+                                        <span v-if="row.isValid" class="text-[10px] font-bold text-emerald-600 bg-emerald-100 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded">صالح</span>
+                                        <span v-else class="text-[10px] font-bold text-rose-600 bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 rounded" :title="row.errorMessage">غير صالح</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <template #footer>
+                <div class="flex items-center justify-between w-full">
+                    <Button label="إلغاء" outlined severity="secondary" @click="showImportDialog = false; resetImportState();" />
+                    <Button
+                        :label="`تأكيد الاستيراد (${importSummary.valid} مورد)`"
+                        severity="primary"
+                        :disabled="importSummary.valid === 0"
+                        :loading="isImporting"
+                        @click="executeImport"
+                    >
+                        <template #icon><Check :size="16" class="me-1" /></template>
+                    </Button>
                 </div>
             </template>
         </Dialog>

@@ -21,19 +21,21 @@
 <script setup>
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { ChevronRight } from "lucide-vue-next";
 import { useBaseStore } from "@/stores/base/baseStore";
 
 const route = useRoute();
 const router = useRouter();
 const baseStore = useBaseStore();
+const { locale } = useI18n();
 
 const navigateTo = (path) => {
     router.push(path);
 };
 
 const breadcrumbs = computed(() => {
-    const crumbs = baseStore.getBreadcrumbs(route.path, "ar");
+    const crumbs = baseStore.getBreadcrumbs(route.path, locale.value);
     return [...crumbs].reverse();
 });
 </script>

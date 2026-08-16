@@ -34,10 +34,11 @@ const reportForm = ref({
 });
 
 const generateReport = () => {
-    reportStore.fetchInventoryReport({
+    const params = {
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
-    });
+    };
+    return reportStore.fetchInventoryReport(params);
 };
 
 // ── Report Computation Helpers ──
@@ -60,15 +61,20 @@ const filteredReportItems = computed(() => {
 });
 
 const reportSummary = computed(() => {
+    const data = reportStore.inventoryData;
     const items = reportItems.value;
     const totalProducts = items.length;
-    const totalQty = items.reduce((sum, item) => sum + (item.totalQuantity ?? item.quantity ?? 0), 0);
-    const totalVal = items.reduce((sum, item) => {
-        if (item.totalValue !== undefined && item.totalValue !== null) return sum + Number(item.totalValue);
-        const qty = item.totalQuantity ?? item.quantity ?? 0;
-        const cost = item.baseCost ?? item.costPrice ?? 0;
-        return sum + (qty * cost);
-    }, 0);
+    const totalQty = (data && !Array.isArray(data) && data.totalUnits !== undefined)
+        ? Number(data.totalUnits || 0)
+        : items.reduce((sum, item) => sum + Number(item.totalQuantity ?? item.quantity ?? 0), 0);
+    const totalVal = (data && !Array.isArray(data) && data.totalInventoryValue !== undefined)
+        ? Number(data.totalInventoryValue || 0)
+        : items.reduce((sum, item) => {
+            if (item.totalValue !== undefined && item.totalValue !== null) return sum + Number(item.totalValue);
+            const qty = Number(item.totalQuantity ?? item.quantity ?? 0);
+            const cost = Number(item.baseCost ?? item.costPrice ?? 0);
+            return sum + (qty * cost);
+        }, 0);
     const avgCost = totalQty > 0 ? (totalVal / totalQty) : 0;
 
     return {
@@ -189,6 +195,7 @@ const addStockForm = ref({
 onMounted(() => {
     fetchWithStatusFilter();
     productStore.fetchProducts();
+    generateReport();
 });
 
 function fetchWithStatusFilter() {
@@ -323,14 +330,14 @@ const formatDate = (dateStr) => {
                     <Warehouse :size="26" />
                 </div>
                 <div class="header-text">
-                    <h1 class="inventory-title">إدارة المخزون</h1>
-                    <p class="inventory-subtitle">متابعة ونقل البضائع بين المستودع ورفوف البيع</p>
+                    <h1 class="inventory-title">{{ $t('inventory.title') }}</h1>
+                    <p class="inventory-subtitle">{{ $t('inventory.subtitle') }}</p>
                 </div>
-                <button class="help-btn" @click="showHelp = true" aria-label="مساعدة">
+                <button class="help-btn" @click="showHelp = true" :aria-label="$t('common.info')">
                     <HelpCircle :size="18" />
                 </button>
             </div>
-            <Button label="إستلام مخزون" @click="openAddStock" class="add-stock-btn">
+            <Button :label="$t('purchases.receiveStock')" @click="openAddStock" class="add-stock-btn">
                 <template #icon><Plus :size="18" /></template>
             </Button>
         </div>
@@ -348,8 +355,8 @@ const formatDate = (dateStr) => {
 
         <Tabs value="data">
             <TabList class="no-print">
-                <Tab value="data"><List class="inline-block me-2" :size="16" />سجل المخزون</Tab>
-                <Tab value="report"><FileText class="inline-block me-2" :size="16" />تقرير المخزون</Tab>
+                <Tab value="data"><List class="inline-block me-2" :size="16" />{{ $t('inventory.title') }}</Tab>
+                <Tab value="report"><FileText class="inline-block me-2" :size="16" />{{ $t('reports.title') }}</Tab>
             </TabList>
             
             <TabPanels>
@@ -362,7 +369,7 @@ const formatDate = (dateStr) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ inventoryStore.stats.totalUnits }}</span>
-                    <span class="stat-label">إجمالي الوحدات</span>
+                    <span class="stat-label">{{ $t('products.totalProducts') }}</span>
                 </div>
                 <div class="stat-accent Purple"></div>
             </div>
@@ -372,41 +379,21 @@ const formatDate = (dateStr) => {
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ inventoryStore.stats.healthyStock }}</span>
-                    <span class="stat-label">مخزون سليم</span>
+                    <span class="stat-label">{{ $t('inventory.inStock') }}</span>
                 </div>
                 <div class="stat-accent green"></div>
             </div>
-            <!-- <div class="stat-card" :class="{ 'stat-active': activeFilter === 'low' }" @click="activeFilter = 'low'">
-                <div class="stat-icon-circle orange">
-                    <AlertTriangle :size="20" />
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value">{{ inventoryStore.stats.lowStock }}</span>
-                    <span class="stat-label">مخزون منخفض</span>
-                </div>
-                <div class="stat-accent orange"></div>
-            </div> -->
-            <!-- <div class="stat-card" :class="{ 'stat-active': activeFilter === 'out' }" @click="activeFilter = 'out'">
-                <div class="stat-icon-circle red">
-                    <AlertCircle :size="20" />
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value">{{ inventoryStore.stats.outOfStock }}</span>
-                    <span class="stat-label">نفذ المخزون</span>
-                </div>
-                <div class="stat-accent red"></div>
-            </div> -->
             <div class="stat-card" :class="{ 'stat-active': activeFilter === 'expiry' }" @click="activeFilter = 'expiry'">
                 <div class="stat-icon-circle amber">
                     <Clock :size="20" />
                 </div>
                 <div class="stat-body">
                     <span class="stat-value">{{ inventoryStore.stats.expiringSoon + inventoryStore.stats.expired }}</span>
-                    <span class="stat-label">تنتهي / منتهية</span>
+                    <span class="stat-label">{{ $t('inventory.expiringSoon') }}</span>
                 </div>
                 <div class="stat-sub-detail">
-                    <span class="sub-chip warn">{{ inventoryStore.stats.expiringSoon }} قريباً</span>
-                    <span class="sub-chip danger">{{ inventoryStore.stats.expired }} منتهية</span>
+                    <span class="sub-chip warn">{{ inventoryStore.stats.expiringSoon }} {{ $t('inventory.expiringSoon') }}</span>
+                    <span class="sub-chip danger">{{ inventoryStore.stats.expired }} {{ $t('inventory.expired') }}</span>
                 </div>
                 <div class="stat-accent amber"></div>
             </div>
@@ -420,7 +407,7 @@ const formatDate = (dateStr) => {
                     <Search :size="16" class="search-icon" />
                     <InputText
                         v-model="searchQuery"
-                        placeholder="ابحث باسم المنتج، رقم الدفعة، أو الرمز..."
+                        :placeholder="$t('products.searchPlaceholder')"
                         class="pr-10 pl-4 w-full search-input"
                         autocomplete="off"
                         size="small"
@@ -431,7 +418,7 @@ const formatDate = (dateStr) => {
                     :options="productStatusOptions"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="حالة المنتج"
+                    :placeholder="$t('common.status')"
                     class="status-filter-select"
                     size="small"
                 />
@@ -447,164 +434,164 @@ const formatDate = (dateStr) => {
         </div>
                 </TabPanel>
 
-                <TabPanel value="report" class="px-0 py-4">
-                    <!-- Report Controls Card -->
-                    <div class="content-card p-4 mb-4 no-print">
-                        <div class="flex flex-col md:flex-row items-end justify-between gap-4">
-                            <div class="flex flex-col md:flex-row items-end gap-4 flex-1">
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">من تاريخ</label>
-                                    <InputText type="date" v-model="reportForm.startDate" class="w-full" size="small" />
+                <TabPanel value="report" class="px-0 py-2">
+                    <!-- Clean Executive Report Toolbar -->
+                    <div class="report-toolbar-card no-print mb-4">
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <!-- Left: Date Filters & Presets -->
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-surface-500">الفترة:</span>
+                                    <InputText type="date" v-model="reportForm.startDate" class="report-date-input" size="small" />
+                                    <span class="text-surface-400 text-xs">إلى</span>
+                                    <InputText type="date" v-model="reportForm.endDate" class="report-date-input" size="small" />
                                 </div>
-                                <div class="flex-1 w-full">
-                                    <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">إلى تاريخ</label>
-                                    <InputText type="date" v-model="reportForm.endDate" class="w-full" size="small" />
-                                </div>
-                                <Button label="توليد التقرير" @click="generateReport" :loading="reportStore.isLoading">
-                                    <template #icon><RefreshCw :size="16" class="me-1" /></template>
+                                <Button label="تحديث" @click="generateReport" :loading="reportStore.isLoading" size="small" severity="primary">
+                                    <template #icon><RefreshCw :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
-                            
-                            <div v-if="reportStore.inventoryData" class="flex items-center gap-2">
-                                <Button label="طباعة" severity="secondary" outlined size="small" @click="printReport">
-                                    <template #icon><Printer :size="16" class="me-1" /></template>
+
+                            <!-- Right: Search & Actions -->
+                            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                                <div class="relative w-full sm:w-64">
+                                    <Search :size="15" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                                    <InputText
+                                        v-model="reportSearchQuery"
+                                        placeholder="بحث في الأصناف..."
+                                        class="ps-9 pe-3 w-full"
+                                        size="small"
+                                    />
+                                </div>
+                                <Button v-if="reportStore.inventoryData" label="طباعة" severity="secondary" outlined size="small" @click="printReport">
+                                    <template #icon><Printer :size="14" class="me-1.5" /></template>
                                 </Button>
-                                <Button label="تصدير CSV" severity="secondary" outlined size="small" @click="exportReportCsv">
-                                    <template #icon><Download :size="16" class="me-1" /></template>
+                                <Button v-if="reportStore.inventoryData" label="تصدير Excel" severity="secondary" outlined size="small" @click="exportReportCsv">
+                                    <template #icon><Download :size="14" class="me-1.5" /></template>
                                 </Button>
                             </div>
                         </div>
                     </div>
                     
-                    <!-- Report Content -->
-                    <div v-if="reportStore.inventoryData">
-                        <!-- Printable Official Header -->
+                    <!-- Report Document View -->
+                    <div v-if="reportStore.inventoryData" class="report-document-container">
+                        <!-- Official Clean Printable Header -->
                         <div class="print-official-header">
                             <div class="print-header-content">
                                 <div class="print-header-brand">
-                                    <h2>تقرير المخزون التفصيلي والمالي</h2>
-                                    <p>نظام إدارة المبيعات والمخازن (POS System)</p>
+                                    <h2>تقرير جرد وتقييم المخزون المالي</h2>
+                                    <p>نظام إدارة نقاط البيع والمستودعات</p>
                                 </div>
                                 <div class="print-header-meta">
-                                    <p><span>فترة التقرير:</span> {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
-                                    <p><span>تاريخ الطباعة:</span> {{ new Date().toLocaleDateString('ar-EG') }}</p>
+                                    <p><span>الفترة:</span> {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
+                                    <p><span>تاريخ الاستخراج:</span> {{ new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Report KPI Cards -->
-                        <div class="inventory-stats-grid mb-4">
-                            <div class="stat-card">
-                                <div class="stat-icon-circle Purple">
-                                    <DollarSign :size="20" />
+                        <!-- Sleek Metric Strip -->
+                        <div class="report-kpi-grid mb-4">
+                            <div class="report-kpi-card highlight-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي قيمة المخزون</span>
+                                    <div class="kpi-icon-pill green">
+                                        <DollarSign :size="16" />
+                                    </div>
                                 </div>
-                                <div class="stat-body">
-                                    <span class="stat-value">{{ formatCurrency(reportSummary.totalVal) }}</span>
-                                    <span class="stat-label">إجمالي قيمة المخزون</span>
+                                <div class="kpi-value-lg text-emerald-600 dark:text-emerald-400">
+                                    {{ formatCurrency(reportSummary.totalVal) }}
                                 </div>
-                                <div class="stat-accent Purple"></div>
+                                <div class="kpi-subtext">حسب تكلفة الشراء الأساسية</div>
                             </div>
 
-                            <div class="stat-card">
-                                <div class="stat-icon-circle green">
-                                    <Package :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي عدد الأصناف</span>
+                                    <div class="kpi-icon-pill blue">
+                                        <Package :size="16" />
+                                    </div>
                                 </div>
-                                <div class="stat-body">
-                                    <span class="stat-value">{{ reportSummary.totalProducts }}</span>
-                                    <span class="stat-label">إجمالي الأصناف المسجلة</span>
+                                <div class="kpi-value-lg text-surface-900 dark:text-surface-100">
+                                    {{ reportSummary.totalProducts }} <span class="text-xs font-normal text-surface-500">صنف مسجل</span>
                                 </div>
-                                <div class="stat-accent green"></div>
+                                <div class="kpi-subtext">المنتجات النشطة في النظام</div>
                             </div>
 
-                            <div class="stat-card">
-                                <div class="stat-icon-circle orange">
-                                    <Layers :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">إجمالي كمية الوحدات</span>
+                                    <div class="kpi-icon-pill purple">
+                                        <Layers :size="16" />
+                                    </div>
                                 </div>
-                                <div class="stat-body">
-                                    <span class="stat-value">{{ reportSummary.totalQty.toLocaleString('ar-EG') }}</span>
-                                    <span class="stat-label">إجمالي الوحدات بالمخزن</span>
+                                <div class="kpi-value-lg text-indigo-600 dark:text-indigo-400">
+                                    {{ (reportSummary.totalQty || 0).toLocaleString('ar-EG') }} <span class="text-xs font-normal text-surface-500">وحدة</span>
                                 </div>
-                                <div class="stat-accent orange"></div>
+                                <div class="kpi-subtext">في الرفوف والمستودع</div>
                             </div>
 
-                            <div class="stat-card">
-                                <div class="stat-icon-circle amber">
-                                    <TrendingUp :size="20" />
+                            <div class="report-kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-title">متوسط تكلفة القطعة</span>
+                                    <div class="kpi-icon-pill amber">
+                                        <TrendingUp :size="16" />
+                                    </div>
                                 </div>
-                                <div class="stat-body">
-                                    <span class="stat-value">{{ formatCurrency(reportSummary.avgCost) }}</span>
-                                    <span class="stat-label">متوسط تكلفة القطعة</span>
+                                <div class="kpi-value-lg text-surface-800 dark:text-surface-200">
+                                    {{ formatCurrency(reportSummary.avgCost) }}
                                 </div>
-                                <div class="stat-accent amber"></div>
+                                <div class="kpi-subtext">متوسط مرجح للوحدة</div>
                             </div>
                         </div>
 
-                        <!-- Inventory Report Table Card -->
-                        <div class="inventory-card">
-                            <!-- Filter & Search Bar -->
-                            <div class="inventory-filter-bar no-print">
-                                <div class="search-input-wrap">
-                                    <Search :size="16" class="search-icon" />
-                                    <InputText
-                                        v-model="reportSearchQuery"
-                                        placeholder="ابحث في التقرير باسم المنتج، الفئة، أو SKU..."
-                                        class="pr-10 pl-4 w-full search-input"
-                                        autocomplete="off"
-                                        size="small"
-                                    />
+                        <!-- Report Data Sheet Table -->
+                        <div class="report-sheet-card">
+                            <div class="report-sheet-header no-print">
+                                <div class="flex items-center gap-2">
+                                    <FileText :size="18" class="text-primary-600" />
+                                    <span class="font-bold text-surface-800 dark:text-surface-200 text-sm">تفاصيل رصيد الأصناف وتقييماتها</span>
                                 </div>
-                                <div class="text-sm font-semibold text-surface-600 dark:text-surface-400">
-                                    عدد المنتجات: {{ filteredReportItems.length }}
-                                </div>
+                                <span class="text-xs text-surface-500">عدد النتائج: {{ filteredReportItems.length }} صنف</span>
                             </div>
 
-                            <!-- PrimeVue DataTable for Report -->
                             <DataTable
                                 :value="filteredReportItems"
                                 :paginator="!isPrinting"
-                                :rows="isPrinting ? 999999 : 10"
-                                :rowsPerPageOptions="[10, 25, 50, 100]"
+                                :rows="isPrinting ? 999999 : 15"
+                                :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
                                 responsiveLayout="scroll"
-                                class="report-table"
+                                class="clean-report-datatable"
                             >
-                                <Column field="productName" header="المنتج" sortable style="min-width: 220px">
+                                <Column field="productName" header="الصنف / المنتج" sortable style="min-width: 220px">
                                     <template #body="{ data }">
-                                        <div class="flex items-center gap-2.5">
-                                            <div class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 flex items-center justify-center flex-shrink-0">
-                                                <Package :size="16" />
-                                            </div>
-                                            <div class="flex flex-col">
-                                                <span class="font-semibold text-surface-900 dark:text-surface-100 text-sm">{{ data.productName }}</span>
-                                                <span class="text-xs text-surface-500 font-mono" v-if="data.sku">
-                                                    <Hash :size="10" class="inline" /> {{ data.sku }}
-                                                </span>
-                                            </div>
+                                        <div class="flex flex-col">
+                                            <span class="font-bold text-surface-900 dark:text-surface-100 text-sm leading-tight">{{ data.productName }}</span>
+                                            <span class="text-[11px] text-surface-400 font-mono mt-0.5" v-if="data.sku">
+                                                {{ data.sku }}
+                                            </span>
                                         </div>
                                     </template>
                                 </Column>
 
-                                <Column field="categoryName" header="الفئة" sortable style="min-width: 130px">
+                                <Column field="categoryName" header="الفئة" sortable style="min-width: 120px">
                                     <template #body="{ data }">
-                                        <span class="category-chip" v-if="data.categoryName">
-                                            <TagIcon :size="12" />
-                                            {{ data.categoryName }}
+                                        <span class="report-category-pill">
+                                            {{ data.categoryName || 'عام' }}
                                         </span>
-                                        <span v-else class="text-surface-400 text-xs">—</span>
                                     </template>
                                 </Column>
 
-                                <Column field="totalQuantity" header="الكمية بالرصيد" sortable style="min-width: 130px">
+                                <Column field="totalQuantity" header="الكمية بالرصيد" sortable style="min-width: 130px; text-align: center">
                                     <template #body="{ data }">
-                                        <span class="font-bold text-surface-900 dark:text-surface-100 text-sm me-1">
+                                        <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">
                                             {{ (data.totalQuantity ?? data.quantity ?? 0).toLocaleString('ar-EG') }}
                                         </span>
-                                        <span class="text-xs text-surface-500">وحدة</span>
+                                        <span class="text-xs text-surface-400 ms-1">وحدة</span>
                                     </template>
                                 </Column>
 
-                                <Column field="baseCost" header="التكلفة الأساسية" sortable style="min-width: 140px">
+                                <Column field="baseCost" header="سعر التكلفة" sortable style="min-width: 130px; text-align: end">
                                     <template #body="{ data }">
                                         <span class="text-sm font-medium text-surface-700 dark:text-surface-300">
                                             {{ formatCurrency(data.baseCost ?? data.costPrice ?? 0) }}
@@ -612,7 +599,7 @@ const formatDate = (dateStr) => {
                                     </template>
                                 </Column>
 
-                                <Column field="totalValue" header="إجمالي القيمة" sortable style="min-width: 150px">
+                                <Column field="totalValue" header="القيمة الإجمالية" sortable style="min-width: 140px; text-align: end">
                                     <template #body="{ data }">
                                         <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                                             {{ formatCurrency(data.totalValue ?? ((data.totalQuantity ?? data.quantity ?? 0) * (data.baseCost ?? data.costPrice ?? 0))) }}
@@ -620,13 +607,31 @@ const formatDate = (dateStr) => {
                                     </template>
                                 </Column>
 
-                                <Column field="stockStatus" header="حالة المخزون" sortable style="min-width: 130px">
+                                <Column field="stockStatus" header="الحالة" sortable style="min-width: 110px; text-align: center">
                                     <template #body="{ data }">
-                                        <span class="status-badge" :class="getReportStatusBadgeClass(data.stockStatus || data.status)">
+                                        <span class="clean-status-tag" :class="getReportStatusBadgeClass(data.stockStatus || data.status)">
                                             {{ getReportStatusLabel(data.stockStatus || data.status) }}
                                         </span>
                                     </template>
                                 </Column>
+
+                                <!-- Summary Footer Row -->
+                                <template #footer>
+                                    <div class="report-table-footer">
+                                        <div class="footer-stat">
+                                            <span class="footer-label">إجمالي الأصناف:</span>
+                                            <span class="footer-value">{{ filteredReportItems.length }}</span>
+                                        </div>
+                                        <div class="footer-stat">
+                                            <span class="footer-label">إجمالي الكمية:</span>
+                                            <span class="footer-value">{{ (reportSummary.totalQty || 0).toLocaleString('ar-EG') }} وحدة</span>
+                                        </div>
+                                        <div class="footer-stat highlight">
+                                            <span class="footer-label">إجمالي قيمة المخزون:</span>
+                                            <span class="footer-value-highlight">{{ formatCurrency(reportSummary.totalVal) }}</span>
+                                        </div>
+                                    </div>
+                                </template>
                             </DataTable>
                         </div>
                     </div>
@@ -1292,51 +1297,193 @@ const formatDate = (dateStr) => {
     }
 }
 
-:deep(.p-datatable-tbody > tr > td) {
-    border-bottom: none !important;
+/* ─── Modern Report Design System ───────────────────────── */
+.report-toolbar-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 0.875rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+.dark .report-toolbar-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
 }
 
-/* ─── Status Badges for Report Table ───────────────────── */
-.status-badge {
-    display: inline-flex;
-    align-items: center;
+.report-date-input {
+    width: 8.5rem !important;
+}
+
+.report-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.875rem;
+}
+
+.report-kpi-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
     gap: 0.35rem;
-    padding: 0.25rem 0.625rem;
+    transition: all 0.2s ease;
+}
+.dark .report-kpi-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+.report-kpi-card.highlight-card {
+    border-color: var(--p-primary-200);
+    background: linear-gradient(180deg, var(--p-surface-0) 0%, rgba(16, 185, 129, 0.03) 100%);
+}
+.dark .report-kpi-card.highlight-card {
+    border-color: rgba(16, 185, 129, 0.3);
+    background: linear-gradient(180deg, var(--p-surface-900) 0%, rgba(16, 185, 129, 0.05) 100%);
+}
+
+.kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.kpi-title {
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: var(--p-surface-500);
+}
+.kpi-icon-pill {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kpi-icon-pill.green { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.kpi-icon-pill.blue { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+.kpi-icon-pill.purple { background: rgba(124, 58, 237, 0.1); color: #7c3aed; }
+.kpi-icon-pill.amber { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+
+.kpi-value-lg {
+    font-size: 1.35rem;
+    font-weight: 850;
+    line-height: 1.2;
+}
+.kpi-subtext {
+    font-size: 0.7rem;
+    color: var(--p-surface-400);
+}
+
+.report-sheet-card {
+    background: var(--p-surface-0);
+    border: 1px solid var(--p-surface-200);
+    border-radius: 0.875rem;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+.dark .report-sheet-card {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.report-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--p-surface-150);
+    background: var(--p-surface-50);
+}
+.dark .report-sheet-header {
+    border-color: var(--p-surface-800);
+    background: var(--p-surface-950);
+}
+
+.report-category-pill {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
     border-radius: 9999px;
+    background: var(--p-surface-100);
+    color: var(--p-surface-700);
     font-size: 0.75rem;
+    font-weight: 600;
+}
+.dark .report-category-pill {
+    background: var(--p-surface-800);
+    color: var(--p-surface-300);
+}
+
+.clean-status-tag {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.725rem;
     font-weight: 700;
 }
-.status-badge.status-success {
-    background: #d1fae5;
+.clean-status-tag.status-success {
+    background: #ecfdf5;
     color: #047857;
+    border: 1px solid #a7f3d0;
 }
-.status-badge.status-warning {
-    background: #fef3c7;
+.clean-status-tag.status-warning {
+    background: #fffbeb;
     color: #b45309;
+    border: 1px solid #fde68a;
 }
-.status-badge.status-danger {
-    background: #fee2e2;
+.clean-status-tag.status-danger {
+    background: #fef2f2;
     color: #b91c1c;
+    border: 1px solid #fecaca;
 }
-.status-badge.status-amber {
-    background: #ffedd5;
+.clean-status-tag.status-amber {
+    background: #fff7ed;
     color: #c2410c;
+    border: 1px solid #ffedd5;
 }
-.dark .status-badge.status-success {
-    background: rgba(16, 185, 129, 0.2);
-    color: #34d399;
+.dark .clean-status-tag.status-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+.dark .clean-status-tag.status-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+.dark .clean-status-tag.status-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+
+.report-table-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1.5rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--p-surface-50);
+    border-top: 2px solid var(--p-surface-200);
+    flex-wrap: wrap;
 }
-.dark .status-badge.status-warning {
-    background: rgba(245, 158, 11, 0.2);
-    color: #fbbf24;
+.dark .report-table-footer {
+    background: var(--p-surface-950);
+    border-color: var(--p-surface-800);
 }
-.dark .status-badge.status-danger {
-    background: rgba(239, 68, 68, 0.2);
-    color: #f87171;
+.footer-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 }
-.dark .status-badge.status-amber {
-    background: rgba(249, 115, 22, 0.2);
-    color: #fb923c;
+.footer-label {
+    font-size: 0.8rem;
+    color: var(--p-surface-500);
+    font-weight: 600;
+}
+.footer-value {
+    font-size: 0.9rem;
+    font-weight: 750;
+    color: var(--p-surface-800);
+}
+.dark .footer-value { color: var(--p-surface-200); }
+.footer-stat.highlight .footer-label {
+    color: #059669;
+    font-weight: 700;
+}
+.footer-value-highlight {
+    font-size: 1.1rem;
+    font-weight: 850;
+    color: #059669;
 }
 
 /* ─── Print Styles ──────────────────────────────────────── */
@@ -1345,11 +1492,15 @@ const formatDate = (dateStr) => {
         display: none !important;
     }
     .inventory-page {
-        padding: 0;
+        padding: 0 !important;
     }
-    .inventory-card {
-        box-shadow: none;
-        border: none;
+    .report-sheet-card, .report-toolbar-card, .report-kpi-card {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+    }
+    .report-table-footer {
+        border-top: 2px solid #000000 !important;
+        background: #f9fafb !important;
     }
 }
 </style>

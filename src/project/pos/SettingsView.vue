@@ -115,22 +115,23 @@ const settingsHelpSections = [
             { title: 'تفعيل QZ Tray', desc: 'قم بتشغيل الخيار لتجاوز نافذة معاينة المتصفح المزعجة والطباعة بصمت تام وسرعة عالية.' },
             { title: 'اختيار الطابعة', desc: 'قم بتشغيل تطبيق QZ Tray على جهاز الكمبيوتر الخاص بك، ثم اختر الطابعة الحرارية المعرفة في النظام من القائمة المنسدلة.' },
             { title: 'درج الكاش التلقائي', desc: 'فعل خيار فتح درج النقدية ليرسل النظام نبضة فتح الدرج الكهربائية فور تأكيد إتمام المعاملة بنجاح.' },
-            { title: 'اختبار الهاردوير', desc: 'اضغط على زر تجربة الطباعة أو تجربة نبضة الدرج للتأكد من ربط الأجهزة بشكل صحيح.' }
+            { title: t('settings.help.qz.step1.t'), desc: t('settings.help.qz.step1.d') },
+            { title: t('settings.help.qz.step2.t'), desc: t('settings.help.qz.step2.d') },
+            { title: t('settings.help.qz.step3.t'), desc: t('settings.help.qz.step3.d') },
+            { title: t('settings.help.qz.step4.t'), desc: t('settings.help.qz.step4.d') }
         ]
     }
 ];
 
 const settingsHelpTips = [
-    'تأكد من تشغيل تطبيق QZ Tray على نظام التشغيل لديك (يظهر كأيقونة بجوار الساعة في شريط المهام).',
-    'يجب تثبيت برنامج Java JRE للتمكن من تشغيل تطبيق QZ Tray بشكل سليم على جهازك.',
-    'عند تشغيل ميزة QZ Tray لأول مرة، قد يظهر تنبيه أمان يسألك السماح للموقع بالاتصال، اختر "تذكر هذا القرار دائماً".'
+    t('settings.help.tips.1'),
+    t('settings.help.tips.2'),
+    t('settings.help.tips.3')
 ];
 
 onMounted(async () => {
     posStore.fetchSettings();
     form.value = { ...posStore.settings };
-    
-    // Check QZ Tray connection on load
     await checkQZConnection();
 });
 
@@ -141,7 +142,7 @@ const handleSave = async () => {
 };
 
 const handleReset = () => {
-    if (confirm("هل أنت متأكد من إعادة تعيين جميع البيانات إلى حالتها الأصلية؟ (سيتم مسح المبيعات والمخزون الحالي)")) {
+    if (confirm(t('settings.resetConfirm'))) {
         posStore.resetDemo();
         form.value = { ...posStore.settings };
         resetSuccess.value = true;
@@ -159,13 +160,13 @@ const handleReset = () => {
                     <Settings :size="28" class="text-primary-500" />
                 </div>
                 <div>
-                    <h1 class="settings-title">الإعدادات العامة</h1>
-                    <p class="settings-subtitle">تهيئة بيانات المتجر، نسب الضرائب وتفاصيل الفاتورة</p>
+                    <h1 class="settings-title">{{ $t('settings.title') }}</h1>
+                    <p class="settings-subtitle">{{ $t('settings.subtitle') }}</p>
                 </div>
             </div>
             <button @click="showHelp = true" class="btn-help flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-primary-600 bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl transition-all">
                 <HelpCircle :size="18" />
-                <span>تعليمات والمساعدة</span>
+                <span>{{ $t('common.help') }}</span>
             </button>
         </div>
 
@@ -174,38 +175,32 @@ const handleReset = () => {
             <div class="settings-card">
                 <div class="settings-form-grid">
                     <div class="form-field">
-                        <label class="required">اسم المتجر</label>
-                        <InputText v-model="form.storeName" fluid placeholder="مثال: متجر الأغذية المميز" />
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="form-field">
-                            <label class="required">نسبة الضريبة (%)</label>
-                            <InputNumber v-model="form.taxRate" :min="0" :max="100" suffix="%" fluid placeholder="0%" />
-                        </div>
-                        <div class="form-field">
-                            <label class="required">عملة المتجر</label>
-                            <InputText v-model="form.currency" fluid placeholder="EGP" />
-                        </div>
+                        <label class="required">{{ $t('settings.storeName') }}</label>
+                        <InputText v-model="form.storeName" fluid :placeholder="$t('settings.storeNamePlaceholder')" />
                     </div>
 
                     <div class="form-field">
-                        <label>ترويسة الإيصال (رأس الفاتورة)</label>
-                        <Textarea v-model="form.receiptHeader" rows="3" fluid placeholder="نص يظهر في الجزء العلوي من الفاتورة المطبوعة..." />
+                        <label class="required">{{ $t('settings.taxRate') }} (%)</label>
+                        <InputNumber v-model="form.taxRate" :min="0" :max="100" suffix="%" fluid placeholder="0%" />
                     </div>
 
                     <div class="form-field">
-                        <label>تذييل الإيصال (أسفل الفاتورة)</label>
-                        <Textarea v-model="form.receiptFooter" rows="3" fluid placeholder="نص يظهر في نهاية الفاتورة المطبوعة..." />
+                        <label>{{ $t('settings.receiptHeader') }}</label>
+                        <Textarea v-model="form.receiptHeader" rows="3" fluid placeholder="" />
+                    </div>
+
+                    <div class="form-field">
+                        <label>{{ $t('settings.receiptFooter') }}</label>
+                        <Textarea v-model="form.receiptFooter" rows="3" fluid placeholder="" />
                     </div>
 
                     <div class="flex items-center gap-3 pt-3 border-t border-surface-200 dark:border-surface-800">
-                        <Button label="حفظ الإعدادات" @click="handleSave" :loading="posStore.loading">
+                        <Button :label="$t('common.save')" @click="handleSave" :loading="posStore.loading">
                             <template #icon><Save :size="18" class="me-1" /></template>
                         </Button>
                         <Transition name="fade">
                             <span v-if="saved" class="text-green-600 dark:text-green-400 text-sm font-bold flex items-center gap-1">
-                                ✓ تم حفظ الإعدادات بنجاح
+                                ✓ {{ $t('common.status') }}
                             </span>
                         </Transition>
                     </div>

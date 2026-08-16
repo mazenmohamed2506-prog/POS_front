@@ -208,6 +208,7 @@ const paymentMethodOptions = computed(() => {
 onMounted(() => {
     receivableStore.fetchReceivables();
     paymentMethodStore.fetchPaymentMethods('debt_repayment');
+    generateReport();
 });
 
 const openClientDetails = async (target) => {
@@ -292,12 +293,12 @@ const getPaymentStatusConfig = (status) => {
                         <CreditCard :size="28" class="text-pink-500" />
                     </div>
                     <div>
-                        <h1 class="page-title">الذمم المدينة (العملاء)</h1>
-                        <p class="page-subtitle">إدارة الحسابات الآجلة للعملاء والمبالغ المستحقة للنشاط</p>
+                        <h1 class="page-title">{{ $t('receivables.title') }}</h1>
+                        <p class="page-subtitle">{{ $t('receivables.subtitle') }}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button class="help-icon-btn" @click="showHelp = true" title="دليل الاستخدام">
+                    <button class="help-icon-btn" @click="showHelp = true" :title="$t('common.info')">
                         <HelpCircle :size="18" />
                     </button>
                 </div>
@@ -315,8 +316,8 @@ const getPaymentStatusConfig = (status) => {
 
             <Tabs value="data">
                 <TabList>
-                    <Tab value="data"><List class="inline-block me-2" :size="16" />سجل العملاء</Tab>
-                    <Tab value="report"><FileText class="inline-block me-2" :size="16" />تقرير العملاء (الذمم المدينة)</Tab>
+                    <Tab value="data"><List class="inline-block me-2" :size="16" />{{ $t('receivables.customers') }}</Tab>
+                    <Tab value="report"><FileText class="inline-block me-2" :size="16" />{{ $t('reports.title') }}</Tab>
                 </TabList>
                 
                 <TabPanels>
@@ -399,98 +400,107 @@ const getPaymentStatusConfig = (status) => {
             </div>
                     </TabPanel>
 
-                    <TabPanel value="report" class="px-0 py-4">
-                        <!-- Report Controls Card -->
-                        <div class="content-card no-print p-4 mb-4">
-                            <div class="flex flex-col md:flex-row items-end justify-between gap-4">
-                                <div class="flex flex-col md:flex-row items-end gap-4 flex-1">
-                                    <div class="flex-1 w-full">
-                                        <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">من تاريخ</label>
-                                        <InputText type="date" v-model="reportForm.startDate" class="w-full" size="small" />
+                    <TabPanel value="report" class="px-0 py-2">
+                        <!-- Clean Executive Report Toolbar -->
+                        <div class="report-toolbar-card no-print mb-4">
+                            <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                                <!-- Left: Date Filters -->
+                                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-bold text-surface-500">الفترة:</span>
+                                        <InputText type="date" v-model="reportForm.startDate" class="report-date-input" size="small" />
+                                        <span class="text-surface-400 text-xs">إلى</span>
+                                        <InputText type="date" v-model="reportForm.endDate" class="report-date-input" size="small" />
                                     </div>
-                                    <div class="flex-1 w-full">
-                                        <label class="font-bold block mb-2 text-sm text-surface-700 dark:text-surface-300">إلى تاريخ</label>
-                                        <InputText type="date" v-model="reportForm.endDate" class="w-full" size="small" />
-                                    </div>
-                                    <Button label="توليد التقرير" @click="generateReport" :loading="reportStore.isLoading">
-                                        <template #icon><RefreshCw :size="16" class="me-1" /></template>
+                                    <Button label="تحديث" @click="generateReport" :loading="reportStore.isLoading" size="small" severity="primary">
+                                        <template #icon><RefreshCw :size="14" class="me-1.5" /></template>
                                     </Button>
                                 </div>
 
-                                <div v-if="reportStore.accountsReceivableData" class="flex items-center gap-2">
-                                    <Button label="طباعة" severity="secondary" outlined size="small" @click="printReport">
-                                        <template #icon><Printer :size="16" class="me-1" /></template>
+                                <!-- Right: Search & Actions -->
+                                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                                    <div class="relative w-full sm:w-64">
+                                        <Search :size="15" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                                        <InputText v-model="reportSearchQuery" placeholder="بحث باسم العميل أو الهاتف..." class="ps-9 pe-3 w-full" size="small" />
+                                    </div>
+                                    <Button v-if="reportStore.accountsReceivableData" label="طباعة" severity="secondary" outlined size="small" @click="printReport">
+                                        <template #icon><Printer :size="14" class="me-1.5" /></template>
                                     </Button>
-                                    <Button label="تصدير CSV" severity="secondary" outlined size="small" @click="exportReportCsv">
-                                        <template #icon><Download :size="16" class="me-1" /></template>
+                                    <Button v-if="reportStore.accountsReceivableData" label="تصدير Excel" severity="secondary" outlined size="small" @click="exportReportCsv">
+                                        <template #icon><Download :size="14" class="me-1.5" /></template>
                                     </Button>
                                 </div>
                             </div>
                         </div>
 
-                        <div v-if="reportStore.accountsReceivableData">
-                            <!-- Printable Official Header -->
+                        <div v-if="reportStore.accountsReceivableData" class="report-document-container">
+                            <!-- Official Clean Printable Header -->
                             <div class="print-official-header">
                                 <div class="print-header-content">
                                     <div class="print-header-brand">
                                         <h2>تقرير حسابات وتراكمات العملاء (الذمم المدينة)</h2>
-                                        <p>نظام إدارة المبيعات والمخازن (POS System)</p>
+                                        <p>نظام إدارة نقاط البيع والمستودعات</p>
                                     </div>
                                     <div class="print-header-meta">
                                         <p><span>الفترة:</span> {{ reportForm.startDate }} إلى {{ reportForm.endDate }}</p>
-                                        <p><span>تاريخ الطباعة:</span> {{ new Date().toLocaleDateString('ar-EG') }}</p>
+                                        <p><span>تاريخ الاستخراج:</span> {{ new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- KPI Summary Cards -->
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-pink-500">
-                                    <div class="w-10 h-10 rounded-lg bg-pink-50 dark:bg-pink-950/40 text-pink-600 flex items-center justify-center flex-shrink-0">
-                                        <Wallet :size="20" />
+                            <!-- Sleek Metric Strip -->
+                            <div class="report-kpi-grid mb-4">
+                                <div class="report-kpi-card highlight-card">
+                                    <div class="kpi-header">
+                                        <span class="kpi-title">إجمالي الديون والذمم المستحقة</span>
+                                        <div class="kpi-icon-pill amber">
+                                            <Wallet :size="16" />
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-surface-500 block">إجمالي الديون والذمم المستحقة</span>
-                                        <span class="text-lg font-bold text-pink-600">{{ formatCurrency(reportSummary.totalBalance) }}</span>
+                                    <div class="kpi-value-lg text-rose-600 dark:text-rose-400">
+                                        {{ formatCurrency(reportSummary.totalBalance) }}
                                     </div>
+                                    <div class="kpi-subtext">مستحقات آجلة طرف العملاء</div>
                                 </div>
 
-                                <div class="content-card p-4 flex items-center gap-3 border-s-4 border-s-purple-500">
-                                    <div class="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-600 flex items-center justify-center flex-shrink-0">
-                                        <Users :size="20" />
+                                <div class="report-kpi-card">
+                                    <div class="kpi-header">
+                                        <span class="kpi-title">عدد العملاء المدينين</span>
+                                        <div class="kpi-icon-pill blue">
+                                            <Users :size="16" />
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-medium text-surface-500 block">عدد العملاء المترتب عليهم مبالغ</span>
-                                        <span class="text-lg font-bold text-surface-900 dark:text-surface-100">{{ reportSummary.totalClients }} عميل</span>
+                                    <div class="kpi-value-lg text-surface-900 dark:text-surface-100">
+                                        {{ filteredReportItems.length }} <span class="text-xs font-normal text-surface-500">عميل</span>
                                     </div>
+                                    <div class="kpi-subtext">العملاء الذين عليهم مبالغ مستحقة</div>
                                 </div>
                             </div>
 
-                            <!-- Report DataTable Card -->
-                            <div class="content-card p-4">
-                                <div class="flex justify-between items-center mb-4 no-print">
-                                    <div class="relative flex-1 max-w-sm">
-                                        <Search :size="16" class="absolute start-3 top-1/2 -translate-y-1/2 text-surface-400" />
-                                        <InputText v-model="reportSearchQuery" placeholder="بحث باسم العميل أو رقم الهاتف..." class="ps-9 w-full" size="small" />
+                            <!-- Report Data Sheet Table -->
+                            <div class="report-sheet-card">
+                                <div class="report-sheet-header no-print">
+                                    <div class="flex items-center gap-2">
+                                        <FileText :size="18" class="text-primary-600" />
+                                        <span class="font-bold text-surface-800 dark:text-surface-200 text-sm">كشف ذمم ومستحقات العملاء</span>
                                     </div>
-                                    <div class="text-sm font-semibold text-surface-600 dark:text-surface-400">
-                                        عدد السجلات: {{ filteredReportItems.length }}
-                                    </div>
+                                    <span class="text-xs text-surface-500">عدد النتائج: {{ filteredReportItems.length }} عميل</span>
                                 </div>
 
                                 <DataTable
                                     :value="filteredReportItems"
                                     :paginator="!isPrintingReport"
-                                    :rows="isPrintingReport ? 999999 : 10"
+                                    :rows="isPrintingReport ? 999999 : 15"
+                                    :rowsPerPageOptions="[15, 30, 50, 100]"
                                     stripedRows
                                     removableSort
                                     responsiveLayout="scroll"
+                                    class="clean-report-datatable"
                                 >
                                     <Column field="customerName" header="اسم العميل" sortable style="min-width: 200px">
                                         <template #body="{ data }">
-                                            <div class="flex items-center gap-2">
-                                                <UserIcon :size="16" class="text-surface-400" />
-                                                <span class="font-semibold text-surface-900 dark:text-surface-100 text-sm">
+                                            <div class="flex flex-col">
+                                                <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">
                                                     {{ data.customerName || data.clientName || 'عميل غير مسمى' }}
                                                 </span>
                                             </div>
@@ -500,19 +510,49 @@ const getPaymentStatusConfig = (status) => {
                                     <Column field="phone" header="رقم الهاتف" style="min-width: 140px">
                                         <template #body="{ data }">
                                             <span class="font-mono text-xs text-surface-600 dark:text-surface-400" v-if="data.phone">
-                                                <Phone :size="12" class="inline me-1" />{{ data.phone }}
+                                                {{ data.phone }}
                                             </span>
                                             <span v-else class="text-xs text-surface-400">—</span>
                                         </template>
                                     </Column>
 
-                                    <Column field="outstandingBalance" header="المبلغ المستحق / الرصيد" sortable style="min-width: 160px">
+                                    <Column field="totalSales" header="إجمالي المبيعات" sortable style="min-width: 130px; text-align: end" v-if="filteredReportItems.some(i => i.totalSales)">
                                         <template #body="{ data }">
-                                            <span class="font-bold text-pink-600 text-base">
+                                            <span class="text-sm font-medium text-surface-700 dark:text-surface-300">
+                                                {{ formatCurrency(data.totalSales || 0) }}
+                                            </span>
+                                        </template>
+                                    </Column>
+
+                                    <Column field="totalPaid" header="المدفوع" sortable style="min-width: 120px; text-align: end" v-if="filteredReportItems.some(i => i.totalPaid)">
+                                        <template #body="{ data }">
+                                            <span class="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                                                {{ formatCurrency(data.totalPaid || 0) }}
+                                            </span>
+                                        </template>
+                                    </Column>
+
+                                    <Column field="outstandingBalance" header="الرصيد المتبقي (الدين)" sortable style="min-width: 160px; text-align: end">
+                                        <template #body="{ data }">
+                                            <span class="font-bold text-rose-600 dark:text-rose-400 text-sm">
                                                 {{ formatCurrency(data.outstandingBalance ?? data.balance ?? data.totalDue ?? data.amount ?? 0) }}
                                             </span>
                                         </template>
                                     </Column>
+
+                                    <!-- Summary Footer Row -->
+                                    <template #footer>
+                                        <div class="report-table-footer">
+                                            <div class="footer-stat">
+                                                <span class="footer-label">إجمالي العملاء:</span>
+                                                <span class="footer-value">{{ filteredReportItems.length }}</span>
+                                            </div>
+                                            <div class="footer-stat highlight">
+                                                <span class="footer-label">إجمالي الديون المستحقة:</span>
+                                                <span class="footer-value-highlight text-rose-600">{{ formatCurrency(reportSummary.totalBalance) }}</span>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </DataTable>
                             </div>
                         </div>

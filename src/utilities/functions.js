@@ -112,12 +112,7 @@ const toArabicNumerals = (str) => {
 };
 
 const getEffectiveLocale = () => {
-    const numberLocale = "native";
-    //const numberLocale = baseStore.entityConfiguration?.numberAppearance;
-    if (!numberLocale || numberLocale === "native") {
-        return localStorage.getItem("selectedLocale") || "en";
-    }
-    return numberLocale;
+    return localStorage.getItem("selectedLocale") || "ar";
 };
 
 export const formatDate = (date, formatStringInput = null, localeInput = null) => {

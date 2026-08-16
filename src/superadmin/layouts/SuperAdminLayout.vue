@@ -1,0 +1,516 @@
+<script setup>
+import { ref, computed, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
+import LanguageSwitch from "@/components/LanguageSwitch.vue";
+import "../assets/superAdminTheme.css";
+import {
+    LayoutDashboard,
+    Store,
+    PlusCircle,
+    SlidersHorizontal,
+    FileText,
+    LogOut,
+    Shield,
+    Activity,
+    KeyRound,
+    ExternalLink,
+    ChevronLeft,
+    Sparkles,
+    Search,
+    Bell,
+    Globe,
+    Sun,
+    Moon
+} from "lucide-vue-next";
+
+const router = useRouter();
+const route = useRoute();
+const authStore = useSuperAdminAuthStore();
+const { t } = useI18n();
+
+const isDarkMode = ref(localStorage.getItem("superAdminTheme") === "dark");
+
+const applyTheme = (dark) => {
+    if (dark) {
+        document.documentElement.classList.add("dark", "sa-dark");
+        document.body.classList.add("dark", "sa-dark");
+    } else {
+        document.documentElement.classList.remove("dark", "sa-dark");
+        document.body.classList.remove("dark", "sa-dark");
+    }
+};
+
+const toggleTheme = () => {
+    isDarkMode.value = !isDarkMode.value;
+    localStorage.setItem("superAdminTheme", isDarkMode.value ? "dark" : "light");
+    applyTheme(isDarkMode.value);
+};
+
+onMounted(() => {
+    applyTheme(isDarkMode.value);
+});
+
+const navigation = computed(() => [
+    { name: t("superadmin.dashboard"), path: "/admin/dashboard", icon: LayoutDashboard },
+    { name: t("superadmin.tenants"), path: "/admin/tenants", icon: Store },
+    { name: t("superadmin.createTenant"), path: "/admin/tenants/create", icon: PlusCircle },
+    { name: t("superadmin.users"), path: "/admin/users", icon: KeyRound },
+    { name: t("superadmin.presets"), path: "/admin/presets", icon: SlidersHorizontal },
+    { name: t("superadmin.auditLogs"), path: "/admin/audit-logs", icon: FileText },
+    { name: t("superadmin.settings"), path: "/admin/settings", icon: Activity },
+]);
+
+const handleLogout = () => {
+    authStore.logout();
+    router.push("/admin/login");
+};
+</script>
+
+<template>
+    <div class="admin-shell" :class="{ 'sa-dark': isDarkMode }">
+        <!-- Sidebar -->
+        <aside class="admin-sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-badge">
+                    <Shield class="brand-icon" />
+                </div>
+                <div class="brand-meta">
+                    <span class="brand-title">{{ $t('superadmin.title') }}</span>
+                    <span class="brand-sub">{{ $t('superadmin.subtitle') }}</span>
+                </div>
+            </div>
+
+            <!-- Server Status Pill -->
+            <div class="status-pill">
+                <span class="status-dot"></span>
+                <span class="status-text">{{ $t('superadmin.serverOnline') }}</span>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="sidebar-nav">
+                <router-link
+                    v-for="item in navigation"
+                    :key="item.path"
+                    :to="item.path"
+                    class="nav-item"
+                    :class="{ 'active': route.path === item.path }"
+                >
+                    <component :is="item.icon" class="nav-icon" />
+                    <span class="nav-label">{{ item.name }}</span>
+                    <ChevronLeft class="nav-chevron" />
+                </router-link>
+
+                <div class="nav-divider"></div>
+
+                <!-- Back to POS App -->
+                <router-link to="/pos" class="nav-item return-link">
+                    <ExternalLink class="nav-icon" />
+                    <span class="nav-label">{{ $t('superadmin.returnToPos') }}</span>
+                </router-link>
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="sidebar-footer">
+                <div class="user-card">
+                    <div class="user-avatar">
+                        <Shield class="w-4 h-4 text-white" />
+                    </div>
+                    <div class="user-info">
+                        <span class="user-name">{{ authStore.user?.username || 'SuperAdmin' }}</span>
+                        <span class="user-role">{{ $t('superadmin.platformOwner') }}</span>
+                    </div>
+                </div>
+
+                <button class="logout-btn" @click="handleLogout" :title="$t('auth.logout')">
+                    <LogOut class="w-4 h-4" />
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Wrapper -->
+        <div class="admin-main-wrapper">
+            <!-- Header -->
+            <header class="admin-header">
+                <div class="header-left">
+                    <div class="header-breadcrumb">
+                        <span class="text-muted">{{ $t('superadmin.mainPlatform') }}</span>
+                        <span class="separator">/</span>
+                        <span class="current-crumb">
+                            {{
+                                route.meta?.title ||
+                                (route.path.includes("create") ? $t('superadmin.createTenant') :
+                                 route.path.includes("tenants") ? $t('superadmin.tenants') :
+                                 route.path.includes("presets") ? $t('superadmin.presets') :
+                                 route.path.includes("audit") ? $t('superadmin.auditLogs') : $t('superadmin.dashboard'))
+                            }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <!-- Language Switch -->
+                    <LanguageSwitch />
+
+                    <!-- Theme Mode Toggle -->
+                    <button class="theme-toggle-btn" @click="toggleTheme" :title="isDarkMode ? $t('superadmin.lightMode') : $t('superadmin.darkMode')">
+                        <Sun v-if="isDarkMode" class="w-4 h-4 text-amber-400" />
+                        <Moon v-else class="w-4 h-4 text-slate-600" />
+                        <span>{{ isDarkMode ? $t('superadmin.lightMode') : $t('superadmin.darkMode') }}</span>
+                    </button>
+
+                    <router-link to="/admin/tenants/create" class="header-cta-btn">
+                        <PlusCircle class="btn-icon" />
+                        <span>{{ $t('superadmin.createTenant') }}</span>
+                    </router-link>
+
+                    <div class="header-profile">
+                        <div class="shield-tag">
+                            <Shield class="w-3.5 h-3.5" />
+                            <span>{{ $t('superadmin.platformOwner') }}</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Page View Content -->
+            <main class="admin-content">
+                <router-view />
+            </main>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.admin-shell {
+    display: flex;
+    min-height: 100vh;
+    background-color: var(--sa-bg);
+    color: var(--sa-text-primary);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+/* Sidebar */
+.admin-sidebar {
+    width: 280px;
+    background: var(--sa-sidebar-bg);
+    border-left: 1px solid var(--sa-sidebar-border);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 1rem;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    box-sizing: border-box;
+    box-shadow: var(--sa-shadow-sm);
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--sa-border-subtle);
+    margin-bottom: 1.25rem;
+}
+
+.brand-badge {
+    width: 42px;
+    height: 42px;
+    background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+
+.brand-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.brand-meta {
+    display: flex;
+    flex-direction: column;
+}
+
+.brand-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+    letter-spacing: -0.2px;
+}
+
+.brand-sub {
+    font-size: 0.72rem;
+    color: var(--sa-text-muted);
+    font-weight: 500;
+}
+
+.status-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    padding: 0.4rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    color: #059669;
+    margin-bottom: 1.5rem;
+}
+
+.sa-dark .status-pill {
+    color: #34d399;
+}
+
+.status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+}
+
+/* Nav */
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    flex: 1;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    color: var(--sa-text-secondary);
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.nav-item:hover {
+    background: var(--sa-surface-hover);
+    color: var(--sa-text-primary);
+}
+
+.nav-item.is-active {
+    background: var(--sa-accent-light);
+    color: var(--sa-accent-text);
+    font-weight: 600;
+    border-right: 3px solid var(--sa-accent);
+}
+
+.nav-icon {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+}
+
+.nav-label {
+    flex: 1;
+}
+
+.nav-arrow {
+    width: 15px;
+    height: 15px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.nav-item:hover .nav-arrow,
+.nav-item.is-active .nav-arrow {
+    opacity: 0.8;
+}
+
+/* Footer */
+.sidebar-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sa-border-subtle);
+}
+
+.user-card {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.user-avatar {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #fff;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.user-name {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--sa-text-primary);
+}
+
+.user-role {
+    font-size: 0.72rem;
+    color: var(--sa-accent);
+    font-weight: 500;
+}
+
+.logout-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: #dc2626;
+    padding: 0.45rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.logout-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: #b91c1c;
+}
+
+.btn-icon {
+    width: 15px;
+    height: 15px;
+}
+
+/* Main Content Wrapper */
+.admin-main-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.admin-header {
+    height: 68px;
+    background: var(--sa-header-bg);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--sa-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: var(--sa-shadow-sm);
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.header-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.text-muted {
+    color: var(--sa-text-muted);
+}
+
+.separator {
+    color: var(--sa-text-faint);
+}
+
+.current-crumb {
+    color: var(--sa-text-primary);
+    font-weight: 600;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+    background: var(--sa-border-subtle);
+    color: var(--sa-text-primary);
+}
+
+.header-cta-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+    color: #fff;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.header-cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+}
+
+.shield-tag {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--sa-accent-light);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-accent-text);
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.admin-content {
+    flex: 1;
+    padding: 2rem;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+</style>

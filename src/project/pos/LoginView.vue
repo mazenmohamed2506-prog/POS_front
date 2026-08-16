@@ -66,22 +66,22 @@ const handleLogin = async () => {
                         <ShoppingBag :size="44" />
                     </div>
                 </div>
-                <h1 class="hero-title">نظام نقطة البيع</h1>
-                <p class="hero-desc">إدارة ذكية · سرعة فائقة · تحكم كامل</p>
+                <h1 class="hero-title">{{ $t('common.appName') }}</h1>
+                <p class="hero-desc">{{ $t('auth.loginSubtitle') }}</p>
 
                 <!-- Feature pills -->
                 <div class="hero-features">
                     <div class="feature-pill">
                         <span class="pill-dot"></span>
-                        <span>تقارير لحظية</span>
+                        <span>{{ $t('nav.reports') }}</span>
                     </div>
                     <div class="feature-pill">
                         <span class="pill-dot"></span>
-                        <span>إدارة المخزون</span>
+                        <span>{{ $t('nav.inventory') }}</span>
                     </div>
                     <div class="feature-pill">
                         <span class="pill-dot"></span>
-                        <span>واجهة سهلة</span>
+                        <span>{{ $t('nav.pos') }}</span>
                     </div>
                 </div>
             </div>
@@ -102,20 +102,20 @@ const handleLogin = async () => {
                     <div class="mobile-logo-icon">
                         <ShoppingBag :size="28" />
                     </div>
-                    <span class="mobile-logo-text">نظام نقطة البيع</span>
+                    <span class="mobile-logo-text">{{ $t('common.appName') }}</span>
                 </div>
 
                 <!-- Greeting -->
                 <div class="login-greeting">
-                    <h2 class="greeting-title">مرحباً بعودتك 👋</h2>
-                    <p class="greeting-sub">سجّل دخولك للمتابعة إلى لوحة التحكم</p>
+                    <h2 class="greeting-title">{{ $t('auth.loginTitle') }} 👋</h2>
+                    <p class="greeting-sub">{{ $t('auth.loginSubtitle') }}</p>
                 </div>
 
                 <!-- Form -->
                 <form @submit.prevent="handleLogin" class="login-form">
                     <!-- Username -->
                     <div class="form-group">
-                        <label for="username" class="form-label">اسم المستخدم</label>
+                        <label for="username" class="form-label">{{ $t('auth.username') }}</label>
                         <div class="input-wrapper" :class="{ 'input-focus': false }">
                             <div class="input-icon-box">
                                 <User :size="18" />
@@ -123,7 +123,7 @@ const handleLogin = async () => {
                             <InputText
                                 id="username"
                                 v-model="username"
-                                placeholder="أدخل اسم المستخدم"
+                                :placeholder="$t('auth.usernamePlaceholder')"
                                 fluid
                                 class="login-input"
                                 @keydown.enter="$refs.passInput?.$el?.focus()"
@@ -133,7 +133,7 @@ const handleLogin = async () => {
 
                     <!-- Password -->
                     <div class="form-group">
-                        <label for="password" class="form-label">كلمة المرور</label>
+                        <label for="password" class="form-label">{{ $t('auth.password') }}</label>
                         <div class="input-wrapper">
                             <div class="input-icon-box">
                                 <Lock :size="18" />
@@ -143,7 +143,7 @@ const handleLogin = async () => {
                                 id="password"
                                 v-model="password"
                                 :type="showPassword ? 'text' : 'password'"
-                                placeholder="أدخل كلمة المرور"
+                                :placeholder="$t('auth.passwordPlaceholder')"
                                 fluid
                                 class="login-input"
                             />
@@ -176,20 +176,28 @@ const handleLogin = async () => {
                         <template #default>
                             <span v-if="!loading" class="btn-content">
                                 <Lock :size="18" />
-                                <span>تسجيل الدخول</span>
+                                <span>{{ $t('auth.signIn') }}</span>
                             </span>
                         </template>
                     </Button>
                 </form>
 
+                <!-- Super Admin Platform Link -->
+                <div class="superadmin-link-wrapper">
+                    <router-link to="/admin/login" class="superadmin-link">
+                        <span>🛡️ {{ $t('nav.superAdmin') }} &larr;</span>
+                    </router-link>
+                </div>
+
                 <!-- Footer -->
                 <p class="login-footer">
-                    محمي بتشفير آمن · جميع الحقوق محفوظة
+                    {{ $t('common.appName') }} · 2026
                 </p>
             </div>
         </div>
     </div>
 </template>
+
 
 <style scoped>
 /* =========================================================
@@ -765,5 +773,28 @@ const handleLogin = async () => {
     .login-card-wrapper {
         max-width: 100%;
     }
+}
+
+.superadmin-link-wrapper {
+    margin-top: 1.25rem;
+    text-align: center;
+}
+
+.superadmin-link {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    background: rgba(99, 102, 241, 0.1);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    border-radius: 8px;
+    color: #4f46e5;
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+.superadmin-link:hover {
+    background: rgba(99, 102, 241, 0.2);
+    color: #4338ca;
 }
 </style>
