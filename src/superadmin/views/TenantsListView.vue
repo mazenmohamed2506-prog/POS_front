@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { superAdminApi } from "../services/superAdminApi";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
-import { exportToExcel } from "@/utilities/fileProcessor";
+import { exportToExcel as generateExcelFile } from "@/utilities/fileProcessor";
 import {
     Store,
     PlusCircle,
@@ -288,7 +288,7 @@ const exportToExcel = () => {
     }));
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportToExcel(dataToExport, `tenants_report_${dateStr}.xlsx`, $t("table.tenants"));
+    generateExcelFile(dataToExport, `tenants_report_${dateStr}.xlsx`, $t("table.tenants"));
     toastStore.addSuccessToast($t("success.exported"));
 };
 

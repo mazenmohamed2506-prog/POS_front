@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { superAdminApi } from "../services/superAdminApi";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
-import { exportToExcel } from "@/utilities/fileProcessor";
+import { exportToExcel as generateExcelFile } from "@/utilities/fileProcessor";
 import {
     Users,
     KeyRound,
@@ -296,7 +296,7 @@ const exportToExcel = () => {
     });
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportToExcel(dataToExport, `stores_users_credentials_${dateStr}.xlsx`, "دليل الحسابات");
+    generateExcelFile(dataToExport, `stores_users_credentials_${dateStr}.xlsx`, "دليل الحسابات");
     toastStore.addSuccessToast("تم تصدير ملف الحسابات وكلمات المرور بنجاح");
 };
 
