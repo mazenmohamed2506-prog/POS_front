@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiGet, apiPost } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { getApiErrorMessage } from "@/utilities/functions";
 
 export const useExpenseStore = defineStore("expense", () => {
     // Required State
@@ -21,8 +22,8 @@ export const useExpenseStore = defineStore("expense", () => {
             return response.data;
         } catch (err) {
             console.error("Failed to fetch expenses:", err);
-            error.value = err.message || "Failed to load expenses";
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل المصروفات");
+            error.value = getApiErrorMessage(err, "حدث خطأ أثناء تحميل المصروفات");
+            toastStore.addErrorToast(error.value);
             throw err;
         } finally {
             isLoading.value = false;
@@ -46,9 +47,9 @@ export const useExpenseStore = defineStore("expense", () => {
             return response.data;
         } catch (err) {
             console.error("Failed to add expense:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || err.response?.data || "حدث خطأ أثناء تسجيل المصروف";
-            error.value = typeof detail === "string" ? detail : JSON.stringify(detail);
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "بيانات المصروف غير صالحة"}`, "فشل تسجيل المصروف");
+            const detail = getApiErrorMessage(err, "بيانات المصروف غير صالحة");
+            error.value = detail;
+            toastStore.addErrorToast(`السبب: ${detail}`, "فشل تسجيل المصروف");
             throw err;
         } finally {
             isLoading.value = false;
@@ -57,14 +58,12 @@ export const useExpenseStore = defineStore("expense", () => {
 
     // 3. fetchExpenseStats (GET /api/Expenses/stats)
     async function fetchExpenseStats() {
-        // Can fail silently to avoid blocking the main view if stats aren't needed yet
         try {
             const response = await apiGet("/Expenses/stats");
             expenseStats.value = response.data || {};
             return response.data;
         } catch (err) {
             console.error("Failed to fetch expense stats:", err);
-            // Don't throw or show toast here unless specifically required by the UI
             return null;
         }
     }
@@ -84,7 +83,7 @@ export const useExpenseStore = defineStore("expense", () => {
             return data;
         } catch (err) {
             console.error("Failed to import expenses:", err);
-            const detail = err.response?.data?.message || err.response?.data?.detail || "حدث خطأ أثناء استيراد المصروفات";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء استيراد المصروفات");
             toastStore.addErrorToast(detail, "فشل الاستيراد");
             throw err;
         } finally {

@@ -32,6 +32,7 @@ declare global {
   const formatNumber: typeof import('./src/utilities/functions.js').formatNumber
   const formatTime: typeof import('./src/utilities/functions.js').formatTime
   const generateRoutes: typeof import('./src/utilities/exports.js').generateRoutes
+  const getApiErrorMessage: typeof import('./src/utilities/functions.js').getApiErrorMessage
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { getApiErrorMessage } from "@/utilities/functions";
 
 export const useUnitStore = defineStore("unit", () => {
     const units = ref([]);
@@ -17,8 +18,8 @@ export const useUnitStore = defineStore("unit", () => {
             units.value = response.data || [];
         } catch (err) {
             console.error("Failed to fetch units:", err);
-            error.value = err.message || "Failed to load units";
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل الوحدات");
+            error.value = getApiErrorMessage(err, "حدث خطأ أثناء تحميل الوحدات");
+            toastStore.addErrorToast(error.value);
         } finally {
             loading.value = false;
         }
@@ -34,7 +35,7 @@ export const useUnitStore = defineStore("unit", () => {
             return response.data;
         } catch (err) {
             console.error("Failed to create unit:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء إضافة الوحدة";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء إضافة الوحدة");
             toastStore.addErrorToast(`السبب: ${detail}`, "فشل إضافة الوحدة");
             throw err;
         } finally {
@@ -52,7 +53,7 @@ export const useUnitStore = defineStore("unit", () => {
             return response.data;
         } catch (err) {
             console.error("Failed to update unit:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء تعديل الوحدة";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء تعديل الوحدة");
             toastStore.addErrorToast(`السبب: ${detail}`, "فشل تعديل الوحدة");
             throw err;
         } finally {
@@ -71,7 +72,7 @@ export const useUnitStore = defineStore("unit", () => {
             await fetchUnits();
         } catch (err) {
             console.error("Failed to delete unit:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء حذف الوحدة";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء حذف الوحدة");
             toastStore.addErrorToast(`السبب: ${detail}`, "فشل حذف الوحدة");
             throw err;
         } finally {
