@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, nextTick } from "vue";
-import * as XLSX from "xlsx";
+import { exportToExcel, readExcelToJson } from "@/utilities/fileProcessor";
 import { useExpenseStore } from "@/stores/pos/expenseStore";
 import { useReportStore } from "@/stores/pos/reportStore";
 import { useToastStore } from "@/stores/base/toastStore";
@@ -51,10 +51,7 @@ const downloadSampleExcel = () => {
         }
     ];
 
-    const ws = XLSX.utils.json_to_sheet(sampleData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "المصروفات");
-    XLSX.writeFile(wb, "قالب_استيراد_المصروفات.xlsx");
+    exportToExcel(sampleData, "قالب_استيراد_المصروفات.xlsx", "المصروفات");
 };
 
 const mapCategoryName = (catStr) => {
@@ -67,27 +64,21 @@ const mapCategoryName = (catStr) => {
     return "OTHER";
 };
 
-const handleFileUpload = (event) => {
+const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     importFile.value = file;
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: "array" });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+    try {
+        const rawJson = await readExcelToJson(file);
 
-            if (!rawJson || rawJson.length === 0) {
-                toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
-                importRows.value = [];
-                return;
-            }
+        if (!rawJson || rawJson.length === 0) {
+            toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
+            importRows.value = [];
+            return;
+        }
 
-            importRows.value = rawJson.map((row, idx) => {
+        importRows.value = rawJson.map((row, idx) => {
                 const dateStr = String(row["التاريخ"] || row["تاريخ"] || row["Date"] || row["date"] || "").trim();
                 const categoryStr = String(row["الفئة"] || row["التصنيف"] || row["القسم"] || row["Category"] || row["category"] || "عام").trim();
                 const amount = parseFloat(row["المبلغ"] || row["القيمة"] || row["Amount"] || row["amount"] || row["السعر"] || 0) || 0;
@@ -125,8 +116,6 @@ const handleFileUpload = (event) => {
             toastStore.addErrorToast("فشل في قراءة ملف الإكسيل. يرجى التأكد من صيغة الملف (.xlsx أو .csv).");
         }
     };
-    reader.readAsArrayBuffer(file);
-};
 
 const executeImport = async () => {
     const validItems = importRows.value.filter((r) => r.isValid);

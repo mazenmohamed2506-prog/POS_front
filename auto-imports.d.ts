@@ -24,6 +24,7 @@ declare global {
   const defineComponent: typeof import('vue').defineComponent
   const defineRule: typeof import('vee-validate').defineRule
   const effectScope: typeof import('vue').effectScope
+  const exportToExcel: typeof import('./src/utilities/fileProcessor.js').exportToExcel
   const extractBirthDateFromNationalId: typeof import('./src/utilities/functions.js').extractBirthDateFromNationalId
   const extractGenderFromNationalId: typeof import('./src/utilities/functions.js').extractGenderFromNationalId
   const formatDate: typeof import('./src/utilities/functions.js').formatDate
@@ -74,6 +75,7 @@ declare global {
   const ptViewMerge: typeof import('./src/volt/utils').ptViewMerge
   const qzService: typeof import('./src/utilities/qzService.js').default
   const reactive: typeof import('vue').reactive
+  const readExcelToJson: typeof import('./src/utilities/fileProcessor.js').readExcelToJson
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
   const resolveComponent: typeof import('vue').resolveComponent

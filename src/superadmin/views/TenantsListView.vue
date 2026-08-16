@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { superAdminApi } from "../services/superAdminApi";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
-import * as XLSX from "xlsx";
+import { exportToExcel } from "@/utilities/fileProcessor";
 import {
     Store,
     PlusCircle,
@@ -287,12 +287,8 @@ const exportToExcel = () => {
         [$t("table.status")]: t.isActive ? $t("status.active") : $t("status.suspended")
     }));
 
-    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, $t("table.tenants"));
-
     const dateStr = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `tenants_report_${dateStr}.xlsx`);
+    exportToExcel(dataToExport, `tenants_report_${dateStr}.xlsx`, $t("table.tenants"));
     toastStore.addSuccessToast($t("success.exported"));
 };
 

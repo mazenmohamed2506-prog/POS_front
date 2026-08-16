@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, nextTick } from "vue";
-import * as XLSX from "xlsx";
+import { exportToExcel, readExcelToJson } from "@/utilities/fileProcessor";
 import { useSupplierStore } from "@/stores/pos/supplierStore";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useReportStore } from "@/stores/pos/reportStore";
@@ -52,66 +52,55 @@ const downloadSampleExcel = () => {
         }
     ];
 
-    const ws = XLSX.utils.json_to_sheet(sampleData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "الموردين");
-    XLSX.writeFile(wb, "قالب_استيراد_الموردين.xlsx");
+    exportToExcel(sampleData, "قالب_استيراد_الموردين.xlsx", "الموردين");
 };
 
-const handleFileUpload = (event) => {
+const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     importFile.value = file;
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: "array" });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+    try {
+        const rawJson = await readExcelToJson(file);
 
-            if (!rawJson || rawJson.length === 0) {
-                toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
-                importRows.value = [];
-                return;
-            }
-
-            importRows.value = rawJson.map((row, idx) => {
-                const name = String(row["اسم المورد"] || row["المورد"] || row["الاسم"] || row["Name"] || row["SupplierName"] || "").trim();
-                const phone = String(row["رقم الهاتف"] || row["الهاتف"] || row["Phone"] || row["phone"] || "").trim();
-                const email = String(row["البريد الإلكتروني"] || row["الإيميل"] || row["Email"] || row["email"] || "").trim();
-                const address = String(row["العنوان"] || row["Address"] || row["address"] || "").trim();
-                const taxNumber = String(row["الرقم الضريبي"] || row["TaxNumber"] || row["tax_number"] || "").trim();
-                const notes = String(row["ملاحظات"] || row["Notes"] || row["notes"] || "").trim();
-
-                const isValid = name.length > 0;
-
-                return {
-                    rowIndex: idx + 2,
-                    name,
-                    phone: phone || null,
-                    email: email || null,
-                    address: address || null,
-                    taxNumber: taxNumber || null,
-                    notes: notes || null,
-                    isValid,
-                    errorMessage: isValid ? null : "اسم المورد مطلوب"
-                };
-            });
-
-            importSummary.value = {
-                total: importRows.value.length,
-                valid: importRows.value.filter((r) => r.isValid).length,
-                invalid: importRows.value.filter((r) => !r.isValid).length,
-            };
-        } catch (err) {
-            console.error("Failed to parse excel file:", err);
-            toastStore.addErrorToast("فشل في قراءة ملف الإكسيل. يرجى التأكد من صيغة الملف (.xlsx أو .csv).");
+        if (!rawJson || rawJson.length === 0) {
+            toastStore.addWarningToast("الملف فارغ أو لا يحتوي على صفوف بيانات صالحة");
+            importRows.value = [];
+            return;
         }
-    };
-    reader.readAsArrayBuffer(file);
+
+        importRows.value = rawJson.map((row, idx) => {
+            const name = String(row["اسم المورد"] || row["المورد"] || row["الاسم"] || row["Name"] || row["SupplierName"] || "").trim();
+            const phone = String(row["رقم الهاتف"] || row["الهاتف"] || row["Phone"] || row["phone"] || "").trim();
+            const email = String(row["البريد الإلكتروني"] || row["الإيميل"] || row["Email"] || row["email"] || "").trim();
+            const address = String(row["العنوان"] || row["Address"] || row["address"] || "").trim();
+            const taxNumber = String(row["الرقم الضريبي"] || row["TaxNumber"] || row["tax_number"] || "").trim();
+            const notes = String(row["ملاحظات"] || row["Notes"] || row["notes"] || "").trim();
+
+            const isValid = name.length > 0;
+
+            return {
+                rowIndex: idx + 2,
+                name,
+                phone: phone || null,
+                email: email || null,
+                address: address || null,
+                taxNumber: taxNumber || null,
+                notes: notes || null,
+                isValid,
+                errorMessage: isValid ? null : "اسم المورد مطلوب"
+            };
+        });
+
+        importSummary.value = {
+            total: importRows.value.length,
+            valid: importRows.value.filter((r) => r.isValid).length,
+            invalid: importRows.value.filter((r) => !r.isValid).length,
+        };
+    } catch (err) {
+        console.error("Failed to parse excel file:", err);
+        toastStore.addErrorToast("فشل في قراءة ملف الإكسيل. يرجى التأكد من صيغة الملف (.xlsx أو .csv).");
+    }
 };
 
 const executeImport = async () => {
