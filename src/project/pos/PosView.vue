@@ -6,6 +6,7 @@ import { usePaymentMethodStore } from "@/stores/pos/paymentMethodStore";
 import { Barcode, Trash2, Plus, Minus, CreditCard, Banknote, ShoppingCart, XCircle, Search, RotateCcw, Receipt, Package, AlertTriangle, HelpCircle, User, Wallet, Printer, CheckCircle, UserPlus, ArrowRightLeft, ArrowRight, LayoutGrid, Layers, ChevronLeft, ChevronRight, Tag } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 import { apiGet, apiPost } from "@/utilities/fetchApi";
+import { getProductImageUrl } from "@/utilities/functions";
 import QZService from "@/utilities/qzService";
 
 const posStore = ref(null);
@@ -822,6 +823,9 @@ const getStockClass = (stock) => {
                                     >
                                         <div class="p-card-cat-strip">
                                             <span>{{ prod.category }}</span>
+                                        </div>
+                                        <div v-if="prod.imageUrl" class="p-card-img-wrap">
+                                            <img :src="getProductImageUrl(prod.imageUrl)" :alt="prod.name" class="p-card-img" @error="(e) => { e.target.parentElement.style.display = 'none'; }" />
                                         </div>
                                         <div class="p-card-body">
                                             <h4 class="p-card-name">{{ prod.name }}</h4>
@@ -2042,6 +2046,32 @@ const getStockClass = (stock) => {
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+}
+
+.p-card-img-wrap {
+    width: 100%;
+    height: 85px;
+    background: var(--p-surface-100);
+    overflow: hidden;
+    position: relative;
+    border-bottom: 1px solid var(--p-surface-200);
+}
+
+.dark .p-card-img-wrap {
+    background: var(--p-surface-800);
+    border-color: var(--p-surface-750);
+}
+
+.p-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.p-card:not(.p-card-disabled):hover .p-card-img {
+    transform: scale(1.06);
 }
 
 .p-card-body {

@@ -5,6 +5,7 @@ import { useToastStore } from "@/stores/base/toastStore";
 import { useBaseStore } from "@/stores/base/baseStore";
 import Toast from "@/volt/Toast.vue";
 import ConnectionLostOverlay from "@/components/ConnectionLostOverlay.vue";
+import GlobalConfirmDialog from "@/components/GlobalConfirmDialog.vue";
 
 const baseStore = useBaseStore();
 const toastStore = useToastStore();
@@ -20,6 +21,7 @@ onMounted(() => {
     <router-view />
     <Toast position="bottom-left" />
     <ConnectionLostOverlay />
+    <GlobalConfirmDialog />
 </template>
 
 <style scoped></style>

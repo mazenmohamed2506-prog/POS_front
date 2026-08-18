@@ -46,7 +46,7 @@ export const usePosStore = defineStore("pos", () => {
     const hasModule = (modName) => {
         if (!modName) return true;
         // Core management and system modules are always allowed
-        if (["system-permissions", "dashboard", "settings", "users", "notifications"].includes(modName)) return true;
+        if (["dashboard", "settings", "users", "notifications"].includes(modName)) return true;
         if (!tenantModules.value || tenantModules.value.length === 0) return true; // If not loaded yet, allow default
         return tenantModules.value.includes(modName);
     };
@@ -312,7 +312,6 @@ export const usePosStore = defineStore("pos", () => {
                         sku: apiProd.sku || `PROD-${apiProd.id}`,
                         barcode: apiProd.barcode || code,
                         price: unitPrice,
-                        costPrice: apiProd.costPrice ?? 0,
                         unit: apiProd.unit || "قطعة",
                         category: apiProd.category || "عام",
                         isActive: true,
@@ -323,8 +322,7 @@ export const usePosStore = defineStore("pos", () => {
                                 barcode: apiProd.barcode || code,
                                 factor: 1,
                                 price: unitPrice,
-                                sellingPrice: unitPrice,
-                                costPrice: apiProd.costPrice ?? 0
+                                sellingPrice: unitPrice
                             }
                         ]
                     };

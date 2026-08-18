@@ -57,7 +57,7 @@ const addUserSubmitting = ref(false);
 const newUserForm = ref({
     username: "",
     password: "",
-    roleId: 1
+    roleId: 2
 });
 
 const loadUsers = async () => {
@@ -232,7 +232,7 @@ const openAddUserModal = (store) => {
     newUserForm.value = {
         username: "",
         password: "",
-        roleId: 1
+        roleId: 2
     };
     showAddUserModal.value = true;
 };
@@ -703,8 +703,9 @@ onMounted(() => {
                     <div class="form-group">
                         <label class="form-label">الدور والصلاحيات</label>
                         <select v-model="newUserForm.roleId" class="form-select">
-                            <option :value="1">مدير متجر (Store Admin)</option>
-                            <option :value="2">كاشير (Cashier)</option>
+                            <option :value="2">مدير متجر (Store Admin)</option>
+                            <option :value="3">مدير إداري (Manager)</option>
+                            <option :value="4">كاشير (Cashier)</option>
                         </select>
                     </div>
                 </div>

@@ -40,6 +40,7 @@ declare global {
   const getFileTypeClass: typeof import('./src/utilities/fileProcessor.js').getFileTypeClass
   const getFileTypeLabel: typeof import('./src/utilities/fileProcessor.js').getFileTypeLabel
   const getFullName: typeof import('./src/utilities/functions.js').getFullName
+  const getProductImageUrl: typeof import('./src/utilities/functions.js').getProductImageUrl
   const h: typeof import('vue').h
   const importComponents: typeof import('./src/utilities/exports.js').importComponents
   const inject: typeof import('vue').inject

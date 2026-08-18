@@ -23,13 +23,12 @@ export const useProductStore = defineStore("product", () => {
             category: apiProd.categoryName || 'عام',
             categoryId: apiProd.categoryId,
             price: baseUnit.price || 0,
-            cost: baseUnit.costPrice || 0,
             sellingPrice: baseUnit.sellingPrice || baseUnit.price || 0,
-            costPrice: baseUnit.costPrice || 0,
             itemDiscount: baseUnit.itemDiscount ?? 0,
             trackExpiration: apiProd.trackExpiration ?? false,
             trackSerialNumber: apiProd.trackSerialNumber ?? false,
             isActive: apiProd.isActive ?? true,
+            imageUrl: apiProd.imageUrl || null,
             units: units.map(u => ({
                 id: u.id,
                 name: u.unitName,
@@ -37,7 +36,6 @@ export const useProductStore = defineStore("product", () => {
                 factor: u.conversionFactor,
                 price: u.price,
                 sellingPrice: u.sellingPrice || u.price || 0,
-                costPrice: u.costPrice || 0,
                 itemDiscount: u.itemDiscount ?? 0,
                 isBaseUnit: u.isBaseUnit ?? (u.conversionFactor === 1),
                 unitId: u.unitId,
@@ -111,13 +109,11 @@ export const useProductStore = defineStore("product", () => {
             const productUnits = (product.units && product.units.length > 0)
                 ? product.units.map(u => {
                     const sPrice = u.sellingPrice || u.price || (u.factor ? (product.sellingPrice || product.price) * u.factor : (product.sellingPrice || product.price));
-                    const cPrice = u.costPrice || u.cost || (u.factor ? (product.costPrice || product.cost) * u.factor : (product.costPrice || product.cost));
                     return {
                         unitName: u.name || "قطعة",
                         barcode: u.barcode || product.barcode || null,
                         price: sPrice,
                         sellingPrice: sPrice,
-                        costPrice: cPrice,
                         conversionFactor: u.factor || 1,
                         itemDiscount: u.itemDiscount ?? product.itemDiscount ?? 0
                     };
@@ -128,7 +124,6 @@ export const useProductStore = defineStore("product", () => {
                         barcode: product.barcode || null,
                         price: product.sellingPrice || product.price || 0,
                         sellingPrice: product.sellingPrice || product.price || 0,
-                        costPrice: product.costPrice || product.cost || 0,
                         conversionFactor: 1,
                         itemDiscount: product.itemDiscount ?? 0
                     }
@@ -141,6 +136,7 @@ export const useProductStore = defineStore("product", () => {
                 trackExpiration: product.trackExpiration ?? true,
                 trackSerialNumber: product.trackSerialNumber ?? false,
                 isActive: product.isActive ?? true,
+                imageUrl: product.imageUrl || null,
                 productUnits: productUnits
             };
 
@@ -167,7 +163,6 @@ export const useProductStore = defineStore("product", () => {
             // Sync units
             let productUnits = [];
             const baseSellingPrice = product.price ?? product.sellingPrice ?? 0;
-            const baseCostPrice = product.cost ?? product.costPrice ?? 0;
 
             if (product.units && product.units.length > 0) {
                 productUnits = product.units.map((u, idx) => {
@@ -175,17 +170,12 @@ export const useProductStore = defineStore("product", () => {
                         ? (product.price ?? product.sellingPrice ?? u.sellingPrice ?? u.price ?? 0)
                         : (u.sellingPrice ?? u.price ?? (baseSellingPrice * (u.factor || 1)));
 
-                    const uCostPrice = idx === 0
-                        ? (product.cost ?? product.costPrice ?? u.costPrice ?? u.cost ?? 0)
-                        : (u.costPrice ?? u.cost ?? (baseCostPrice * (u.factor || 1)));
-
                     return {
                         id: u.id || 0,
                         unitName: u.name || "قطعة",
                         barcode: (idx === 0 ? (product.barcode || u.barcode) : u.barcode) || null,
                         price: uSellingPrice,
                         sellingPrice: uSellingPrice,
-                        costPrice: uCostPrice,
                         conversionFactor: u.factor || 1,
                         itemDiscount: idx === 0 ? (product.itemDiscount ?? u.itemDiscount ?? 0) : (u.itemDiscount ?? 0)
                     };
@@ -198,7 +188,6 @@ export const useProductStore = defineStore("product", () => {
                         barcode: product.barcode || null,
                         price: baseSellingPrice,
                         sellingPrice: baseSellingPrice,
-                        costPrice: baseCostPrice,
                         conversionFactor: 1,
                         itemDiscount: product.itemDiscount ?? 0
                     }
@@ -212,6 +201,7 @@ export const useProductStore = defineStore("product", () => {
                 trackExpiration: product.trackExpiration ?? true,
                 trackSerialNumber: product.trackSerialNumber ?? false,
                 isActive: product.isActive ?? true,
+                imageUrl: product.imageUrl || null,
                 productUnits: productUnits
             };
 
@@ -345,6 +335,24 @@ export const useProductStore = defineStore("product", () => {
         }
     }
 
+    async function uploadProductImage(file) {
+        loading.value = true;
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await apiPost("/Products/upload-image", formData, false);
+            return response.data?.imageUrl || null;
+        } catch (err) {
+            console.error("Failed to upload product image:", err);
+            const detail = err.response?.data?.message || err.response?.data?.detail || "حدث خطأ أثناء رفع الصورة";
+            toastStore.addErrorToast(detail, "فشل رفع الصورة");
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
     return {
         products,
         categories,
@@ -356,6 +364,7 @@ export const useProductStore = defineStore("product", () => {
         updateProduct,
         deleteProduct,
         importProducts,
+        uploadProductImage,
         getProductById,
         getCategoryById,
         createCategory,

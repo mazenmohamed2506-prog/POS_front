@@ -155,21 +155,25 @@ const handleSavePreset = async () => {
     }
 };
 
-const handleDeletePreset = async (preset) => {
+const handleDeletePreset = (preset) => {
     if (preset.isSystemDefault) {
         toastStore.addWarningToast("لا يمكن حذف باقات النظام الأساسية الافتراضية");
         return;
     }
 
-    if (!confirm(`هل أنت متأكد من حذف باقة "${preset.name}"؟`)) return;
-
-    try {
-        await superAdminApi.deletePreset(preset.id);
-        toastStore.addSuccessToast("تم حذف الباقة بنجاح");
-        loadPresets();
-    } catch (e) {
-        // handled
-    }
+    useConfirmStore().confirmDelete({
+        itemType: "الباقة",
+        itemName: preset.name,
+        onConfirm: async () => {
+            try {
+                await superAdminApi.deletePreset(preset.id);
+                toastStore.addSuccessToast("تم حذف الباقة بنجاح");
+                loadPresets();
+            } catch (e) {
+                // handled
+            }
+        }
+    });
 };
 
 onMounted(() => {

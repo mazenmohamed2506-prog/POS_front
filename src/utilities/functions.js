@@ -162,15 +162,38 @@ export const getFullName = (entity) => {
 };
 
 /**
- * Unified helper to extract meaningful error messages from Axios / API errors.
+ * Unified helper to resolve product image URL to absolute backend asset URL.
  */
-export const getApiErrorMessage = (err, defaultMessage = "حدث خطأ أثناء تنفيذ العملية") => {
-    if (!err) return defaultMessage;
-    if (typeof err === "string") return err;
-    return err.response?.data?.message
-        || err.response?.data?.detail
-        || err.response?.data?.title
-        || (typeof err.response?.data === "string" ? err.response.data : null)
-        || err.message
-        || defaultMessage;
+export const getProductImageUrl = (path) => {
+    if (!path) return '';
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) {
+        return path;
+    }
+    const apiUrl = import.meta.env.VITE_API_URL || '';
+    const baseOrigin = apiUrl.replace(/\/api\/?$/, '');
+    return `${baseOrigin}${path.startsWith('/') ? '' : '/'}${path}`;
 };
+
+/**
+ * Helper to extract a user-friendly error message from an API error response or Error object.
+ */
+export const getApiErrorMessage = (err, fallbackMessage = "حدث خطأ غير متوقع") => {
+    if (!err) return fallbackMessage;
+    if (typeof err === "string") return err;
+    if (err.response?.data) {
+        const data = err.response.data;
+        if (typeof data === "string") return data;
+        if (data.detail) return data.detail;
+        if (data.message) return data.message;
+        if (data.title) return data.title;
+        if (data.errors && typeof data.errors === "object") {
+            const firstKey = Object.keys(data.errors)[0];
+            if (firstKey && Array.isArray(data.errors[firstKey]) && data.errors[firstKey].length > 0) {
+                return data.errors[firstKey][0];
+            }
+        }
+    }
+    return err.message || fallbackMessage;
+};
+
+

@@ -30,6 +30,7 @@ declare module 'vue' {
     EditButton: typeof import('./src/components/editButton.vue')['default']
     FileUpload: typeof import('./src/volt/FileUpload.vue')['default']
     FileUploadValid: typeof import('./src/components/validationFields/FileUploadValid.vue')['default']
+    GlobalConfirmDialog: typeof import('./src/components/GlobalConfirmDialog.vue')['default']
     HelpDrawer: typeof import('./src/components/HelpDrawer.vue')['default']
     InputNumber: typeof import('./src/volt/InputNumber.vue')['default']
     InputNumberValid: typeof import('./src/components/validationFields/InputNumberValid.vue')['default']

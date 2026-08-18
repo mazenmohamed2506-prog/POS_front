@@ -263,9 +263,14 @@ function resetFilters() {
 }
 
 function confirmClearAll() {
-    if (confirm("هل أنت تأكد من رغبتك في مسح جميع التنبيهات بالكامل؟")) {
-        store.clearAllNotifications();
-    }
+    useConfirmStore().confirmDelete({
+        title: "مسح جميع التنبيهات",
+        message: "هل أنت متأكد من رغبتك في مسح كافة التنبيهات بالكامل؟ لا يمكن التراجع عن هذا الإجراء.",
+        confirmText: "نعم، مسح الكل",
+        onConfirm: async () => {
+            await store.clearAllNotifications();
+        }
+    });
 }
 
 function navigateToAction(item) {

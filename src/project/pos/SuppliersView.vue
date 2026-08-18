@@ -393,14 +393,18 @@ const saveSupplier = async () => {
     }
 };
 
-const confirmDelete = async (supplier) => {
-    if (confirm(`هل أنت متأكد من حذف المورد "${supplier.name}"؟`)) {
-        try {
-            await supplierStore.deleteSupplier(supplier.id);
-        } catch {
-            // Error handled by store
+const confirmDelete = (supplier) => {
+    useConfirmStore().confirmDelete({
+        itemType: "المورد",
+        itemName: supplier.name,
+        onConfirm: async () => {
+            try {
+                await supplierStore.deleteSupplier(supplier.id);
+            } catch {
+                // Error handled by store
+            }
         }
-    }
+    });
 };
 </script>
 

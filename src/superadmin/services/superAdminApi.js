@@ -82,6 +82,16 @@ export const superAdminApi = {
     getTenantDetail: (id) => superAdminClient.get(`/superadmin/tenants/${id}`),
     createTenant: (data) => superAdminClient.post("/superadmin/tenants", data),
     updateTenantBranding: (id, data) => superAdminClient.put(`/superadmin/tenants/${id}`, data),
+    uploadTenantLogo: (file, tenantId = null) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        if (tenantId) {
+            formData.append("tenantId", tenantId);
+        }
+        return superAdminClient.post("/superadmin/tenants/upload-logo", formData, {
+            headers: { "Content-Type": "multipart/form-data" }
+        });
+    },
     updateTenantModules: (id, data) => superAdminClient.put(`/superadmin/tenants/${id}/modules`, data),
     toggleTenantStatus: (id, data) => superAdminClient.patch(`/superadmin/tenants/${id}/status`, data),
     getTenantAuditLogs: (id, params) => superAdminClient.get(`/superadmin/tenants/${id}/audit-logs`, { params }),

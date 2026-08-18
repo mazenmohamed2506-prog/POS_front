@@ -26,7 +26,7 @@ const canManageStock = computed(() => {
         ""
     ).toString().toLowerCase();
 
-    return ["manager", "superadmin", "admin", "المدير", "مدير النظام"].includes(r) || hasWritePermission;
+    return ["manager", "admin", "المدير"].includes(r) || hasWritePermission;
 });
 
 const reportForm = ref({
@@ -277,17 +277,22 @@ const copyExpectedToCounted = () => {
     toastStore.addSuccessToast("تم نسخ الكميات الدفترية إلى الجرد الفعلي بنجاح");
 };
 
-const deleteSession = async (id) => {
-    if (confirm("هل أنت متأكد من حذف جلسة الجرد هذه؟ لا يمكن التراجع عن هذه الخطوة.")) {
-        try {
-            await stockCountStore.deleteSession(id);
-            if (currentView.value === 'detail') {
-                backToList();
+const deleteSession = (id) => {
+    useConfirmStore().confirmDelete({
+        title: "حذف جلسة الجرد",
+        message: "هل أنت متأكد من حذف جلسة الجرد هذه؟ لا يمكن التراجع عن هذه الخطوة.",
+        confirmText: "نعم، حذف الجلسة",
+        onConfirm: async () => {
+            try {
+                await stockCountStore.deleteSession(id);
+                if (currentView.value === 'detail') {
+                    backToList();
+                }
+            } catch {
+                // Handled
             }
-        } catch {
-            // Handled
         }
-    }
+    });
 };
 
 const printSession = async (isWorksheet = false) => {
@@ -340,17 +345,23 @@ const saveProgress = async () => {
     }
 };
 
-const completeSession = async () => {
+const completeSession = () => {
     if (!stockCountStore.currentSession) return;
-    if (confirm("هل أنت متأكد من إنهاء جلسة الجرد وتطبيق الفروقات على المخزون؟ لا يمكن التراجع عن هذه الخطوة.")) {
-        try {
-            await saveProgress(); // save current values first
-            await stockCountStore.completeSession(stockCountStore.currentSession.id);
-            toastStore.addSuccessToast("تم إنهاء الجرد وتحديث المخزون بنجاح");
-        } catch {
-            // Handled
+    useConfirmStore().open({
+        title: "إنهاء جلسة الجرد",
+        message: "هل أنت متأكد من إنهاء جلسة الجرد وتطبيق الفروقات على المخزون؟ لا يمكن التراجع عن هذه الخطوة.",
+        confirmText: "نعم، إنهاء وتطبيق الفروقات",
+        isActivate: true,
+        onConfirm: async () => {
+            try {
+                await saveProgress(); // save current values first
+                await stockCountStore.completeSession(stockCountStore.currentSession.id);
+                toastStore.addSuccessToast("تم إنهاء الجرد وتحديث المخزون بنجاح");
+            } catch {
+                // Handled
+            }
         }
-    }
+    });
 };
 
 const formatDate = (dateStr) => {

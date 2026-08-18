@@ -7,9 +7,72 @@ import {
     Store, Lock, AlertCircle, UserCheck
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
+import DeleteDialog from "@/components/DeleteDialog.vue";
 import { useToastStore } from "@/stores/base/toastStore";
 
+import { usePosStore } from "@/stores/pos/posStore";
+
+const posStore = usePosStore();
 const userStore = useUserStore();
+
+const pageToModuleMap = {
+    '/dashboard': 'dashboard',
+    '/pos': 'pos',
+    '/products': 'products',
+    '/products/write': 'products',
+    '/categories': 'products',
+    '/units': 'products',
+    '/inventory': 'inventory',
+    '/purchases': 'purchases',
+    '/suppliers': 'suppliers',
+    '/returns': 'returns',
+    '/orders': 'orders',
+    '/stock-count': 'stock-count',
+    '/stock-count/write': 'stock-count',
+    '/damages': 'damages',
+    '/receivables': 'receivables',
+    '/shifts': 'shifts',
+    '/shift': 'shifts',
+    '/my-shift': 'shifts',
+    '/payroll': 'payroll',
+    '/expenses': 'expenses',
+    '/users': 'users',
+    '/rbac': 'users',
+    '/settings': 'settings',
+    '/reports': 'reports',
+    '/notifications': 'notifications',
+};
+
+const internalBlacklist = ['/pages', '/system-permissions', '/rbac'];
+
+// Strictly filter to only the store's enabled modules and allowed pages
+const availableStorePages = computed(() => {
+    return (userStore.allPages || []).filter(page => {
+        const path = (page.path || '').toLowerCase().trim();
+        if (internalBlacklist.includes(path)) return false;
+        const mod = pageToModuleMap[path];
+        if (!mod) {
+            const slug = path.replace(/^\//, '');
+            return posStore.hasModule(slug);
+        }
+        return posStore.hasModule(mod);
+    });
+});
+
+// Page IDs allowed for the Store
+const marketAllowedPageIds = computed(() => {
+    return availableStorePages.value.map(p => p.id);
+});
+
+const getRoleAvailablePages = (role) => {
+    if (!role || !role.pages) return [];
+    const allowedIds = marketAllowedPageIds.value;
+    return role.pages.filter(p => allowedIds.includes(p.id));
+};
+
+const isPageLockedInMarket = (pageId) => {
+    return !marketAllowedPageIds.value.includes(pageId);
+};
 
 // ── Help Drawer ──
 const showHelp = ref(false);
@@ -31,12 +94,12 @@ const usersHelpSections = [
         iconColor: "#d97706",
         steps: [
             { title: "تحديد صلاحيات الموظف", desc: "اختر الدور الوظيفي للموظف وقم بتحديد الصفحات المسموح له بدخولها." },
-            { title: "النطاق المتاح للمحل", desc: "يمكنك فقط إعطاء الموظفين صفحات من المزايا المتاحة والمصرح بها لمحلّك من Super Admin." },
+            { title: "النطاق المتاح للمحل", desc: "يمكنك فقط إعطاء الموظفين صفحات من المزايا المتاحة والمصرح بها لمحلّك من قبل مدير النظام." },
         ],
     }
 ];
 const usersHelpTips = [
-    "مدير المحل يستطيع منح الصلاحيات للموظفين فقط من الميز المفعلة لمحلّه.",
+    "مدير المحل يستطيع منح الصلاحيات للموظفين فقط من الميزات المفعلة لمحلّه.",
 ];
 // ── Tab State ──
 const activeTab = ref(0);
@@ -73,23 +136,8 @@ const selectedRole = computed(() => {
     return userStore.roles.find(r => r.id === selectedRoleId.value) || null;
 });
 
-// Main Owner / Admin Role for the Market
-const marketOwnerRole = computed(() => {
-    return userStore.roles.find(r => r.name.toLowerCase() === 'admin' || r.name.toLowerCase() === 'manager') || userStore.roles[0];
-});
-
-// Page IDs allowed for the Market (derived from Admin/Manager role)
-const marketAllowedPageIds = computed(() => {
-    if (!marketOwnerRole.value || !marketOwnerRole.value.pages) return userStore.allPages.map(p => p.id);
-    return marketOwnerRole.value.pages.map(p => p.id);
-});
-
-const isPageLockedInMarket = (pageId) => {
-    return !marketAllowedPageIds.value.includes(pageId);
-};
-
 const roleNameAr = (name) => {
-    const map = { admin: 'مدير (مالك المحل)', manager: 'مدير إداري', cashier: 'كاشير' };
+    const map = { admin: 'مدير المتجر', manager: 'مدير إداري', cashier: 'كاشير' };
     return name ? (map[name.toLowerCase()] || name) : name;
 };
 
@@ -185,10 +233,6 @@ const openNewUser = () => {
 };
 
 const openEditUser = (user) => {
-    if (isSuperAdmin(user)) {
-        useToastStore().addWarningToast("لا يمكن تعديل بيانات حساب مدير النظام الرئيسي (SuperAdmin)");
-        return;
-    }
     editingUser.value = user;
     userForm.value = { username: user.username, password: "", role: user.role };
     showUserDialog.value = true;
@@ -205,12 +249,6 @@ const saveUser = async () => {
         return;
     }
 
-    if (editingUser.value && isSuperAdmin(editingUser.value) && userForm.value.password) {
-        useToastStore().addWarningToast("لا يمكن تغيير كلمة مرور حساب مدير النظام الرئيسي (SuperAdmin)");
-        userForm.value.password = "";
-        return;
-    }
-
     try {
         if (editingUser.value) {
             await userStore.updateUser(editingUser.value.id, { ...userForm.value });
@@ -223,25 +261,17 @@ const saveUser = async () => {
     }
 };
 
-const isSuperAdmin = (user) => {
-    if (!user) return false;
-    const uName = user.username ? String(user.username).toLowerCase().trim() : '';
-    const uRole = user.role ? String(user.role).toLowerCase().trim() : '';
-    return user.id === 1 || uName === 'superadmin' || uRole === 'superadmin';
-};
+// ── Delete Confirmation Modal State ──
+const deleteDialogVisible = ref(false);
+const deleteDialogItemType = ref("");
+const deleteDialogItemName = ref("");
+const deleteTarget = ref(null);
 
-const confirmDelete = async (user) => {
-    if (isSuperAdmin(user)) {
-        useToastStore().addWarningToast("لا يمكن حذف حساب مدير النظام الرئيسي (SuperAdmin)");
-        return;
-    }
-    if (confirm(`هل أنت متأكد من حذف المستخدم "${user.username}"؟`)) {
-        try {
-            await userStore.deleteUser(user.id);
-        } catch {
-            // Handled
-        }
-    }
+const confirmDelete = (user) => {
+    deleteTarget.value = { type: 'user', data: user };
+    deleteDialogItemType.value = "المستخدم";
+    deleteDialogItemName.value = user.username;
+    deleteDialogVisible.value = true;
 };
 
 const openNewRole = () => {
@@ -265,9 +295,20 @@ const saveNewRole = async () => {
     }
 };
 
-const deleteCustomRole = async (role) => {
-    if (confirm(`هل أنت متأكد من حذف الدور "${role.name}"؟`)) {
-        try {
+const deleteCustomRole = (role) => {
+    deleteTarget.value = { type: 'role', data: role };
+    deleteDialogItemType.value = "الدور الوظيفي";
+    deleteDialogItemName.value = role.name;
+    deleteDialogVisible.value = true;
+};
+
+const executeDelete = async () => {
+    if (!deleteTarget.value) return;
+    try {
+        if (deleteTarget.value.type === 'user') {
+            await userStore.deleteUser(deleteTarget.value.data.id);
+        } else if (deleteTarget.value.type === 'role') {
+            const role = deleteTarget.value.data;
             await userStore.deleteRole(role.id);
             if (selectedRoleId.value === role.id) {
                 if (userStore.roles.length > 0) {
@@ -276,17 +317,13 @@ const deleteCustomRole = async (role) => {
                     selectedRoleId.value = null;
                 }
             }
-        } catch (e) {
-            // Handled
         }
+    } catch (e) {
+        console.error("Delete failed:", e);
     }
 };
 
 const toggleActive = async (user) => {
-    if (isSuperAdmin(user)) {
-        useToastStore().addWarningToast("لا يمكن تعطيل حساب مدير النظام الرئيسي (SuperAdmin)");
-        return;
-    }
     try {
         await userStore.toggleUserActive(user.id);
     } catch {
@@ -458,9 +495,7 @@ const deselectAllPages = () => {
                         </Column>
                         <Column field="isActive" header="الحالة" style="min-width: 130px">
                             <template #body="{ data }">
-                                <Tag v-if="isSuperAdmin(data)" value="نشط دائماً" severity="success" class="font-medium" title="حساب مدير النظام الرئيسي نشط دائماً ولا يمكن تعطيله" />
                                 <button
-                                    v-else
                                     class="status-toggle-btn"
                                     :class="{ 'status-active': data.isActive, 'status-inactive': !data.isActive }"
                                     @click="toggleActive(data)"
@@ -478,7 +513,7 @@ const deselectAllPages = () => {
                         </Column>
                         <Column header="إجراءات" style="min-width: 120px; text-align: center">
                             <template #body="{ data }">
-                                <div v-if="!isSuperAdmin(data)" class="flex gap-1 justify-center">
+                                <div class="flex gap-1 justify-center">
                                     <button class="action-edit-btn" @click="openEditUser(data)" title="تعديل">
                                         <Pencil :size="15" />
                                     </button>
@@ -486,7 +521,6 @@ const deselectAllPages = () => {
                                         <Trash2 :size="15" />
                                     </button>
                                 </div>
-                                <span v-else class="text-surface-400 text-sm font-semibold">—</span>
                             </template>
                         </Column>
                     </DataTable>
@@ -505,9 +539,9 @@ const deselectAllPages = () => {
                     <div class="market-scope-banner">
                         <AlertCircle :size="20" class="text-blue-600 dark:text-blue-400 flex-shrink-0" />
                         <div class="text-sm">
-                            <span class="font-bold text-blue-900 dark:text-blue-200">المزايا المصرح بها لمحلّك: </span>
+                            <span class="font-bold text-blue-900 dark:text-blue-200">الصفحات والمزايا المفعلة لمتجرك: </span>
                             <span class="text-blue-800 dark:text-blue-300">
-                                تم تخصيص <strong>{{ marketAllowedPageIds.length }}</strong> صفحة من أصل <strong>{{ userStore.allPages.length }}</strong> بالأنظمة لمحلّك من قبل Super Admin. يمكنك تخصيص الصلاحيات للموظفين حصراً من ضمن هذه القائمة.
+                                يتوفر لمتجرك <strong>{{ availableStorePages.length }}</strong> شاشة وموديول مصرح بها من قبل مدير النظام. يمكنك تحديد صلاحيات الموظفين بحرية من ضمن هذه القائمة.
                             </span>
                         </div>
                     </div>
@@ -532,7 +566,7 @@ const deselectAllPages = () => {
                                     </div>
                                     <div class="role-card-info flex-grow">
                                         <span class="role-card-name">{{ roleNameAr(role.name) }}</span>
-                                        <span class="role-card-count">{{ role.pages.length }} صفحة</span>
+                                        <span class="role-card-count">{{ getRoleAvailablePages(role).length }} صفحة</span>
                                     </div>
                                     <div v-if="!role.name || !['admin', 'manager', 'cashier'].includes(role.name.toLowerCase())" class="ms-auto" @click.stop>
                                         <button class="action-delete-btn" @click.stop="deleteCustomRole(role)" title="حذف الدور">
@@ -551,35 +585,32 @@ const deselectAllPages = () => {
                                         <h3 class="permissions-role-title">
                                             صلاحيات دور: <Tag :value="roleNameAr(selectedRole.name)" :severity="roleSeverity(selectedRole.name)" />
                                         </h3>
-                                        <p class="permissions-role-desc">حدد الشاشات المتاحة لهذا الموظف من ضمن المزايا المفعلة لمحلّك</p>
+                                        <p class="permissions-role-desc">حدد الشاشات المسموح لهذا الدور بالوصول إليها</p>
                                     </div>
                                     <div class="flex gap-2">
-                                        <Button label="تحديد المتاح" size="small" outlined severity="secondary" @click="selectAllPages" />
+                                        <Button label="تحديد الكل" size="small" outlined severity="secondary" @click="selectAllPages" />
                                         <Button label="إلغاء الكل" size="small" outlined severity="secondary" @click="deselectAllPages" />
                                     </div>
                                 </div>
 
                                 <div class="pages-grid">
                                     <button
-                                        v-for="page in userStore.allPages"
+                                        v-for="page in availableStorePages"
                                         :key="page.id"
                                         class="page-check-card"
                                         :class="{
-                                            'page-check-selected': isPageSelected(page.id),
-                                            'page-check-locked': isPageLockedInMarket(page.id)
+                                            'page-check-selected': isPageSelected(page.id)
                                         }"
                                         @click="togglePage(page.id)"
                                     >
-                                        <div class="page-check-indicator" :class="{ 'indicator-locked': isPageLockedInMarket(page.id) }">
-                                            <Lock v-if="isPageLockedInMarket(page.id)" :size="12" class="text-surface-400" />
-                                            <Check v-else-if="isPageSelected(page.id)" :size="14" />
+                                        <div class="page-check-indicator">
+                                            <Check v-if="isPageSelected(page.id)" :size="14" />
                                         </div>
                                         <div class="page-check-info">
                                             <div class="flex items-center gap-1">
-                                                <span class="page-check-name" :class="{ 'line-through text-surface-400 dark:text-surface-600': isPageLockedInMarket(page.id) }">
+                                                <span class="page-check-name">
                                                     {{ pageNameAr(page) }}
                                                 </span>
-                                                <Tag v-if="isPageLockedInMarket(page.id)" value="محجوبة" severity="secondary" style="font-size: 0.65rem; padding: 0.1rem 0.3rem;" />
                                             </div>
                                             <code class="page-check-path">{{ page.path }}</code>
                                         </div>
@@ -632,8 +663,7 @@ const deselectAllPages = () => {
                         v-model="userForm.password"
                         type="password"
                         fluid
-                        :disabled="editingUser && isSuperAdmin(editingUser)"
-                        :placeholder="editingUser && isSuperAdmin(editingUser) ? 'لا يمكن تعديل كلمة مرور SuperAdmin' : 'أدخل كلمة المرور'"
+                        placeholder="أدخل كلمة المرور"
                     />
                 </div>
                 <div class="form-field">
@@ -672,9 +702,9 @@ const deselectAllPages = () => {
                 <div class="form-field">
                     <label>صلاحيات مبدئية (من المتاح لمحلّك)</label>
                     <div style="max-height: 250px; overflow-y: auto; border: 1px solid var(--p-surface-200); border-radius: 0.375rem; padding: 0.5rem;" class="dark:border-surface-700">
-                        <div v-for="page in userStore.allPages" :key="page.id" class="flex items-center gap-2 mb-2 last:mb-0">
-                            <Checkbox v-model="newRolePageIds" :disabled="isPageLockedInMarket(page.id)" :inputId="'page-' + page.id" name="pages" :value="page.id" />
-                            <label :for="'page-' + page.id" class="text-sm cursor-pointer" :class="{ 'line-through text-surface-400': isPageLockedInMarket(page.id) }">
+                        <div v-for="page in availableStorePages" :key="page.id" class="flex items-center gap-2 mb-2 last:mb-0">
+                            <Checkbox v-model="newRolePageIds" :inputId="'page-' + page.id" name="pages" :value="page.id" />
+                            <label :for="'page-' + page.id" class="text-sm cursor-pointer">
                                 {{ pageNameAr(page) }}
                             </label>
                         </div>
@@ -688,6 +718,14 @@ const deselectAllPages = () => {
                 </div>
             </template>
         </Dialog>
+
+        <!-- Delete Confirmation Dialog -->
+        <DeleteDialog
+            v-model="deleteDialogVisible"
+            :itemType="deleteDialogItemType"
+            :itemName="deleteDialogItemName"
+            :confirm="executeDelete"
+        />
     </div>
 </template>
 

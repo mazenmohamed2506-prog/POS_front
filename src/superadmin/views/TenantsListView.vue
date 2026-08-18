@@ -5,6 +5,12 @@ import { superAdminApi } from "../services/superAdminApi";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { exportToExcel as generateExcelFile } from "@/utilities/fileProcessor";
+import { getProductImageUrl } from "@/utilities/functions";
+
+const getLogoSrc = (path) => {
+    if (!path) return "";
+    return getProductImageUrl(path);
+};
 import {
     Store,
     PlusCircle,
@@ -513,7 +519,7 @@ onMounted(() => {
                             :class="{ 'is-suspended': !t.isActive }"
                         >
                             <div class="mini-card-top">
-                                <div class="mini-avatar" :style="t.logoUrl ? { backgroundImage: `url(${t.logoUrl})` } : {}">
+                                <div class="mini-avatar" :style="t.logoUrl ? { backgroundImage: `url(${getLogoSrc(t.logoUrl)})` } : {}">
                                     <span v-if="!t.logoUrl">{{ t.name?.charAt(0) || 'S' }}</span>
                                 </div>
                                 <div class="mini-meta">
@@ -610,7 +616,7 @@ onMounted(() => {
                             <!-- Store Info -->
                             <td>
                                 <div class="store-cell">
-                                    <div class="store-avatar" :style="t.logoUrl ? { backgroundImage: `url(${t.logoUrl})` } : {}">
+                                    <div class="store-avatar" :style="t.logoUrl ? { backgroundImage: `url(${getLogoSrc(t.logoUrl)})` } : {}">
                                         <span v-if="!t.logoUrl">{{ t.name?.charAt(0) || 'S' }}</span>
                                     </div>
                                     <div class="store-meta">

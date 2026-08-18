@@ -30,20 +30,15 @@ const model = computed(() => {
         const filteredItems = (group.items || []).filter((item) => {
             const itemPath = (item.to || '').toLowerCase();
 
-            // 1. Core Administration & Permissions are always visible to Admins/Managers
-            if (itemPath === '/system-permissions') {
-                return role.includes('admin') || role.includes('manager') || authorizedPages.includes('/system-permissions') || authorizedPages.includes('/users');
-            }
-
-            // 2. Tenant Module Check: If disabled for the store, hide regardless of role
+            // 1. Tenant Module Check: If disabled for the store, hide regardless of role
             if (item.module && !posStore.hasModule(item.module)) {
                 return false;
             }
 
-            // 3. Admin & SuperAdmin can see all enabled modules
-            if (role === 'admin' || role === 'superadmin' || role === 'manager') return true;
+            // 2. Admin / Manager can see all enabled modules for their store
+            if (role === 'admin' || role === 'manager') return true;
             
-            // 4. Check if the item's path is in the authorized pages list for staff
+            // 3. Check if the item's path is in the authorized pages list for staff
             if (itemPath === '/my-shift') {
                 return authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos'));
             }

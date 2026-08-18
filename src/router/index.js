@@ -103,12 +103,6 @@ const router = createRouter({
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "users" },
                 },
                 {
-                    path: "system-permissions",
-                    name: "SystemPermissions",
-                    component: () => import("@/project/pos/SystemPermissionsView.vue"),
-                    meta: { roles: ["Admin", "SuperAdmin"], module: "system-permissions" },
-                },
-                {
                     path: "stock-count",
                     name: "StockCount",
                     component: () => import("@/project/pos/StockCountView.vue"),

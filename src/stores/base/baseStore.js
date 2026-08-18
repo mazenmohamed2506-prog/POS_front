@@ -102,13 +102,6 @@ export const useBaseStore = defineStore("base", () => {
             nameEn: "Administration & System",
             items: [
                 {
-                    nameAr: "تراخيص ومزايا المحلات",
-                    nameEn: "System Permissions",
-                    icon: Crown,
-                    to: "/system-permissions",
-                    module: "system-permissions",
-                },
-                {
                     nameAr: "متابعة الورديات",
                     nameEn: "All Shifts",
                     icon: Clock,

@@ -251,16 +251,20 @@ const saveCustomField = async () => {
     }
 };
 
-const deleteCustomField = async (id) => {
-    if (confirm("هل أنت متأكد من حذف هذا الحقل المخصص؟")) {
-        try {
-            await apiDelete(`/CustomFields/${id}`);
-            toastStore.addSuccessToast("تم حذف الحقل المخصص بنجاح");
-            await fetchCustomFields();
-        } catch (e) {
-            toastStore.addErrorToast("فشل حذف الحقل");
+const deleteCustomField = (id) => {
+    useConfirmStore().confirmDelete({
+        itemType: "الحقل المخصص",
+        message: "هل أنت متأكد من رغبتك في حذف هذا الحقل المخصص؟ لا يمكن التراجع عن هذا الإجراء.",
+        onConfirm: async () => {
+            try {
+                await apiDelete(`/CustomFields/${id}`);
+                toastStore.addSuccessToast("تم حذف الحقل المخصص بنجاح");
+                await fetchCustomFields();
+            } catch (e) {
+                toastStore.addErrorToast("فشل حذف الحقل");
+            }
         }
-    }
+    });
 };
 
 // ── Lifecycle ──

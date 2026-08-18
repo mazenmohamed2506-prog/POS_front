@@ -76,7 +76,11 @@
     "deleteConfirmation": "Are you sure you want to delete this?",
     "deleteWarning": "This action cannot be undone.",
     "connectionLost": "Connection to server lost",
-    "reconnecting": "Reconnecting..."
+    "reconnecting": "Reconnecting...",
+    "paid": "Paid",
+    "pending": "Pending",
+    "help": "Help Guide",
+    "storeCount": "Stores"
   },
   "nav": {
     "salesAndInventory": "Sales & Inventory",
@@ -235,7 +239,8 @@
     "shift": "Shift",
     "reprint": "Reprint",
     "openDrawer": "Open Drawer",
-    "lockScreen": "Lock Screen"
+    "lockScreen": "Lock Screen",
+    "title": "Point of Sale"
   },
   "purchases": {
     "title": "Purchase Invoices",
@@ -248,7 +253,9 @@
     "addItem": "Add Item",
     "paidAmount": "Paid Amount",
     "remainingAmount": "Remaining / Due Amount",
-    "receiveStock": "Receive Stock in Warehouse"
+    "receiveStock": "Receive Stock in Warehouse",
+    "subtitle": "Record vendor purchase invoices and update inventory",
+    "newPurchase": "New Purchase Invoice"
   },
   "suppliers": {
     "title": "Suppliers Management",
@@ -263,7 +270,8 @@
     "theyOwe": "Receivable Balance",
     "recordPayment": "Record Payment Voucher",
     "statement": "Supplier Statement",
-    "paymentHistory": "Payment History"
+    "paymentHistory": "Payment History",
+    "subtitle": "Manage supplier directory, credit balances, and payment records"
   },
   "orders": {
     "title": "Sales & Orders History",
@@ -276,7 +284,8 @@
     "unpaid": "Unpaid (Credit)",
     "refunded": "Refunded",
     "viewInvoice": "View Invoice",
-    "returnItems": "Process Return"
+    "returnItems": "Process Return",
+    "subtitle": "Archive of sales invoices, transactions, and reprinting"
   },
   "returns": {
     "title": "Returns Management",
@@ -288,7 +297,8 @@
     "customerChangedMind": "Customer Decision",
     "wrongItem": "Wrong Item",
     "refundMethod": "Refund Method",
-    "restock": "Return to Stock"
+    "restock": "Return to Stock",
+    "subtitle": "Process sale returns and manage restocked items"
   },
   "stockCount": {
     "title": "Stock Counting",
@@ -298,14 +308,16 @@
     "actualCount": "Actual Count",
     "difference": "Variance",
     "applyAdjustment": "Apply & Reconcile Count",
-    "sessionCompleted": "Session Completed Successfully"
+    "sessionCompleted": "Session Completed Successfully",
+    "subtitle": "Record and reconcile physical stock counts with system balances"
   },
   "damages": {
     "title": "Damage & Loss Records",
     "recordDamage": "Record Damaged Goods",
     "damageDate": "Date of Damage",
     "costLost": "Loss Value",
-    "reason": "Damage Reason"
+    "reason": "Damage Reason",
+    "subtitle": "Track and manage damaged goods and inventory losses"
   },
   "receivables": {
     "title": "Customers & Receivables",
@@ -314,7 +326,9 @@
     "creditLimit": "Credit Limit",
     "totalDebt": "Total Outstanding Debt",
     "settleDebt": "Record Settlement Payment",
-    "agingReport": "Debt Aging Report"
+    "agingReport": "Debt Aging Report",
+    "subtitle": "Track customer balances and record debt settlements",
+    "customers": "Customer List"
   },
   "shifts": {
     "title": "Shifts & Cash Drawer",
@@ -331,7 +345,12 @@
     "totalSales": "Total Sales",
     "totalReturns": "Total Returns",
     "totalExpenses": "Total Expenses",
-    "netCash": "Net Drawer Cash"
+    "netCash": "Net Drawer Cash",
+    "subtitle": "Monitor shift logs, sales, and cash variances",
+    "myShift": "Current Shift",
+    "startingCash": "Starting Cash (Float)",
+    "open": "Open",
+    "cashier": "Cashier"
   },
   "expenses": {
     "title": "Expenses Management",
@@ -339,7 +358,8 @@
     "expenseCategory": "Expense Category",
     "addCategory": "Add Expense Category",
     "expenseDate": "Expense Date",
-    "receiptAttachment": "Receipt / Bill Attachment"
+    "receiptAttachment": "Receipt / Bill Attachment",
+    "subtitle": "Record and track operational expenses and daily costs"
   },
   "payroll": {
     "title": "Payroll & Salaries",
@@ -350,7 +370,13 @@
     "deductions": "Deductions & Penalties",
     "netSalary": "Net Salary",
     "generatePayroll": "Generate Monthly Payroll",
-    "payslip": "Pay Slip"
+    "payslip": "Pay Slip",
+    "subtitle": "Manage employee data, monthly salaries, and cash advances",
+    "recordSalary": "Record Salary",
+    "addAdvance": "Add Advance",
+    "monthlySlips": "Monthly Salary Slips",
+    "advances": "Advances & Deductions",
+    "salaryHistory": "Payment History"
   },
   "reports": {
     "title": "Reports & Analytics",
@@ -366,7 +392,11 @@
     "thisWeek": "This Week",
     "thisMonth": "This Month",
     "lastMonth": "Last Month",
-    "customRange": "Custom Range"
+    "customRange": "Custom Range",
+    "subtitle": "Financial reports, profit & loss, and performance analytics",
+    "pnl": "Profit & Loss",
+    "monthlyFinancial": "Monthly Financial Report",
+    "printReport": "Print Report"
   },
   "settings": {
     "title": "System Settings",
@@ -380,7 +410,36 @@
     "receiptFooter": "Receipt Footer",
     "printLogo": "Print Store Logo on Receipt",
     "printerSettings": "Printer & Cash Drawer Setup",
-    "barcodeSettings": "Barcode Scale Setup"
+    "barcodeSettings": "Barcode Scale Setup",
+    "subtitle": "General store configuration, receipt design, and printer setup",
+    "storeNamePlaceholder": "e.g. Modern Retail Store...",
+    "taxRate": "Tax Rate (VAT)",
+    "resetConfirm": "Are you sure you want to restore default settings?",
+    "help": {
+      "qz": {
+        "step1": {
+          "t": "Install QZ Tray",
+          "d": "Download and install QZ Tray on your computer connected to the printer."
+        },
+        "step2": {
+          "t": "Run QZ Tray",
+          "d": "Ensure the QZ Tray background application is running in your taskbar."
+        },
+        "step3": {
+          "t": "Select Printer",
+          "d": "Choose your thermal receipt printer from the dropdown list."
+        },
+        "step4": {
+          "t": "Test Print & Drawer",
+          "d": "Click test print and drawer pulse buttons to verify connection."
+        }
+      },
+      "tips": {
+        "1": "QZ Tray prints silently without browser dialogs in milliseconds.",
+        "2": "Ensure printer USB/network cables are connected and drivers are installed.",
+        "3": "You can customize receipt header and footer notes anytime."
+      }
+    }
   },
   "superadmin": {
     "title": "Super Admin Console",
@@ -414,6 +473,37 @@
     "mainPlatform": "Main Platform",
     "platformOwner": "Platform Owner",
     "lightMode": "Light Mode",
-    "darkMode": "Dark Mode"
-  }
+    "darkMode": "Dark Mode",
+    "activeTenants": "Active Stores",
+    "suspendedTenants": "Suspended Stores"
+  },
+  "users": {
+    "title": "Users & Permissions",
+    "subtitle": "Manage staff accounts and customize permissions",
+    "addUser": "Add New User",
+    "searchPlaceholder": "Search by username or role...",
+    "roles": "Staff Roles",
+    "permissions": "Staff Permissions"
+  },
+  "table": {
+    "name": "Name",
+    "businessName": "Business Name",
+    "code": "Code",
+    "subdomain": "Subdomain",
+    "activity": "Activity",
+    "users": "Users",
+    "products": "Products",
+    "orders": "Orders",
+    "createdAt": "Created Date",
+    "status": "Status",
+    "tenants": "Stores"
+  },
+  "status": {
+    "active": "Active",
+    "suspended": "Suspended"
+  },
+  "success": {
+    "exported": "File exported successfully"
+  },
+  "emptyMessage": "No available options"
 }

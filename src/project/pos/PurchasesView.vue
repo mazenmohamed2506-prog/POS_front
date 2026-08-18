@@ -3,17 +3,19 @@ import { ref, onMounted, computed } from "vue";
 import { usePurchaseStore } from "@/stores/pos/purchaseStore";
 import { useProductStore } from "@/stores/pos/productStore";
 import { useSupplierStore } from "@/stores/pos/supplierStore";
+import { useToastStore } from "@/stores/base/toastStore";
 import {
     Receipt, Plus, Trash2, Eye, Search, HelpCircle,
     ShoppingBag, Hash, Calendar, Package,
     Layers, CheckCircle2, DollarSign, Truck,
-    ClipboardList, CreditCard
+    ClipboardList, CreditCard, RefreshCw
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
 const purchaseStore = usePurchaseStore();
 const productStore = useProductStore();
 const supplierStore = useSupplierStore();
+const toastStore = useToastStore();
 
 // ── Help Drawer ──
 const showHelp = ref(false);
@@ -41,15 +43,145 @@ const purchasesHelpSections = [
     }
 ];
 const purchasesHelpTips = [
-    'تحديث تكلفة شراء المنتج في الفاتورة يعيد حساب هامش ربحك آلياً.',
-    'الفواتير الآجلة ترحل تلقائياً إلى كشف حساب المورد والمستحقات المالية.',
-    'تأكد من فحص الشحنة ومطابقتها مع الكميات المدخلة بالفاتورة قبل الحفظ.'
+    'تأكد من مطابقة سعر التكلفة مع الفاتورة الضريبية الورقية للمورد.',
+    'في حالة الدفع الآجل، يتم تسجيل المتبقي تلقائياً كمديونية للمورد في كشف الحساب.',
 ];
 
 const showPurchaseDialog = ref(false);
 const showDetailDialog = ref(false);
 const selectedPurchase = ref(null);
 const searchQuery = ref("");
+
+const commonProductKeywords = {
+    'شيبسي': 'CHIP',
+    'شيبس': 'CHIP',
+    'كرانشي': 'CRNC',
+    'دوريتوس': 'DOR',
+    'بيبسي': 'PEPS',
+    'كوكاكولا': 'COLA',
+    'كولا': 'COLA',
+    'سبرايت': 'SPRT',
+    'فانتا': 'FANT',
+    'شاي': 'TEA',
+    'قهوة': 'COF',
+    'بن': 'COF',
+    'نسكافيه': 'NESC',
+    'حليب': 'MILK',
+    'لبن': 'MILK',
+    'زبادي': 'YGT',
+    'جبنة': 'CHZ',
+    'جبن': 'CHZ',
+    'زبدة': 'BTR',
+    'قشطة': 'CRM',
+    'أرز': 'RICE',
+    'رز': 'RICE',
+    'سكر': 'SUG',
+    'زيت': 'OIL',
+    'سمن': 'GHEE',
+    'سمنة': 'GHEE',
+    'مكرونة': 'PAST',
+    'صلصة': 'SAUC',
+    'طماطم': 'TOMA',
+    'تونة': 'TUNA',
+    'مياه': 'WTR',
+    'ماء': 'WTR',
+    'عصير': 'JUIC',
+    'بسكويت': 'BISC',
+    'بسكوت': 'BISC',
+    'شوكولاتة': 'CHOC',
+    'شوكولاته': 'CHOC',
+    'كيك': 'CAKE',
+    'خبز': 'BRED',
+    'عيش': 'BRED',
+    'دجاج': 'CHIK',
+    'فراخ': 'CHIK',
+    'لحم': 'MEAT',
+    'لحمة': 'MEAT',
+    'صابون': 'SOAP',
+    'شامبو': 'SHMP',
+    'معجون': 'PSTE',
+    'مناديل': 'TISS',
+    'كلور': 'CLOR',
+    'مسحوق': 'DETG'
+};
+
+const arabicToLatinMap = {
+    'أ': 'A', 'إ': 'E', 'آ': 'A', 'ا': 'A', 'ء': 'A', 'ئ': 'E', 'ؤ': 'O',
+    'ب': 'B', 'ت': 'T', 'ة': 'H', 'ث': 'TH', 'ج': 'J', 'ح': 'H', 'خ': 'KH',
+    'د': 'D', 'ذ': 'Z', 'ر': 'R', 'ز': 'Z', 'س': 'S', 'ش': 'SH', 'ص': 'S',
+    'ض': 'D', 'ط': 'T', 'ظ': 'Z', 'ع': 'A', 'غ': 'GH', 'ف': 'F', 'ق': 'K',
+    'ك': 'K', 'ل': 'L', 'م': 'M', 'ن': 'N', 'ه': 'H', 'و': 'O', 'ي': 'I', 'ى': 'A'
+};
+
+const transliterateArabic = (text = "") => {
+    return text.split('').map(char => arabicToLatinMap[char] || char).join('');
+};
+
+const getProductNamePrefix = (name = "") => {
+    if (!name || !name.trim()) return "PRD";
+    
+    const rawWords = name.trim().split(/\s+/).filter(Boolean);
+    
+    for (const word of rawWords) {
+        const cleanWord = word.replace(/[^\u0600-\u06FFa-zA-Z]/g, '');
+        const strippedWord = cleanWord.startsWith('ال') && cleanWord.length > 3 ? cleanWord.slice(2) : cleanWord;
+        if (commonProductKeywords[cleanWord]) {
+            return commonProductKeywords[cleanWord];
+        }
+        if (commonProductKeywords[strippedWord]) {
+            return commonProductKeywords[strippedWord];
+        }
+    }
+    
+    let clean = transliterateArabic(name.trim());
+    clean = clean.replace(/[^a-zA-Z0-9\s]/g, " ").trim();
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+        const p1 = words[0].slice(0, 3);
+        const p2 = words[1].slice(0, 2);
+        return (p1 + p2).toUpperCase();
+    } else if (words.length === 1) {
+        return words[0].slice(0, 4).toUpperCase();
+    }
+    return "PRD";
+};
+
+const formatDateToCompact = (d) => {
+    if (!d) return "";
+    const date = new Date(d);
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${yyyy}${mm}${dd}`;
+};
+
+const generateBatchNumber = (product = null, expirationDate = null) => {
+    let skuOrPrefix = "";
+    if (typeof product === "object" && product !== null) {
+        skuOrPrefix = product.sku || getProductNamePrefix(product.name);
+    } else if (typeof product === "string" && product.trim()) {
+        skuOrPrefix = product.trim();
+    } else {
+        skuOrPrefix = "SKU";
+    }
+    const expStr = expirationDate ? formatDateToCompact(expirationDate) : formatDateToCompact(new Date());
+    return `${skuOrPrefix}-${expStr}`;
+};
+
+const onPurchaseItemExpChange = (item) => {
+    if (item.expirationDate) {
+        const product = productStore.products.find(p => p.id === item.productId);
+        item.batchNumber = generateBatchNumber(product, item.expirationDate);
+    } else {
+        item.batchNumber = "";
+    }
+};
+
+const handlePurchaseBatchClick = (item) => {
+    if (!item.expirationDate) {
+        toastStore.addWarningToast("يرجى إدخال تاريخ الصلاحية أولاً لتوليد رقم الدفعة.");
+    }
+};
 
 const purchaseForm = ref({
     supplierId: null,
@@ -92,6 +224,10 @@ const onProductChange = (item) => {
         item.productUnitId = baseUnit.id;
     } else {
         item.productUnitId = null;
+    }
+    if (item.expirationDate) {
+        const product = productStore.products.find(p => p.id === item.productId);
+        item.batchNumber = generateBatchNumber(product?.name, item.expirationDate);
     }
 };
 
@@ -610,8 +746,57 @@ const getPaymentStatusConfig = (status) => {
                             <div class="grid grid-cols-12 gap-3">
                                 <div class="col-span-12 md:col-span-6">
                                     <div class="form-field-sm">
-                                        <label>تاريخ الصلاحية (إن وجد)</label>
-                                        <DatePicker v-model="item.expirationDate" dateFormat="yy-mm-dd" fluid placeholder="تاريخ الصلاحية" size="small" />
+                                        <label>تاريخ الصلاحية</label>
+                                        <DatePicker
+                                            v-model="item.expirationDate"
+                                            dateFormat="yy-mm-dd"
+                                            fluid
+                                            placeholder="اختر تاريخ الصلاحية"
+                                            size="small"
+                                            @update:modelValue="onPurchaseItemExpChange(item)"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="col-span-12 md:col-span-6">
+                                    <div class="form-field-sm">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label>رقم الدفعة (Batch)</label>
+                                            <button
+                                                type="button"
+                                                class="text-[11px] text-primary flex items-center gap-1 hover:underline cursor-pointer bg-transparent border-0 p-0"
+                                                :disabled="!item.expirationDate"
+                                                @click="item.batchNumber = generateBatchNumber(productStore.products.find(p => p.id === item.productId), item.expirationDate)"
+                                                title="توليد رقم دفعة جديد"
+                                            >
+                                                <RefreshCw :size="11" />
+                                                <span>توليد تلقائي</span>
+                                            </button>
+                                        </div>
+                                        <div class="relative w-full">
+                                            <InputText
+                                                v-model="item.batchNumber"
+                                                fluid
+                                                :placeholder="item.expirationDate ? 'رقم الدفعة' : 'أدخل تاريخ الصلاحية أولاً'"
+                                                size="small"
+                                                :disabled="!item.expirationDate"
+                                                style="padding-inline-end: 2rem;"
+                                            />
+                                            <button
+                                                v-if="item.expirationDate"
+                                                type="button"
+                                                class="absolute end-2 top-1/2 -translate-y-1/2 p-1 text-surface-400 hover:text-primary transition-colors bg-transparent border-0 cursor-pointer"
+                                                @click="item.batchNumber = generateBatchNumber(productStore.products.find(p => p.id === item.productId), item.expirationDate)"
+                                                title="توليد كود دفعة جديد"
+                                            >
+                                                <RefreshCw :size="13" />
+                                            </button>
+                                            <div
+                                                v-if="!item.expirationDate"
+                                                class="absolute inset-0 cursor-not-allowed z-10"
+                                                @click.stop="handlePurchaseBatchClick(item)"
+                                                title="يرجى إدخال تاريخ الصلاحية أولاً"
+                                            ></div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

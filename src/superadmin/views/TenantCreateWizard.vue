@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { superAdminApi } from "../services/superAdminApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { getProductImageUrl } from "@/utilities/functions";
 import {
     Store,
     SlidersHorizontal,
@@ -21,7 +22,11 @@ import {
     User,
     Sparkles,
     CheckCircle2,
-    Layers
+    Layers,
+    UploadCloud,
+    Trash2,
+    Link as LinkIcon,
+    RefreshCw
 } from "lucide-vue-next";
 
 const route = useRoute();
@@ -32,6 +37,69 @@ const currentStep = ref(1);
 const isSubmitting = ref(false);
 const presets = ref([]);
 const loadingPresets = ref(true);
+
+// Logo Upload State
+const isDragging = ref(false);
+const uploadingLogo = ref(false);
+const logoInputRef = ref(null);
+const showUrlInput = ref(false);
+
+const getLogoSrc = (path) => {
+    if (!path) return "";
+    return getProductImageUrl(path);
+};
+
+const processLogoFile = async (file) => {
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+        toastStore.addWarningToast("حجم الصورة يجب ألا يتجاوز 5 ميجابايت");
+        return;
+    }
+
+    const validTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml", "image/gif"];
+    if (!validTypes.includes(file.type)) {
+        toastStore.addWarningToast("صيغة الملف غير مدعومة. الرجاء اختيار صورة بصيغة PNG أو JPG أو WebP أو SVG.");
+        return;
+    }
+
+    uploadingLogo.value = true;
+    try {
+        const res = await superAdminApi.uploadTenantLogo(file);
+        if (res.data?.logoUrl) {
+            form.value.logoUrl = res.data.logoUrl;
+            toastStore.addSuccessToast("تم رفع وتعيين شعار المتجر بنجاح");
+        }
+    } catch (err) {
+        console.error("Logo upload error:", err);
+    } finally {
+        uploadingLogo.value = false;
+        isDragging.value = false;
+        if (logoInputRef.value) {
+            logoInputRef.value.value = "";
+        }
+    }
+};
+
+const handleFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        await processLogoFile(file);
+    }
+};
+
+const handleDrop = async (e) => {
+    isDragging.value = false;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+        await processLogoFile(file);
+    }
+};
+
+const handleRemoveLogo = () => {
+    form.value.logoUrl = "";
+    toastStore.addSuccessToast("تمت إزالة الشعار");
+};
 
 const form = ref({
     name: "",
@@ -316,14 +384,97 @@ onMounted(() => {
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">رابط الشعار (Logo URL)</label>
-                        <input
-                            v-model="form.logoUrl"
-                            type="url"
-                            placeholder="https://example.com/logo.png"
-                            class="form-input"
-                        />
+                    <div class="form-group col-span-2 logo-uploader-field">
+                        <label class="form-label">شعار المتجر (Store Logo)</label>
+
+                        <div class="logo-uploader-card">
+                            <!-- Preview Box when Logo exists -->
+                            <div v-if="form.logoUrl" class="logo-preview-box">
+                                <div class="logo-preview-media">
+                                    <img :src="getLogoSrc(form.logoUrl)" alt="Logo Preview" class="logo-preview-img" />
+                                </div>
+                                <div class="logo-preview-info">
+                                    <div class="logo-preview-meta">
+                                        <span class="logo-badge-active">
+                                            <CheckCircle2 class="w-3.5 h-3.5" />
+                                            <span>تم تعيين الشعار بنجاح</span>
+                                        </span>
+                                        <span class="logo-path-text" :title="form.logoUrl">{{ form.logoUrl }}</span>
+                                    </div>
+                                    <div class="logo-preview-actions">
+                                        <button 
+                                            type="button" 
+                                            class="btn-logo-action replace" 
+                                            @click="logoInputRef?.click()" 
+                                            :disabled="uploadingLogo"
+                                        >
+                                            <UploadCloud class="w-4 h-4" />
+                                            <span>{{ uploadingLogo ? 'جاري الرفع...' : 'تغيير الشعار من الجهاز' }}</span>
+                                        </button>
+                                        <button 
+                                            type="button" 
+                                            class="btn-logo-action remove" 
+                                            @click="handleRemoveLogo"
+                                            :disabled="uploadingLogo"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                            <span>إزالة الشعار</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dropzone Box when no logo -->
+                            <div 
+                                v-else
+                                class="logo-dropzone" 
+                                :class="{ 'is-dragging': isDragging, 'is-loading': uploadingLogo }"
+                                @dragover.prevent="isDragging = true"
+                                @dragleave.prevent="isDragging = false"
+                                @drop.prevent="handleDrop"
+                                @click="logoInputRef?.click()"
+                            >
+                                <div v-if="uploadingLogo" class="logo-upload-loading">
+                                    <RefreshCw class="w-8 h-8 text-indigo-400 animate-spin" />
+                                    <span class="text-sm font-semibold text-slate-200">جاري رفع ومعالجة الشعار...</span>
+                                </div>
+                                <div v-else class="logo-dropzone-content">
+                                    <div class="logo-icon-bubble">
+                                        <UploadCloud class="w-7 h-7 text-indigo-400" />
+                                    </div>
+                                    <div class="logo-dropzone-text">
+                                        <p class="logo-prompt">اسحب وأفلت صورة اللوجو هنا، أو <span class="highlight">تصفح من جهازك</span></p>
+                                        <p class="logo-hint">يدعم PNG, JPG, SVG, WebP, GIF (الحد الأقصى 5 ميجابايت)</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Hidden File Input -->
+                            <input 
+                                ref="logoInputRef" 
+                                type="file" 
+                                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,image/gif" 
+                                class="hidden" 
+                                style="display: none;" 
+                                @change="handleFileSelect" 
+                            />
+
+                            <!-- Optional URL manual input toggle -->
+                            <div class="logo-url-toggle-row">
+                                <button type="button" class="btn-toggle-url" @click="showUrlInput = !showUrlInput">
+                                    <LinkIcon class="w-3.5 h-3.5" />
+                                    <span>{{ showUrlInput ? 'إخفاء حقل الرابط المباشر' : 'أو إدخال رابط URL يدوي' }}</span>
+                                </button>
+                                <div v-if="showUrlInput" class="logo-url-input-wrap">
+                                    <input 
+                                        v-model="form.logoUrl" 
+                                        type="url" 
+                                        class="form-input text-xs" 
+                                        placeholder="https://example.com/logo.png" 
+                                    />
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -997,5 +1148,231 @@ onMounted(() => {
 .btn-nav.deploy:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* ─── Logo Uploader Styles ─── */
+.logo-uploader-field {
+    margin-top: 0.5rem;
+}
+
+.logo-uploader-card {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--sa-border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.logo-dropzone {
+    border: 2px dashed rgba(99, 102, 241, 0.35);
+    background: rgba(99, 102, 241, 0.03);
+    border-radius: 12px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.logo-dropzone:hover,
+.logo-dropzone.is-dragging {
+    border-color: #6366f1;
+    background: rgba(99, 102, 241, 0.08);
+    transform: translateY(-1px);
+}
+
+.logo-dropzone.is-loading {
+    cursor: wait;
+    opacity: 0.8;
+}
+
+.logo-dropzone-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.logo-icon-bubble {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.25s ease;
+}
+
+.logo-dropzone:hover .logo-icon-bubble {
+    transform: scale(1.08);
+}
+
+.logo-prompt {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.25rem 0;
+}
+
+.logo-prompt .highlight {
+    color: #818cf8;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.logo-hint {
+    font-size: 0.75rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+}
+
+.logo-upload-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+}
+
+/* Preview Box */
+.logo-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    background: rgba(30, 41, 59, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.logo-preview-media {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    padding: 6px;
+}
+
+.logo-preview-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.logo-preview-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.logo-preview-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.logo-badge-active {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #34d399;
+}
+
+.logo-path-text {
+    font-size: 0.72rem;
+    color: var(--sa-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: ltr;
+    text-align: right;
+}
+
+.logo-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.btn-logo-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.btn-logo-action.replace {
+    background: rgba(99, 102, 241, 0.15);
+    color: #a5b4fc;
+    border-color: rgba(99, 102, 241, 0.3);
+}
+
+.btn-logo-action.replace:hover {
+    background: rgba(99, 102, 241, 0.25);
+    color: #fff;
+}
+
+.btn-logo-action.remove {
+    background: rgba(239, 68, 68, 0.1);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.25);
+}
+
+.btn-logo-action.remove:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+}
+
+/* URL Toggle */
+.logo-url-toggle-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.btn-toggle-url {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: transparent;
+    border: none;
+    color: var(--sa-text-muted);
+    font-size: 0.76rem;
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.2s;
+}
+
+.btn-toggle-url:hover {
+    color: #818cf8;
+}
+
+.logo-url-input-wrap {
+    margin-top: 0.25rem;
 }
 </style>

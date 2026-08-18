@@ -10,8 +10,10 @@ import {
     PlusCircle, ArrowLeft, Eye, HelpCircle,
     LayoutGrid, CheckCircle2, XCircle, AlertCircle,
     ChevronDown, Hash, Barcode, DollarSign, Tag as TagIcon, Layers, RefreshCw, Printer,
-    FileSpreadsheet, Upload, Download, FileCheck, FileX, Check, AlertTriangle
+    FileSpreadsheet, Upload, Download, FileCheck, FileX, Check, AlertTriangle,
+    Image as ImageIcon, UploadCloud, Camera, X
 } from "lucide-vue-next";
+import { getProductImageUrl } from "@/utilities/functions";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
 // Category combobox state
@@ -87,7 +89,6 @@ const handleFileUpload = async (event) => {
                 const name = String(row["اسم المنتج"] || row["المنتج"] || row["الاسم"] || row["Name"] || row["name"] || row["Product"] || "").trim();
                 const categoryName = String(row["الفئة"] || row["التصنيف"] || row["القسم"] || row["Category"] || row["category"] || "عام").trim();
                 const sellingPrice = parseFloat(row["سعر البيع"] || row["السعر"] || row["SellingPrice"] || row["Price"] || row["selling_price"] || 0) || 0;
-                const costPrice = parseFloat(row["سعر الشراء"] || row["التكلفة"] || row["CostPrice"] || row["Cost"] || row["cost_price"] || 0) || 0;
                 const barcode = String(row["الباركود"] || row["كود الصنف"] || row["Barcode"] || row["barcode"] || "").trim();
                 const sku = String(row["كود المنتج SKU"] || row["كود المنتج"] || row["رمز المنتج"] || row["SKU"] || row["sku"] || "").trim();
                 const unitName = String(row["اسم الوحدة"] || row["الوحدة"] || row["Unit"] || row["unit"] || "قطعة").trim();
@@ -100,7 +101,6 @@ const handleFileUpload = async (event) => {
                     name,
                     categoryName: categoryName || "عام",
                     sellingPrice,
-                    costPrice,
                     barcode: barcode || null,
                     sku: sku || null,
                     unitName: unitName || "قطعة",
@@ -136,7 +136,6 @@ const executeImport = async () => {
             sku: item.sku,
             categoryName: item.categoryName,
             sellingPrice: item.sellingPrice,
-            costPrice: item.costPrice,
             barcode: item.barcode,
             unitName: item.unitName,
             conversionFactor: item.conversionFactor,
@@ -179,7 +178,6 @@ const exportProductsToExcel = () => {
                     "اسم الوحدة": u.unitName || u.name || "قطعة",
                     "معامل التحويل": u.conversionFactor || u.factor || 1,
                     "سعر البيع": u.sellingPrice ?? u.price ?? p.price ?? 0,
-                    "سعر الشراء": u.costPrice ?? p.costPrice ?? 0,
                     "الباركود": u.barcode || p.barcode || "",
                     "الحالة": p.isActive ? "نشط" : "معطل"
                 });
@@ -192,7 +190,6 @@ const exportProductsToExcel = () => {
                 "اسم الوحدة": p.unit || "قطعة",
                 "معامل التحويل": 1,
                 "سعر البيع": p.price ?? 0,
-                "سعر الشراء": p.costPrice ?? 0,
                 "الباركود": p.barcode || "",
                 "الحالة": p.isActive ? "نشط" : "معطل"
             });
@@ -252,7 +249,7 @@ const posStore = usePosStore();
 const canWriteProducts = computed(() => {
     const hasWritePermission = posStore.pages?.includes("/products/write");
     const roleLower = (posStore.role || "").toString().toLowerCase();
-    const isAdminOrManager = ["admin", "superadmin", "manager", "المدير", "مدير النظام"].includes(roleLower);
+    const isAdminOrManager = ["admin", "manager", "المدير"].includes(roleLower);
     return isAdminOrManager || hasWritePermission;
 });
 
@@ -284,12 +281,16 @@ const saveCategory = async () => {
     } catch (e) {}
 };
 
-const removeCategory = async (c) => {
-    if (confirm(`هل أنت متأكد من حذف الفئة "${c.name}"؟`)) {
-        try {
-            await productStore.deleteCategory(c.id);
-        } catch (e) {}
-    }
+const removeCategory = (c) => {
+    useConfirmStore().confirmDelete({
+        itemType: "الفئة",
+        itemName: c.name,
+        onConfirm: async () => {
+            try {
+                await productStore.deleteCategory(c.id);
+            } catch (e) {}
+        }
+    });
 };
 
 const showManageUnitsDialog = ref(false);
@@ -320,12 +321,16 @@ const saveUnit = async () => {
     } catch (e) {}
 };
 
-const removeUnit = async (u) => {
-    if (confirm(`هل أنت متأكد من حذف الوحدة "${u.name}"؟`)) {
-        try {
-            await unitStore.deleteUnit(u.id);
-        } catch (e) {}
-    }
+const removeUnit = (u) => {
+    useConfirmStore().confirmDelete({
+        itemType: "الوحدة",
+        itemName: u.name,
+        onConfirm: async () => {
+            try {
+                await unitStore.deleteUnit(u.id);
+            } catch (e) {}
+        }
+    });
 };
 
 const showProductDialog = ref(false);
@@ -341,15 +346,62 @@ const openProductDetails = (product) => {
     showDetailsDialog.value = true;
 };
 
+// ─── Image Upload State ──────────────────────────────────────────────────────
+const imageFileInputRef = ref(null);
+const selectedImageFile = ref(null);
+const imagePreviewUrl = ref(null);
+const isDraggingOver = ref(false);
+
+const triggerImagePicker = () => {
+    if (imageFileInputRef.value) {
+        imageFileInputRef.value.click();
+    }
+};
+
+const handleImageSelected = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    processImageFile(file);
+};
+
+const handleImageDrop = (event) => {
+    isDraggingOver.value = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    processImageFile(file);
+};
+
+const processImageFile = (file) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/jpg"];
+    if (!allowedTypes.includes(file.type)) {
+        toastStore.addErrorToast("نوع الملف غير مدعوم. يرجى اختيار صورة بصيغة JPG أو PNG أو WebP.");
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        toastStore.addErrorToast("حجم الصورة كبير جداً. الحد الأقصى المسموح به هو 5 ميجابايت.");
+        return;
+    }
+    selectedImageFile.value = file;
+    imagePreviewUrl.value = URL.createObjectURL(file);
+};
+
+const removeSelectedImage = () => {
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = null;
+    productForm.value.imageUrl = null;
+    if (imageFileInputRef.value) {
+        imageFileInputRef.value.value = "";
+    }
+};
+
 const productForm = ref({
     name: "",
     sku: "",
     barcode: "",
     category: "",
+    imageUrl: null,
     price: 0,
     sellingPrice: 0,
-    cost: 0,
-    costPrice: 0,
     itemDiscount: 0,
     isActive: true,
     units: [],
@@ -430,21 +482,150 @@ const incompleteProducts = computed(() =>
 
 // ─── Product Dialog Handlers ─────────────────────────────────────────────────
 
+const isSkuManuallyEdited = ref(false);
+
+const commonProductKeywords = {
+    'شيبسي': 'CHIP',
+    'شيبس': 'CHIP',
+    'كرانشي': 'CRNC',
+    'دوريتوس': 'DOR',
+    'بيبسي': 'PEPS',
+    'كوكاكولا': 'COLA',
+    'كولا': 'COLA',
+    'سبرايت': 'SPRT',
+    'فانتا': 'FANT',
+    'شاي': 'TEA',
+    'قهوة': 'COF',
+    'بن': 'COF',
+    'نسكافيه': 'NESC',
+    'حليب': 'MILK',
+    'لبن': 'MILK',
+    'زبادي': 'YGT',
+    'جبنة': 'CHZ',
+    'جبن': 'CHZ',
+    'زبدة': 'BTR',
+    'قشطة': 'CRM',
+    'أرز': 'RICE',
+    'رز': 'RICE',
+    'سكر': 'SUG',
+    'زيت': 'OIL',
+    'سمن': 'GHEE',
+    'سمنة': 'GHEE',
+    'مكرونة': 'PAST',
+    'صلصة': 'SAUC',
+    'طماطم': 'TOMA',
+    'تونة': 'TUNA',
+    'مياه': 'WTR',
+    'ماء': 'WTR',
+    'عصير': 'JUIC',
+    'بسكويت': 'BISC',
+    'بسكوت': 'BISC',
+    'شوكولاتة': 'CHOC',
+    'شوكولاته': 'CHOC',
+    'كيك': 'CAKE',
+    'خبز': 'BRED',
+    'عيش': 'BRED',
+    'دجاج': 'CHIK',
+    'فراخ': 'CHIK',
+    'لحم': 'MEAT',
+    'لحمة': 'MEAT',
+    'صابون': 'SOAP',
+    'شامبو': 'SHMP',
+    'معجون': 'PSTE',
+    'مناديل': 'TISS',
+    'كلور': 'CLOR',
+    'مسحوق': 'DETG'
+};
+
+const arabicToLatinMap = {
+    'أ': 'A', 'إ': 'E', 'آ': 'A', 'ا': 'A', 'ء': 'A', 'ئ': 'E', 'ؤ': 'O',
+    'ب': 'B', 'ت': 'T', 'ة': 'H', 'ث': 'TH', 'ج': 'J', 'ح': 'H', 'خ': 'KH',
+    'د': 'D', 'ذ': 'Z', 'ر': 'R', 'ز': 'Z', 'س': 'S', 'ش': 'SH', 'ص': 'S',
+    'ض': 'D', 'ط': 'T', 'ظ': 'Z', 'ع': 'A', 'غ': 'GH', 'ف': 'F', 'ق': 'K',
+    'ك': 'K', 'ل': 'L', 'م': 'M', 'ن': 'N', 'ه': 'H', 'و': 'O', 'ي': 'I', 'ى': 'A'
+};
+
+const transliterateArabic = (text = "") => {
+    return text.split('').map(char => arabicToLatinMap[char] || char).join('');
+};
+
+const getProductNamePrefix = (name = "") => {
+    if (!name || !name.trim()) return "SKU";
+    
+    const rawWords = name.trim().split(/\s+/).filter(Boolean);
+    
+    // Check if any word matches common product keywords (exact or without "الـ")
+    for (const word of rawWords) {
+        const cleanWord = word.replace(/[^\u0600-\u06FFa-zA-Z]/g, '');
+        const strippedWord = cleanWord.startsWith('ال') && cleanWord.length > 3 ? cleanWord.slice(2) : cleanWord;
+        if (commonProductKeywords[cleanWord]) {
+            return commonProductKeywords[cleanWord];
+        }
+        if (commonProductKeywords[strippedWord]) {
+            return commonProductKeywords[strippedWord];
+        }
+    }
+    
+    // Fallback: transliterate Arabic phonetically to English
+    let clean = transliterateArabic(name.trim());
+    clean = clean.replace(/[^a-zA-Z0-9\s]/g, " ").trim();
+    const words = clean.split(/\s+/).filter(Boolean);
+    
+    if (words.length >= 2) {
+        const p1 = words[0].slice(0, 3);
+        const p2 = words[1].slice(0, 2);
+        return (p1 + p2).toUpperCase();
+    } else if (words.length === 1) {
+        return words[0].slice(0, 4).toUpperCase();
+    }
+    return "SKU";
+};
+
+const generateProductSku = (name = "") => {
+    const prefix = getProductNamePrefix(name || productForm.value?.name);
+    const existingSkus = new Set(
+        productStore.products
+            .map(p => p.sku)
+            .filter(Boolean)
+            .map(s => s.toUpperCase())
+    );
+    let nextNum = productStore.products.length + 1;
+    let candidate = `${prefix}-${String(nextNum).padStart(4, '0')}`;
+    while (existingSkus.has(candidate.toUpperCase())) {
+        nextNum++;
+        candidate = `${prefix}-${String(nextNum).padStart(4, '0')}`;
+    }
+    return candidate;
+};
+
+const onProductNameInput = () => {
+    if (!isSkuManuallyEdited.value) {
+        productForm.value.sku = generateProductSku(productForm.value.name);
+    }
+};
+
+const regenerateProductSku = () => {
+    isSkuManuallyEdited.value = false;
+    productForm.value.sku = generateProductSku(productForm.value.name);
+};
+
 const openNewProduct = () => {
+    isSkuManuallyEdited.value = false;
     editingProduct.value = null;
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = null;
     productForm.value = {
         name: "",
-        sku: "",
+        sku: generateProductSku(""),
         barcode: "",
         category: "",
+        imageUrl: null,
         price: 0,
         sellingPrice: 0,
-        cost: 0,
-        costPrice: 0,
         itemDiscount: 0,
         isActive: true,
         units: [
-            { id: 0, name: "قطعة", factor: 1, barcode: "", price: 0, cost: 0, itemDiscount: 0 }
+            { id: 0, name: "قطعة", factor: 1, barcode: "", price: 0, itemDiscount: 0 }
         ]
     };
     isAddingNewCategory.value = false;
@@ -453,10 +634,17 @@ const openNewProduct = () => {
 };
 
 const openEditProduct = (product) => {
+    isSkuManuallyEdited.value = true;
     editingProduct.value = product;
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = product.imageUrl ? getProductImageUrl(product.imageUrl) : null;
+
     let units = [...(product.units || [])];
     if (units.length === 0) {
-        units = [{ id: 0, name: "قطعة", factor: 1, barcode: product.barcode || "", price: product.sellingPrice, cost: product.costPrice, itemDiscount: product.itemDiscount }];
+        units = [{ id: 0, name: "قطعة", factor: 1, barcode: product.barcode || "", price: product.sellingPrice, itemDiscount: product.itemDiscount }];
+    } else {
+        // Ensure base unit (factor === 1) is at index 0
+        units.sort((a, b) => (a.factor === 1 ? -1 : b.factor === 1 ? 1 : 0));
     }
 
     units = units.map(u => ({
@@ -465,13 +653,13 @@ const openEditProduct = (product) => {
         factor: u.factor || 1,
         barcode: u.barcode || "",
         price: u.sellingPrice ?? u.price ?? 0,
-        cost: u.costPrice ?? u.cost ?? 0,
         itemDiscount: u.itemDiscount ?? 0,
         isBaseUnit: u.isBaseUnit ?? (u.factor === 1)
     }));
 
     productForm.value = {
         ...product,
+        imageUrl: product.imageUrl || null,
         isActive: product.isActive ?? true,
         units
     };
@@ -511,12 +699,6 @@ const onUnitFactorChange = (idx) => {
     }
 
     if (baseUnit) {
-        // For Cost: Larger unit cost adjusts base unit cost (cost / factor)
-        const unitCost = Number(unit.cost) || 0;
-        if (unitCost > 0 && factor > 0) {
-            baseUnit.cost = Number((unitCost / factor).toFixed(2));
-        }
-
         // For Selling Price: Base unit price adjusts larger unit price
         const basePrice = Number(baseUnit.price) || 0;
         if (basePrice > 0) {
@@ -525,22 +707,6 @@ const onUnitFactorChange = (idx) => {
             baseUnit.price = Number((unit.price / factor).toFixed(2));
         }
     }
-};
-
-const onUnitCostChange = (idx) => {
-    const unit = productForm.value.units[idx];
-    if (!unit) return;
-    const baseUnit = getBaseUnit();
-    const cost = Number(unit.cost) || 0;
-    const factor = Number(unit.factor) || 1;
-
-    // Editing larger unit (not base unit) updates base unit cost: baseUnit.cost = cost / factor
-    if (unit !== baseUnit && baseUnit) {
-        if (factor > 0) {
-            baseUnit.cost = Number((cost / factor).toFixed(2));
-        }
-    }
-    // Note: Editing base unit cost does NOT alter larger units' cost (as requested)
 };
 
 const onUnitPriceChange = (idx) => {
@@ -566,18 +732,24 @@ const onUnitPriceChange = (idx) => {
     }
 };
 
+const handleBaseUnitFactorClick = () => {
+    toastStore.addWarningToast("الوحدة الأولى هي الوحدة الأساسية للمنتج ويجب أن يكون معامل تحويلها دائماً 1 ولا يمكن تعديله.");
+};
+
 const addUnitLine = () => {
     const baseUnit = getBaseUnit();
-    const baseCost = Number(baseUnit?.cost) || 0;
     const basePrice = Number(baseUnit?.price) || 0;
+
+    const existingFactors = productForm.value.units.map(u => Number(u.factor) || 1);
+    const maxFactor = Math.max(...existingFactors, 1);
+    const nextFactor = maxFactor >= 2 ? maxFactor * 2 : 2;
 
     productForm.value.units.push({
         id: 0,
         name: "",
-        factor: 1,
+        factor: nextFactor,
         barcode: "",
-        price: basePrice > 0 ? basePrice : 0,
-        cost: baseCost > 0 ? baseCost : 0,
+        price: basePrice > 0 ? Number((basePrice * nextFactor).toFixed(2)) : 0,
         itemDiscount: 0
     });
 };
@@ -603,8 +775,6 @@ const saveProduct = async () => {
         const baseUnit = productForm.value.units[0];
         productForm.value.price = baseUnit.price;
         productForm.value.sellingPrice = baseUnit.price;
-        productForm.value.cost = baseUnit.cost;
-        productForm.value.costPrice = baseUnit.cost;
         productForm.value.itemDiscount = baseUnit.itemDiscount;
         if (baseUnit.barcode) {
             productForm.value.barcode = baseUnit.barcode;
@@ -612,6 +782,14 @@ const saveProduct = async () => {
     }
 
     try {
+        // Handle image upload if a new file was chosen
+        if (selectedImageFile.value) {
+            const uploadedUrl = await productStore.uploadProductImage(selectedImageFile.value);
+            productForm.value.imageUrl = uploadedUrl;
+        } else if (!imagePreviewUrl.value) {
+            productForm.value.imageUrl = null;
+        }
+
         if (editingProduct.value) {
             await productStore.updateProduct({ ...productForm.value, id: editingProduct.value.id });
         } else {
@@ -623,14 +801,18 @@ const saveProduct = async () => {
     }
 };
 
-const deleteProduct = async (product) => {
-    if (confirm(`هل أنت متأكد من حذف المنتج "${product.name}"؟`)) {
-        try {
-            await productStore.deleteProduct(product.id);
-        } catch {
-            // Handled by store toasts
+const deleteProduct = (product) => {
+    useConfirmStore().confirmDelete({
+        itemType: "المنتج",
+        itemName: product.name,
+        onConfirm: async () => {
+            try {
+                await productStore.deleteProduct(product.id);
+            } catch {
+                // Handled by store toasts
+            }
         }
-    }
+    });
 };
 
 const viewConversions = async (product) => {
@@ -783,8 +965,9 @@ const viewConversions = async (product) => {
                 <Column field="name" :header="$t('products.productName')" sortable style="width: 32%">
                     <template #body="{ data }">
                         <div class="product-name-cell">
-                            <div class="product-avatar" :class="{ 'is-inactive': !data.isActive }">
-                                <Package :size="16" />
+                            <div class="product-avatar overflow-hidden" :class="{ 'is-inactive': !data.isActive }">
+                                <img v-if="data.imageUrl" :src="getProductImageUrl(data.imageUrl)" :alt="data.name" class="w-full h-full object-cover rounded-lg" @error="(e) => { e.target.style.display = 'none'; }" />
+                                <Package v-else :size="16" />
                             </div>
                             <div class="product-name-info">
                                 <span class="product-name-text">{{ data.name }}</span>
@@ -807,11 +990,10 @@ const viewConversions = async (product) => {
                     </template>
                 </Column>
 
-                <Column field="sellingPrice" :header="$t('products.sellingAndCostPrice')" sortable style="width: 22%">
+                <Column field="sellingPrice" :header="$t('products.sellingPrice')" sortable style="width: 22%">
                     <template #body="{ data }">
                         <div class="flex flex-col">
                             <span class="price-cell sell font-bold text-xs">{{ data.sellingPrice?.toFixed(2) || '0.00' }} <small>{{ $t('common.currency') }}</small></span>
-                            <span class="text-[11px] text-surface-400 mt-0.5">{{ $t('products.costPrice') }}: {{ data.costPrice?.toFixed(2) || '0.00' }} {{ $t('common.currency') }}</span>
                         </div>
                     </template>
                 </Column>
@@ -860,16 +1042,112 @@ const viewConversions = async (product) => {
         >
             <div class="dialog-body">
 
+                <!-- Product Image Upload Dropzone -->
+                <div class="form-field image-upload-field">
+                    <label class="font-bold text-sm mb-1.5 block flex items-center justify-between">
+                        <span class="flex items-center gap-1.5">
+                            <ImageIcon :size="15" class="text-primary-500" />
+                            <span>صورة المنتج</span>
+                        </span>
+                        <span class="text-xs text-surface-400 font-normal">اختياري (JPG, PNG, WebP)</span>
+                    </label>
+
+                    <input
+                        type="file"
+                        ref="imageFileInputRef"
+                        accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                        class="hidden"
+                        @change="handleImageSelected"
+                    />
+
+                    <!-- Preview Container if image selected or exists -->
+                    <div v-if="imagePreviewUrl" class="image-preview-container">
+                        <div class="image-preview-box">
+                            <img :src="imagePreviewUrl" alt="معاينة صورة المنتج" class="product-preview-img" />
+                            <div class="image-preview-actions">
+                                <button
+                                    type="button"
+                                    class="img-action-btn img-change-btn"
+                                    @click="triggerImagePicker"
+                                    title="تغيير الصورة"
+                                >
+                                    <Camera :size="14" />
+                                    <span>تغيير</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="img-action-btn img-remove-btn"
+                                    @click="removeSelectedImage"
+                                    title="حذف الصورة"
+                                >
+                                    <Trash2 :size="14" />
+                                    <span>حذف</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dropzone placeholder if no image -->
+                    <div
+                        v-else
+                        class="image-dropzone"
+                        :class="{ 'is-dragging': isDraggingOver }"
+                        @click="triggerImagePicker"
+                        @dragover.prevent="isDraggingOver = true"
+                        @dragleave.prevent="isDraggingOver = false"
+                        @drop.prevent="handleImageDrop"
+                    >
+                        <div class="dropzone-icon-wrap">
+                            <UploadCloud :size="22" />
+                        </div>
+                        <div class="dropzone-text">
+                            <span class="dropzone-title">انقر لاختيار صورة من جهازك أو اسحبها هنا</span>
+                            <span class="dropzone-subtitle">الحد الأقصى لحجم الملف 5 ميجابايت</span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-2 gap-4">
                     <div class="form-field">
                         <label class="required">اسم المنتج</label>
-                        <InputText v-model="productForm.name" fluid placeholder="أدخل اسم المنتج" />
+                        <InputText
+                            v-model="productForm.name"
+                            fluid
+                            placeholder="أدخل اسم المنتج"
+                            @input="onProductNameInput"
+                        />
                     </div>
                     <div class="form-field">
-                        <label class="required">رمز المنتج (SKU)</label>
-                        <InputText v-model="productForm.sku" fluid placeholder="SKU" />
+                        <div class="flex items-center justify-between">
+                            <label class="required">رمز المنتج (SKU)</label>
+                            <button
+                                type="button"
+                                class="sku-gen-btn"
+                                @click="regenerateProductSku"
+                                title="توليد رمز SKU تلقائياً من اسم المنتج"
+                            >
+                                <RefreshCw :size="12" />
+                                <span>توليد تلقائي</span>
+                            </button>
+                        </div>
+                        <div class="relative w-full">
+                            <InputText
+                                v-model="productForm.sku"
+                                fluid
+                                placeholder="مثال: SKU-0001"
+                                class="sku-input"
+                                @input="isSkuManuallyEdited = true"
+                            />
+                            <button
+                                type="button"
+                                class="sku-icon-btn"
+                                @click="regenerateProductSku"
+                                title="إعادة توليد رمز SKU من الاسم"
+                            >
+                                <RefreshCw :size="14" />
+                            </button>
+                        </div>
                     </div>
-
                 </div>
                 <div class="form-field">
                     <div class="flex justify-between items-center mb-1">
@@ -921,7 +1199,7 @@ const viewConversions = async (product) => {
                                         أساسية
                                     </span>
                                 </div>
-                                <button class="unit-remove-btn" @click="removeUnitLine(idx)" :disabled="productForm.units.length === 1" title="حذف">
+                                <button class="unit-remove-btn" @click="removeUnitLine(idx)" :disabled="productForm.units.length === 1 || idx === 0" :title="idx === 0 ? 'لا يمكن حذف الوحدة الأساسية' : 'حذف'">
                                     <Trash2 :size="13" />
                                 </button>
                             </div>
@@ -931,18 +1209,33 @@ const viewConversions = async (product) => {
                                     <Select v-model="unit.name" :options="unitStore.units" optionLabel="name" optionValue="name" filter fluid placeholder="اختر وحدة" size="small" />
                                 </div>
                                 <div class="form-field">
-                                    <label class="required">معامل التحويل</label>
-                                    <InputNumber v-model="unit.factor" :min="1" size="small" fluid placeholder="1 للوحدة الأساسية" @update:modelValue="onUnitFactorChange(idx)" />
+                                    <div class="flex items-center justify-between">
+                                        <label class="required">معامل التحويل</label>
+                                        <span v-if="idx === 0" class="text-[10px] text-primary font-semibold">أساسي (ثابت)</span>
+                                    </div>
+                                    <div class="relative w-full">
+                                        <InputNumber
+                                            v-model="unit.factor"
+                                            :min="idx === 0 ? 1 : 2"
+                                            size="small"
+                                            fluid
+                                            :disabled="idx === 0"
+                                            placeholder="1 للوحدة الأساسية"
+                                            @update:modelValue="onUnitFactorChange(idx)"
+                                        />
+                                        <div
+                                            v-if="idx === 0"
+                                            class="absolute inset-0 cursor-not-allowed z-10"
+                                            @click.stop="handleBaseUnitFactorClick"
+                                            title="الوحدة الأساسية معامل تحويلها 1 دائماً"
+                                        ></div>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div class="grid grid-cols-1 gap-3 mb-3">
                                 <div class="form-field">
                                     <label>سعر البيع</label>
                                     <InputNumber v-model="unit.price" :minFractionDigits="2" size="small" fluid placeholder="0.00" @update:modelValue="onUnitPriceChange(idx)" />
-                                </div>
-                                <div class="form-field">
-                                    <label>التكلفة</label>
-                                    <InputNumber v-model="unit.cost" :minFractionDigits="2" size="small" fluid placeholder="0.00" @update:modelValue="onUnitCostChange(idx)" />
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 gap-3">
@@ -1021,8 +1314,9 @@ const viewConversions = async (product) => {
                 <!-- Product Header Card -->
                 <div class="detail-header-card">
                     <div class="detail-header-top">
-                        <div class="detail-product-avatar">
-                            <Package :size="22" />
+                        <div class="detail-product-avatar overflow-hidden">
+                            <img v-if="selectedProductDetails.imageUrl" :src="getProductImageUrl(selectedProductDetails.imageUrl)" :alt="selectedProductDetails.name" class="w-full h-full object-cover rounded-xl" @error="(e) => { e.target.style.display = 'none'; }" />
+                            <Package v-else :size="22" />
                         </div>
                         <div class="detail-product-info">
                             <h3 class="detail-product-name">{{ selectedProductDetails.name }}</h3>
@@ -1073,10 +1367,6 @@ const viewConversions = async (product) => {
                         </div>
 
                         <div class="detail-prices-row">
-                            <div class="detail-price-box cost">
-                                <span class="dpb-label">سعر الشراء</span>
-                                <span class="dpb-value">{{ unit.costPrice?.toFixed(2) ?? unit.cost?.toFixed(2) ?? '0.00' }} <small>EGP</small></span>
-                            </div>
                             <div class="detail-price-box sell">
                                 <span class="dpb-label">سعر البيع</span>
                                 <span class="dpb-value">{{ unit.sellingPrice?.toFixed(2) ?? unit.price?.toFixed(2) ?? '0.00' }} <small>EGP</small></span>
@@ -1258,7 +1548,6 @@ const viewConversions = async (product) => {
                                     <th class="p-2 text-start">اسم المنتج</th>
                                     <th class="p-2 text-start">الفئة</th>
                                     <th class="p-2 text-start">سعر البيع</th>
-                                    <th class="p-2 text-start">سعر الشراء</th>
                                     <th class="p-2 text-start">الباركود</th>
                                     <th class="p-2 text-start">SKU</th>
                                     <th class="p-2 text-start">الحالة</th>
@@ -1270,7 +1559,6 @@ const viewConversions = async (product) => {
                                     <td class="p-2 font-bold text-surface-900 dark:text-surface-100">{{ row.name || '—' }}</td>
                                     <td class="p-2 text-surface-600 dark:text-surface-400">{{ row.categoryName }}</td>
                                     <td class="p-2 font-mono font-bold text-emerald-600">{{ row.sellingPrice.toFixed(2) }}</td>
-                                    <td class="p-2 font-mono text-surface-500">{{ row.costPrice.toFixed(2) }}</td>
                                     <td class="p-2 font-mono text-surface-500">{{ row.barcode || 'تلقائي' }}</td>
                                     <td class="p-2 font-mono text-surface-500">{{ row.sku || 'تلقائي' }}</td>
                                     <td class="p-2">
@@ -2316,5 +2604,205 @@ const viewConversions = async (product) => {
 }
 .dark .status-chip-sm.status-danger {
     color: #f87171;
+}
+
+/* ══════════════════════════════════════════════
+   IMAGE UPLOAD DROPZONE & PREVIEW
+   ══════════════════════════════════════════════ */
+.image-upload-field {
+    margin-bottom: 1rem;
+}
+
+.image-dropzone {
+    border: 2px dashed var(--p-surface-300);
+    background: var(--p-surface-50);
+    border-radius: 0.875rem;
+    padding: 1.25rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.dark .image-dropzone {
+    border-color: var(--p-surface-700);
+    background: var(--p-surface-900);
+}
+
+.image-dropzone:hover,
+.image-dropzone.is-dragging {
+    border-color: var(--p-primary-color);
+    background: rgba(59, 130, 246, 0.05);
+    transform: translateY(-1px);
+}
+
+.dropzone-icon-wrap {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--p-primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease;
+}
+
+.image-dropzone:hover .dropzone-icon-wrap {
+    transform: scale(1.08);
+}
+
+.dropzone-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.dropzone-title {
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: var(--p-surface-700);
+}
+
+.dark .dropzone-title {
+    color: var(--p-surface-200);
+}
+
+.dropzone-subtitle {
+    font-size: 0.72rem;
+    color: var(--p-surface-400);
+}
+
+.image-preview-container {
+    display: flex;
+    justify-content: center;
+}
+
+.image-preview-box {
+    position: relative;
+    width: 100%;
+    max-width: 260px;
+    height: 140px;
+    border-radius: 0.875rem;
+    overflow: hidden;
+    border: 1px solid var(--p-surface-200);
+    background: var(--p-surface-100);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.dark .image-preview-box {
+    border-color: var(--p-surface-750);
+    background: var(--p-surface-850);
+}
+
+.product-preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.image-preview-actions {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.image-preview-box:hover .image-preview-actions {
+    opacity: 1;
+}
+
+.img-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s ease;
+}
+
+.img-change-btn {
+    background: #ffffff;
+    color: #1e293b;
+}
+
+.img-change-btn:hover {
+    background: #f1f5f9;
+}
+
+.img-remove-btn {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+.img-remove-btn:hover {
+    background: #dc2626;
+}
+
+/* ─── SKU Field Styles ──────────────────────────────────── */
+.sku-gen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--p-primary-500);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    transition: all 0.2s ease;
+}
+.sku-gen-btn:hover {
+    background: var(--p-primary-50);
+    color: var(--p-primary-600);
+}
+.dark .sku-gen-btn:hover {
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--p-primary-400);
+}
+.sku-input {
+    padding-inline-end: 2.25rem !important;
+}
+.sku-icon-btn {
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.375rem;
+    border: none;
+    background: transparent;
+    color: var(--p-surface-400);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.sku-icon-btn:hover {
+    color: var(--p-primary-500);
+    background: var(--p-surface-100);
+}
+.dark .sku-icon-btn:hover {
+    color: var(--p-primary-400);
+    background: var(--p-surface-800);
 }
 </style>

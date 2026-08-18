@@ -142,12 +142,18 @@ const handleSave = async () => {
 };
 
 const handleReset = () => {
-    if (confirm(t('settings.resetConfirm'))) {
-        posStore.resetDemo();
-        form.value = { ...posStore.settings };
-        resetSuccess.value = true;
-        setTimeout(() => (resetSuccess.value = false), 2000);
-    }
+    useConfirmStore().open({
+        title: "استعادة الإعدادات الافتراضية",
+        message: t('settings.resetConfirm'),
+        confirmText: "استعادة",
+        isDeactivate: true,
+        onConfirm: () => {
+            posStore.resetDemo();
+            form.value = { ...posStore.settings };
+            resetSuccess.value = true;
+            setTimeout(() => (resetSuccess.value = false), 2000);
+        }
+    });
 };
 </script>
 

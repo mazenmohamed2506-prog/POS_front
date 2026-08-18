@@ -250,6 +250,153 @@ const maxTransferQty = () => {
     return transferItem.value.quantity || 0;
 };
 
+const commonProductKeywords = {
+    'شيبسي': 'CHIP',
+    'شيبس': 'CHIP',
+    'كرانشي': 'CRNC',
+    'دوريتوس': 'DOR',
+    'بيبسي': 'PEPS',
+    'كوكاكولا': 'COLA',
+    'كولا': 'COLA',
+    'سبرايت': 'SPRT',
+    'فانتا': 'FANT',
+    'شاي': 'TEA',
+    'قهوة': 'COF',
+    'بن': 'COF',
+    'نسكافيه': 'NESC',
+    'حليب': 'MILK',
+    'لبن': 'MILK',
+    'زبادي': 'YGT',
+    'جبنة': 'CHZ',
+    'جبن': 'CHZ',
+    'زبدة': 'BTR',
+    'قشطة': 'CRM',
+    'أرز': 'RICE',
+    'رز': 'RICE',
+    'سكر': 'SUG',
+    'زيت': 'OIL',
+    'سمن': 'GHEE',
+    'سمنة': 'GHEE',
+    'مكرونة': 'PAST',
+    'صلصة': 'SAUC',
+    'طماطم': 'TOMA',
+    'تونة': 'TUNA',
+    'مياه': 'WTR',
+    'ماء': 'WTR',
+    'عصير': 'JUIC',
+    'بسكويت': 'BISC',
+    'بسكوت': 'BISC',
+    'شوكولاتة': 'CHOC',
+    'شوكولاته': 'CHOC',
+    'كيك': 'CAKE',
+    'خبز': 'BRED',
+    'عيش': 'BRED',
+    'دجاج': 'CHIK',
+    'فراخ': 'CHIK',
+    'لحم': 'MEAT',
+    'لحمة': 'MEAT',
+    'صابون': 'SOAP',
+    'شامبو': 'SHMP',
+    'معجون': 'PSTE',
+    'مناديل': 'TISS',
+    'كلور': 'CLOR',
+    'مسحوق': 'DETG'
+};
+
+const arabicToLatinMap = {
+    'أ': 'A', 'إ': 'E', 'آ': 'A', 'ا': 'A', 'ء': 'A', 'ئ': 'E', 'ؤ': 'O',
+    'ب': 'B', 'ت': 'T', 'ة': 'H', 'ث': 'TH', 'ج': 'J', 'ح': 'H', 'خ': 'KH',
+    'د': 'D', 'ذ': 'Z', 'ر': 'R', 'ز': 'Z', 'س': 'S', 'ش': 'SH', 'ص': 'S',
+    'ض': 'D', 'ط': 'T', 'ظ': 'Z', 'ع': 'A', 'غ': 'GH', 'ف': 'F', 'ق': 'K',
+    'ك': 'K', 'ل': 'L', 'م': 'M', 'ن': 'N', 'ه': 'H', 'و': 'O', 'ي': 'I', 'ى': 'A'
+};
+
+const transliterateArabic = (text = "") => {
+    return text.split('').map(char => arabicToLatinMap[char] || char).join('');
+};
+
+const getProductNamePrefix = (name = "") => {
+    if (!name || !name.trim()) return "PRD";
+    
+    const rawWords = name.trim().split(/\s+/).filter(Boolean);
+    
+    for (const word of rawWords) {
+        const cleanWord = word.replace(/[^\u0600-\u06FFa-zA-Z]/g, '');
+        const strippedWord = cleanWord.startsWith('ال') && cleanWord.length > 3 ? cleanWord.slice(2) : cleanWord;
+        if (commonProductKeywords[cleanWord]) {
+            return commonProductKeywords[cleanWord];
+        }
+        if (commonProductKeywords[strippedWord]) {
+            return commonProductKeywords[strippedWord];
+        }
+    }
+    
+    let clean = transliterateArabic(name.trim());
+    clean = clean.replace(/[^a-zA-Z0-9\s]/g, " ").trim();
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+        const p1 = words[0].slice(0, 3);
+        const p2 = words[1].slice(0, 2);
+        return (p1 + p2).toUpperCase();
+    } else if (words.length === 1) {
+        return words[0].slice(0, 4).toUpperCase();
+    }
+    return "PRD";
+};
+
+const formatDateToCompact = (d) => {
+    if (!d) return "";
+    const date = new Date(d);
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${yyyy}${mm}${dd}`;
+};
+
+const generateBatchNumber = (product = null, expirationDate = null) => {
+    let skuOrPrefix = "";
+    if (typeof product === "object" && product !== null) {
+        skuOrPrefix = product.sku || getProductNamePrefix(product.name);
+    } else if (typeof product === "string" && product.trim()) {
+        skuOrPrefix = product.trim();
+    } else {
+        skuOrPrefix = "SKU";
+    }
+    const expStr = expirationDate ? formatDateToCompact(expirationDate) : formatDateToCompact(new Date());
+    return `${skuOrPrefix}-${expStr}`;
+};
+
+const onExpirationDateChange = () => {
+    if (addStockForm.value.expirationDate) {
+        const product = productStore.products.find(p => p.id === addStockForm.value.productId);
+        addStockForm.value.batchNumber = generateBatchNumber(product, addStockForm.value.expirationDate);
+    } else {
+        addStockForm.value.batchNumber = "";
+    }
+};
+
+const onProductSelectChange = () => {
+    if (addStockForm.value.expirationDate) {
+        const product = productStore.products.find(p => p.id === addStockForm.value.productId);
+        addStockForm.value.batchNumber = generateBatchNumber(product, addStockForm.value.expirationDate);
+    }
+};
+
+const regenerateBatchNumber = () => {
+    if (!addStockForm.value.expirationDate) {
+        toastStore.addWarningToast("يرجى اختيار تاريخ الصلاحية أولاً لتوليد رقم الدفعة.");
+        return;
+    }
+    const product = productStore.products.find(p => p.id === addStockForm.value.productId);
+    addStockForm.value.batchNumber = generateBatchNumber(product, addStockForm.value.expirationDate);
+};
+
+const handleBatchFieldClick = () => {
+    if (!addStockForm.value.expirationDate) {
+        toastStore.addWarningToast("يرجى إدخال تاريخ الصلاحية أولاً لتوليد رقم الدفعة.");
+    }
+};
+
 const openAddStock = () => {
     addStockForm.value = {
         productId: null,
@@ -711,6 +858,7 @@ const formatDate = (dateStr) => {
                         filter
                         fluid
                         placeholder="اختر المنتج"
+                        @update:modelValue="onProductSelectChange"
                     />
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -743,12 +891,53 @@ const formatDate = (dateStr) => {
 
                 <div class="grid grid-cols-2 gap-4">
                     <div class="form-field">
-                        <label>رقم الدفعة (Batch)</label>
-                        <InputText v-model="addStockForm.batchNumber" fluid placeholder="مثال: LOT-001" />
+                        <label class="required">تاريخ الصلاحية</label>
+                        <DatePicker
+                            v-model="addStockForm.expirationDate"
+                            dateFormat="yy-mm-dd"
+                            fluid
+                            placeholder="اختر تاريخ الصلاحية"
+                            @update:modelValue="onExpirationDateChange"
+                        />
                     </div>
                     <div class="form-field">
-                        <label>تاريخ الصلاحية (إن وجد)</label>
-                        <DatePicker v-model="addStockForm.expirationDate" dateFormat="yy-mm-dd" fluid placeholder="اختر التاريخ" />
+                        <div class="flex items-center justify-between">
+                            <label>رقم الدفعة (Batch)</label>
+                            <button
+                                type="button"
+                                class="batch-gen-btn"
+                                :disabled="!addStockForm.expirationDate"
+                                @click="regenerateBatchNumber"
+                                title="توليد رقم دفعة جديد"
+                            >
+                                <RefreshCw :size="12" />
+                                <span>توليد تلقائي</span>
+                            </button>
+                        </div>
+                        <div class="relative w-full">
+                            <InputText
+                                v-model="addStockForm.batchNumber"
+                                fluid
+                                :placeholder="addStockForm.expirationDate ? 'رقم الدفعة' : 'أدخل تاريخ الصلاحية أولاً'"
+                                class="batch-input"
+                                :disabled="!addStockForm.expirationDate"
+                            />
+                            <button
+                                v-if="addStockForm.expirationDate"
+                                type="button"
+                                class="batch-icon-btn"
+                                @click="regenerateBatchNumber"
+                                title="إعادة توليد رقم الدفعة"
+                            >
+                                <RefreshCw :size="14" />
+                            </button>
+                            <div
+                                v-if="!addStockForm.expirationDate"
+                                class="absolute inset-0 cursor-not-allowed z-10"
+                                @click.stop="handleBatchFieldClick"
+                                title="يرجى إدخال تاريخ الصلاحية أولاً"
+                            ></div>
+                        </div>
                     </div>
                 </div>
                 
@@ -1502,5 +1691,57 @@ const formatDate = (dateStr) => {
         border-top: 2px solid #000000 !important;
         background: #f9fafb !important;
     }
+}
+
+/* ─── Batch Field Styles ────────────────────────────────── */
+.batch-gen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--p-primary-500);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    transition: all 0.2s ease;
+}
+.batch-gen-btn:hover {
+    background: var(--p-primary-50);
+    color: var(--p-primary-600);
+}
+.dark .batch-gen-btn:hover {
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--p-primary-400);
+}
+.batch-input {
+    padding-inline-end: 2.25rem !important;
+}
+.batch-icon-btn {
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.375rem;
+    border: none;
+    background: transparent;
+    color: var(--p-surface-400);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.batch-icon-btn:hover {
+    color: var(--p-primary-500);
+    background: var(--p-surface-100);
+}
+.dark .batch-icon-btn:hover {
+    color: var(--p-primary-400);
+    background: var(--p-surface-800);
 }
 </style>
