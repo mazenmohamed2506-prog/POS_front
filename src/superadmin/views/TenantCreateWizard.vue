@@ -1156,7 +1156,7 @@ onMounted(() => {
 }
 
 .logo-uploader-card {
-    background: rgba(15, 23, 42, 0.4);
+    background: var(--sa-surface);
     border: 1px solid var(--sa-border);
     border-radius: 14px;
     padding: 1.25rem;
@@ -1244,8 +1244,8 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 1.25rem;
-    background: rgba(30, 41, 59, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
     border-radius: 12px;
     padding: 1rem;
 }
