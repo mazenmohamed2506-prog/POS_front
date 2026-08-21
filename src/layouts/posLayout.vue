@@ -31,7 +31,7 @@
                     <User :size="16" />
                     <span class="hidden sm:inline">{{ posStore.user?.name }}</span>
                 </div>
-                <button class="pos-nav-btn" @click="$router.push('/shifts')" title="الورديات">
+                <button class="pos-nav-btn" @click="goToShifts" :title="canAccessAllShifts ? 'متابعة الورديات' : 'ورديتي'">
                     <Clock :size="16" />
                 </button>
                 <button class="pos-logout-btn" @click="posStore.logout()" title="تسجيل الخروج">
@@ -49,7 +49,7 @@
 
 
 <script setup>
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useDark } from "@vueuse/core";
 import { usePosStore } from "@/stores/pos/posStore";
@@ -60,6 +60,21 @@ import { Store, User, Clock, LogOut } from "lucide-vue-next";
 const router = useRouter();
 const posStore = usePosStore();
 const isDark = useDark({ initialValue: 'light' });
+
+const canAccessAllShifts = computed(() => {
+    const role = (posStore.role || '').toLowerCase();
+    if (role === 'admin' || role === 'superadmin' || role === 'manager') return true;
+    const authorizedPages = (posStore.pages || []).map(p => (p || '').toLowerCase());
+    return authorizedPages.some(p => p.includes('/shifts'));
+});
+
+const goToShifts = () => {
+    if (canAccessAllShifts.value) {
+        router.push('/shifts');
+    } else {
+        router.push('/my-shift');
+    }
+};
 
 const isImpersonated = ref(sessionStorage.getItem("isImpersonated") === "true");
 const impersonatedStoreName = ref(sessionStorage.getItem("impersonatedTenantName") || "المتجر");
