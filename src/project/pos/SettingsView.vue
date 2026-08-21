@@ -1,15 +1,33 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
+import { useConfirmStore } from "@/stores/base/confirmStore";
 import { Settings, Save, RefreshCw, AlertTriangle, HelpCircle, Printer, Wifi, WifiOff, Zap } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 import QZService from "@/utilities/qzService";
 
+const { t } = useI18n();
 const posStore = usePosStore();
 const toastStore = useToastStore();
+const confirmStore = useConfirmStore();
 
-const form = ref({ ...posStore.settings });
+const getFormValues = () => {
+    const s = posStore.settings || {};
+    return {
+        storeName: s.storeName || "",
+        phone: s.phone || "",
+        taxRate: s.taxRate !== undefined ? s.taxRate : 0,
+        address: s.address || "",
+        paperSize: s.paperSize || "80mm",
+        receiptHeader: s.receiptHeader || "",
+        receiptFooter: s.receiptFooter || "",
+        ...s
+    };
+};
+
+const form = ref(getFormValues());
 const saved = ref(false);
 const resetSuccess = ref(false);
 
@@ -24,9 +42,10 @@ const checkQZConnection = async () => {
     isQzTestingConnection.value = true;
     try {
         const connected = await QZService.connect();
-        qzConnected.value = connected;
+        qzConnected.value = !!connected;
         if (connected) {
-            qzPrinters.value = await QZService.getPrinters();
+            const list = await QZService.getPrinters();
+            qzPrinters.value = Array.isArray(list) ? list : [];
             // Fallback default printer assignment if none selected
             if (qzPrinters.value.length > 0 && (!posStore.qzPrinterName || !qzPrinters.value.includes(posStore.qzPrinterName))) {
                 posStore.qzPrinterName = qzPrinters.value[0];
@@ -35,13 +54,19 @@ const checkQZConnection = async () => {
             qzPrinters.value = [];
         }
     } catch (e) {
-        console.error("QZ connection check error:", e);
+        console.warn("QZ connection check error:", e);
         qzConnected.value = false;
         qzPrinters.value = [];
     } finally {
         isQzTestingConnection.value = false;
     }
 };
+
+watch(() => posStore.useQZTray, (enabled) => {
+    if (enabled && !qzConnected.value) {
+        checkQZConnection();
+    }
+});
 
 const handleTestPrint = async () => {
     if (!posStore.qzPrinterName) {
@@ -63,7 +88,7 @@ const handleTestPrint = async () => {
             total: 79.80,
             paymentMethod: "cash"
         };
-        const htmlContent = QZService.generateReceiptHTML(dummyOrder, posStore.settings);
+        const htmlContent = QZService.generateReceiptHTML(dummyOrder, posStore.settings || {});
         await QZService.printReceipt(posStore.qzPrinterName, htmlContent, false);
         toastStore.addSuccessToast("تم إرسال أمر الطباعة التجريبي بنجاح");
     } catch (err) {
@@ -93,7 +118,7 @@ const handleTestPulse = async () => {
 
 // ── Help Drawer ──
 const showHelp = ref(false);
-const settingsHelpSections = [
+const settingsHelpSections = computed(() => [
     {
         title: 'تهيأة الإعدادات العامة',
         icon: Settings,
@@ -115,41 +140,51 @@ const settingsHelpSections = [
             { title: 'تفعيل QZ Tray', desc: 'قم بتشغيل الخيار لتجاوز نافذة معاينة المتصفح المزعجة والطباعة بصمت تام وسرعة عالية.' },
             { title: 'اختيار الطابعة', desc: 'قم بتشغيل تطبيق QZ Tray على جهاز الكمبيوتر الخاص بك، ثم اختر الطابعة الحرارية المعرفة في النظام من القائمة المنسدلة.' },
             { title: 'درج الكاش التلقائي', desc: 'فعل خيار فتح درج النقدية ليرسل النظام نبضة فتح الدرج الكهربائية فور تأكيد إتمام المعاملة بنجاح.' },
-            { title: t('settings.help.qz.step1.t'), desc: t('settings.help.qz.step1.d') },
-            { title: t('settings.help.qz.step2.t'), desc: t('settings.help.qz.step2.d') },
-            { title: t('settings.help.qz.step3.t'), desc: t('settings.help.qz.step3.d') },
-            { title: t('settings.help.qz.step4.t'), desc: t('settings.help.qz.step4.d') }
+            { title: t('settings.help.qz.step1.t') || 'تثبيت تطبيق QZ Tray', desc: t('settings.help.qz.step1.d') || 'تحميل وتثبيت برنامج QZ Tray' },
+            { title: t('settings.help.qz.step2.t') || 'تشغيل التطبيق', desc: t('settings.help.qz.step2.d') || 'تأكد من تشغيل البرنامج' },
+            { title: t('settings.help.qz.step3.t') || 'اختيار الطابعة', desc: t('settings.help.qz.step3.d') || 'اختر الطابعة الحرارية' },
+            { title: t('settings.help.qz.step4.t') || 'اختبار الاتصال', desc: t('settings.help.qz.step4.d') || 'التحقق من الاتصال والجاهزية' }
         ]
     }
-];
+]);
 
-const settingsHelpTips = [
-    t('settings.help.tips.1'),
-    t('settings.help.tips.2'),
-    t('settings.help.tips.3')
-];
+const settingsHelpTips = computed(() => [
+    t('settings.help.tips.1') || 'الطباعة عبر QZ Tray لا تفتح نوافذ معاينة المتصفح المزعجة وتتم في أجزاء من الثانية.',
+    t('settings.help.tips.2') || 'تأكد من توصيل كابل USB أو كابل الشبكة بالطابعة وتثبيت التعريف الرسمي لها.',
+    t('settings.help.tips.3') || 'يمكنك تخصيص ترويسة وتذييل الفاتورة بأي نص أو شروط ترغب بها.'
+]);
 
 onMounted(async () => {
-    posStore.fetchSettings();
-    form.value = { ...posStore.settings };
-    await checkQZConnection();
+    try {
+        await posStore.fetchSettings();
+    } catch (e) {
+        console.warn("fetchSettings failed on mount:", e);
+    }
+    form.value = getFormValues();
+    if (posStore.useQZTray) {
+        checkQZConnection();
+    }
 });
 
 const handleSave = async () => {
-    await posStore.updateSettings(form.value);
-    saved.value = true;
-    setTimeout(() => (saved.value = false), 2000);
+    try {
+        await posStore.updateSettings(form.value);
+        saved.value = true;
+        setTimeout(() => (saved.value = false), 2000);
+    } catch (err) {
+        console.error("Save settings error:", err);
+    }
 };
 
 const handleReset = () => {
-    useConfirmStore().open({
+    confirmStore.open({
         title: "استعادة الإعدادات الافتراضية",
-        message: t('settings.resetConfirm'),
+        message: t('settings.resetConfirm') || "هل أنت متأكد من رغبتك في استعادة الإعدادات الافتراضية؟",
         confirmText: "استعادة",
         isDeactivate: true,
         onConfirm: () => {
             posStore.resetDemo();
-            form.value = { ...posStore.settings };
+            form.value = getFormValues();
             resetSuccess.value = true;
             setTimeout(() => (resetSuccess.value = false), 2000);
         }
@@ -185,9 +220,38 @@ const handleReset = () => {
                         <InputText v-model="form.storeName" fluid :placeholder="$t('settings.storeNamePlaceholder')" />
                     </div>
 
-                    <div class="form-field">
-                        <label class="required">{{ $t('settings.taxRate') }} (%)</label>
-                        <InputNumber v-model="form.taxRate" :min="0" :max="100" suffix="%" fluid placeholder="0%" />
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-field">
+                            <label>{{ $t('settings.storePhone') }}</label>
+                            <InputText v-model="form.phone" fluid placeholder="01xxxxxxxxx" />
+                        </div>
+                        <div class="form-field">
+                            <label class="required">{{ $t('settings.taxRate') }} (%)</label>
+                            <InputNumber v-model="form.taxRate" :min="0" :max="100" suffix="%" fluid placeholder="0%" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-field">
+                            <label>{{ $t('common.address') }}</label>
+                            <InputText v-model="form.address" fluid placeholder="عنوان المتجر أو الفرع..." />
+                        </div>
+                        <div class="form-field">
+                            <label>حجم ورق الطباعة (نوع الطابعة)</label>
+                            <Select
+                                v-model="form.paperSize"
+                                :options="[
+                                    { label: 'رول حراري قياسي (80 مم) - الافتراضي', value: '80mm' },
+                                    { label: 'رول حراري صغير (58 مم / 57 مم)', value: '58mm' },
+                                    { label: 'ورق قياسي A4 (كامل)', value: 'A4' },
+                                    { label: 'ورق نصف A4 (A5)', value: 'A5' }
+                                ]"
+                                optionLabel="label"
+                                optionValue="value"
+                                fluid
+                                placeholder="اختر مقاس الورق"
+                            />
+                        </div>
                     </div>
 
                     <div class="form-field">

@@ -247,8 +247,13 @@ const filteredPurchases = computed(() => {
 });
 
 const purchaseTotal = computed(() =>
-    purchaseForm.value.items.reduce((sum, i) => sum + getBaseQuantity(i) * i.cost, 0)
+    purchaseForm.value.items.reduce((sum, i) => sum + i.qty * i.cost, 0)
 );
+
+const getSelectedUnitName = (item) => {
+    const unit = getSelectedUnit(item);
+    return unit?.name || 'وحدة';
+};
 
 // ─── Summary Metrics ─────────────────────────────────────────────────────────
 
@@ -289,13 +294,17 @@ const savePurchase = async () => {
             const d = new Date(item.expirationDate);
             expDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T00:00:00Z`;
         }
+        // Convert cost per selected unit to cost per base unit (piece)
+        const unit = getSelectedUnit(item);
+        const factor = unit?.factor || 1;
+        const costPerBaseUnit = factor !== 1 ? (item.cost / factor) : item.cost;
         return {
             productId: item.productId,
             categoryId: item.categoryId || null,
             productUnitId: item.productUnitId || null,
             quantity: getBaseQuantity(item),
             originalReceivedQuantity: item.qty,
-            costPrice: item.cost,
+            costPrice: costPerBaseUnit,
             batchNumber: item.batchNumber || null,
             expirationDate: expDate
         };
@@ -317,6 +326,79 @@ const savePurchase = async () => {
 const viewDetails = (purchase) => {
     selectedPurchase.value = purchase;
     showDetailDialog.value = true;
+};
+
+// ─── Record Payment for Purchase Invoice ───
+const showPaymentDialog = ref(false);
+const paymentInvoice = ref(null);
+const paymentForm = ref({
+    amount: 0,
+    paymentMethod: "Cash",
+    notes: ""
+});
+const isRecordingPayment = ref(false);
+
+const openPaymentDialog = (purchase) => {
+    paymentInvoice.value = purchase;
+    const remaining = purchase.remainingAmount !== undefined 
+        ? purchase.remainingAmount 
+        : ((purchase.total || 0) - (purchase.paidAmount || 0));
+    paymentForm.value = {
+        amount: Math.max(0, remaining),
+        paymentMethod: "Cash",
+        notes: ""
+    };
+    showPaymentDialog.value = true;
+};
+
+const setFullRemainingPayment = () => {
+    if (!paymentInvoice.value) return;
+    const remaining = paymentInvoice.value.remainingAmount !== undefined 
+        ? paymentInvoice.value.remainingAmount 
+        : ((paymentInvoice.value.total || 0) - (paymentInvoice.value.paidAmount || 0));
+    paymentForm.value.amount = Math.max(0, remaining);
+};
+
+const submitPayment = async () => {
+    if (!paymentInvoice.value) return;
+    const remaining = paymentInvoice.value.remainingAmount !== undefined 
+        ? paymentInvoice.value.remainingAmount 
+        : ((paymentInvoice.value.total || 0) - (paymentInvoice.value.paidAmount || 0));
+    
+    if (!paymentForm.value.amount || paymentForm.value.amount <= 0) {
+        toastStore.addErrorToast("يرجى إدخال مبلغ سداد صحيح أكبر من الصفر");
+        return;
+    }
+    if (paymentForm.value.amount > remaining) {
+        toastStore.addErrorToast(`مبلغ السداد لا يمكن أن يتجاوز المتبقي (${formatCurrency(remaining)})`);
+        return;
+    }
+
+    isRecordingPayment.value = true;
+    try {
+        await supplierStore.recordPayment({
+            supplierId: paymentInvoice.value.supplierId,
+            purchaseInvoiceId: paymentInvoice.value.id,
+            amount: paymentForm.value.amount,
+            paymentMethod: paymentForm.value.paymentMethod,
+            notes: paymentForm.value.notes
+        });
+        
+        showPaymentDialog.value = false;
+        await purchaseStore.fetchPurchases();
+        
+        // If details dialog is currently open, refresh selectedPurchase
+        if (showDetailDialog.value && selectedPurchase.value?.id === paymentInvoice.value.id) {
+            const updated = purchaseStore.purchases.find(p => p.id === paymentInvoice.value.id);
+            if (updated) {
+                selectedPurchase.value = updated;
+            }
+        }
+    } catch (err) {
+        // handled in store
+    } finally {
+        isRecordingPayment.value = false;
+    }
 };
 
 const formatDate = (dateStr) => {
@@ -485,11 +567,22 @@ const getPaymentStatusConfig = (status) => {
                         </span>
                     </template>
                 </Column>
-                <Column header="التفاصيل" style="width: 10%; text-align: center">
+                <Column header="الإجراءات" style="width: 14%; text-align: center">
                     <template #body="{ data }">
-                        <button class="act-btn act-view" @click="viewDetails(data)" title="عرض التفاصيل الكاملة">
-                            <Eye :size="15" />
-                        </button>
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button
+                                v-if="data.paymentStatus !== 'PAID' && (data.remainingAmount > 0 || (data.total - (data.paidAmount || 0)) > 0)"
+                                class="act-btn act-pay"
+                                @click="openPaymentDialog(data)"
+                                title="سداد الفاتورة"
+                            >
+                                <CreditCard :size="13" />
+                                <span class="text-[11px] font-bold">سداد</span>
+                            </button>
+                            <button class="act-btn act-view" @click="viewDetails(data)" title="عرض التفاصيل الكاملة">
+                                <Eye :size="15" />
+                            </button>
+                        </div>
                     </template>
                 </Column>
             </DataTable>
@@ -572,11 +665,27 @@ const getPaymentStatusConfig = (status) => {
                         <span class="totals-label">إجمالي الفاتورة</span>
                         <span class="totals-value-final">{{ formatCurrency(selectedPurchase.total) }}</span>
                     </div>
+                    <div class="totals-row text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
+                        <span class="totals-label">المبلغ المسدد</span>
+                        <span class="font-mono font-bold">{{ formatCurrency(selectedPurchase.paidAmount) }}</span>
+                    </div>
+                    <div v-if="selectedPurchase.paymentStatus !== 'PAID' && (selectedPurchase.remainingAmount > 0 || (selectedPurchase.total - (selectedPurchase.paidAmount || 0)) > 0)" class="totals-row text-rose-500 font-bold text-sm">
+                        <span class="totals-label">المبلغ المتبقي</span>
+                        <span class="font-mono font-bold">{{ formatCurrency(selectedPurchase.remainingAmount !== undefined ? selectedPurchase.remainingAmount : (selectedPurchase.total - (selectedPurchase.paidAmount || 0))) }}</span>
+                    </div>
                 </div>
             </div>
             <template #footer>
-                <div class="dialog-footer">
-                    <Button label="إغلاق" outlined severity="secondary" @click="showDetailDialog = false" />
+                <div class="dialog-footer flex justify-between items-center w-full">
+                    <Button
+                        v-if="selectedPurchase && selectedPurchase.paymentStatus !== 'PAID' && (selectedPurchase.remainingAmount > 0 || (selectedPurchase.total - (selectedPurchase.paidAmount || 0)) > 0)"
+                        label="تسجيل سداد لهذه الفاتورة"
+                        severity="success"
+                        @click="openPaymentDialog(selectedPurchase)"
+                    >
+                        <template #icon><CreditCard :size="16" class="me-1" /></template>
+                    </Button>
+                    <Button label="إغلاق" outlined severity="secondary" @click="showDetailDialog = false" class="ms-auto" />
                 </div>
             </template>
         </Dialog>
@@ -729,7 +838,7 @@ const getPaymentStatusConfig = (status) => {
                                 </div>
                                 <div class="col-span-3 md:col-span-2">
                                     <div class="form-field-sm">
-                                        <label class="required">سعر الشراء</label>
+                                        <label class="required">سعر الشراء <span v-if="item.productUnitId" class="unit-cost-hint">(لل{{ getSelectedUnitName(item) }})</span></label>
                                         <InputNumber v-model="item.cost" :minFractionDigits="2" fluid placeholder="0.00" size="small" />
                                     </div>
                                 </div>
@@ -740,6 +849,9 @@ const getPaymentStatusConfig = (status) => {
                                 <div v-if="item.productUnitId && getSelectedUnit(item) && getSelectedUnit(item).factor !== 1" class="base-qty-indicator">
                                     <span class="base-qty-label">الكمية بالوحدة الأساسية:</span>
                                     <span class="base-qty-value">{{ getBaseQuantity(item) }} قطعة</span>
+                                    <span class="base-qty-divider">|</span>
+                                    <span class="base-qty-label">سعر القطعة:</span>
+                                    <span class="base-qty-value">{{ (item.cost / (getSelectedUnit(item)?.factor || 1)).toFixed(2) }} ج.م</span>
                                 </div>
                             </Transition>
                             
@@ -815,6 +927,103 @@ const getPaymentStatusConfig = (status) => {
                     <Button label="إلغاء" outlined severity="secondary" @click="showPurchaseDialog = false" />
                     <Button label="حفظ الفاتورة" @click="savePurchase" :loading="purchaseStore.loading">
                         <template #icon><CheckCircle2 :size="16" /></template>
+                    </Button>
+                </div>
+            </template>
+        </Dialog>
+
+        <!-- ═══ Record Payment Dialog ═══ -->
+        <Dialog
+            v-model:visible="showPaymentDialog"
+            header="تسجيل سداد فاتورة مشتريات"
+            :style="{ width: '540px' }"
+            modal
+            dismissableMask
+        >
+            <div class="dialog-body" v-if="paymentInvoice">
+                <!-- Summary Card -->
+                <div class="p-4 rounded-xl border border-surface-200 dark:border-surface-750 bg-surface-50 dark:bg-surface-850 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-surface-500 font-semibold">رقم الفاتورة:</span>
+                        <span class="font-bold text-surface-800 dark:text-surface-100">{{ paymentInvoice.purchaseNo }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-surface-500 font-semibold">اسم المورد:</span>
+                        <span class="font-bold text-surface-800 dark:text-surface-100">{{ paymentInvoice.supplier }}</span>
+                    </div>
+                    <div class="border-t border-dashed border-surface-200 dark:border-surface-700 my-1"></div>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-surface-500">إجمالي الفاتورة:</span>
+                        <span class="font-mono font-bold">{{ formatCurrency(paymentInvoice.total) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-emerald-600 dark:text-emerald-400">
+                        <span>المدفوع سابقاً:</span>
+                        <span class="font-mono font-bold">{{ formatCurrency(paymentInvoice.paidAmount) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-base text-rose-500 font-bold bg-rose-50 dark:bg-rose-950/30 p-2.5 rounded-lg border border-rose-100 dark:border-rose-900/40">
+                        <span>المبلغ المتبقي:</span>
+                        <span class="font-mono">{{ formatCurrency(paymentInvoice.remainingAmount !== undefined ? paymentInvoice.remainingAmount : (paymentInvoice.total - (paymentInvoice.paidAmount || 0))) }}</span>
+                    </div>
+                </div>
+
+                <!-- Form Fields -->
+                <div class="flex flex-col gap-3.5 mt-2">
+                    <div class="form-field">
+                        <div class="flex items-center justify-between">
+                            <label class="required">مبلغ السداد</label>
+                            <button
+                                type="button"
+                                class="text-xs text-primary hover:underline cursor-pointer bg-transparent border-0 font-bold"
+                                @click="setFullRemainingPayment"
+                            >
+                                سداد كامل المتبقي
+                            </button>
+                        </div>
+                        <div class="relative w-full">
+                            <InputNumber
+                                v-model="paymentForm.amount"
+                                :min="0.01"
+                                :max="paymentInvoice.remainingAmount !== undefined ? paymentInvoice.remainingAmount : (paymentInvoice.total - (paymentInvoice.paidAmount || 0))"
+                                :minFractionDigits="2"
+                                placeholder="أدخل مبلغ السداد"
+                                fluid
+                                :inputStyle="{ paddingInlineEnd: '2.5rem' }"
+                            />
+                            <span class="absolute end-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm pointer-events-none font-semibold select-none">ج.م</span>
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="required">طريقة الدفع</label>
+                        <Select
+                            v-model="paymentForm.paymentMethod"
+                            :options="[
+                                { label: 'نقدي (كاش)', value: 'Cash' },
+                                { label: 'تحويل بنكي', value: 'BankTransfer' },
+                                { label: 'بطاقة بنكية', value: 'Card' }
+                            ]"
+                            optionLabel="label"
+                            optionValue="value"
+                            fluid
+                            placeholder="اختر طريقة الدفع"
+                        />
+                    </div>
+
+                    <div class="form-field">
+                        <label>ملاحظات (اختياري)</label>
+                        <InputText
+                            v-model="paymentForm.notes"
+                            placeholder="أي ملاحظات حول الدفعة أو رقم إيصال التحويل..."
+                            fluid
+                        />
+                    </div>
+                </div>
+            </div>
+            <template #footer>
+                <div class="dialog-footer">
+                    <Button label="إلغاء" outlined severity="secondary" @click="showPaymentDialog = false" :disabled="isRecordingPayment" />
+                    <Button label="تأكيد وتسجيل السداد" severity="success" @click="submitPayment" :loading="isRecordingPayment">
+                        <template #icon><CheckCircle2 :size="16" class="me-1" /></template>
                     </Button>
                 </div>
             </template>
@@ -1167,6 +1376,27 @@ const getPaymentStatusConfig = (status) => {
     border-color: #c4b5fd;
 }
 .dark .act-btn.act-view:hover { background: rgba(124, 58, 237, 0.2); }
+
+.act-btn.act-pay {
+    color: #059669;
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    width: auto;
+    padding: 0 0.55rem;
+    gap: 0.25rem;
+}
+.dark .act-btn.act-pay {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.25);
+    color: #34d399;
+}
+.act-btn.act-pay:hover {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+.dark .act-btn.act-pay:hover {
+    background: rgba(16, 185, 129, 0.22);
+}
 
 /* ─── Dialog Body ───────────────────────────────────────── */
 .dialog-body {
@@ -1552,8 +1782,9 @@ const getPaymentStatusConfig = (status) => {
 /* ─── Base Qty Indicator ────────────────────────────────── */
 .base-qty-indicator {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
+    gap: 0.375rem;
     padding: 0.5rem 0.75rem;
     margin-bottom: 0.75rem;
     border-radius: 0.5rem;
@@ -1578,6 +1809,19 @@ const getPaymentStatusConfig = (status) => {
     color: var(--p-primary-600);
 }
 .dark .base-qty-value { color: var(--p-primary-400); }
+
+.base-qty-divider {
+    font-size: 0.75rem;
+    color: var(--p-surface-300);
+    margin: 0 0.25rem;
+}
+.dark .base-qty-divider { color: var(--p-surface-600); }
+
+.unit-cost-hint {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--p-primary-500);
+}
 
 /* ─── Purchase Total Bar ────────────────────────────────── */
 .purchase-total-bar {

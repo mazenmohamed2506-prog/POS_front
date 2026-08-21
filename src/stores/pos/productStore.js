@@ -2,6 +2,12 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { 
+    cacheProducts, 
+    getCachedProducts, 
+    cacheCategories, 
+    getCachedCategories 
+} from "@/utilities/offlineDb";
 
 export const useProductStore = defineStore("product", () => {
     const products = ref([]);
@@ -49,8 +55,15 @@ export const useProductStore = defineStore("product", () => {
         try {
             const response = await apiGet("/Categories");
             categories.value = response.data || [];
+            if (categories.value.length > 0) {
+                await cacheCategories(categories.value);
+            }
         } catch (err) {
-            console.error("Failed to fetch categories:", err);
+            console.warn("[productStore] Failed to fetch categories from API, attempting offline cache:", err);
+            const cached = await getCachedCategories();
+            if (cached && cached.length > 0) {
+                categories.value = cached;
+            }
         }
     }
 
@@ -58,16 +71,39 @@ export const useProductStore = defineStore("product", () => {
         loading.value = true;
         error.value = null;
         try {
+            // Check if we are offline
+            if (typeof navigator !== "undefined" && !navigator.onLine) {
+                const cachedProds = await getCachedProducts();
+                const cachedCats = await getCachedCategories();
+                if (cachedProds && cachedProds.length > 0) {
+                    products.value = cachedProds;
+                    categories.value = cachedCats || [];
+                    return;
+                }
+            }
+
             // Fetch categories first to have up to date mapping
             await fetchCategories();
 
             const response = await apiGet("/Products");
             const rawProducts = response.data || [];
             products.value = rawProducts.map(mapApiProductToFrontend);
+            if (products.value.length > 0) {
+                await cacheProducts(products.value);
+            }
         } catch (err) {
-            console.error("Failed to fetch products:", err);
-            error.value = err.message || "Failed to load products";
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل المنتجات");
+            console.warn("[productStore] Failed to fetch products from API, attempting offline cache:", err);
+            const cachedProds = await getCachedProducts();
+            if (cachedProds && cachedProds.length > 0) {
+                products.value = cachedProds;
+                const cachedCats = await getCachedCategories();
+                if (cachedCats && cachedCats.length > 0) {
+                    categories.value = cachedCats;
+                }
+            } else {
+                error.value = err.message || "Failed to load products";
+                toastStore.addErrorToast("حدث خطأ أثناء تحميل المنتجات");
+            }
         } finally {
             loading.value = false;
         }

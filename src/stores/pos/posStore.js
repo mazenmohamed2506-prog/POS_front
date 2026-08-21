@@ -9,6 +9,9 @@ import { usePurchaseStore } from "./purchaseStore";
 import { useShiftStore } from "./shiftStore";
 import { useOrderStore } from "./orderStore";
 import { useToastStore } from "@/stores/base/toastStore";
+import { useOfflineSyncStore } from "./offlineSyncStore";
+import { getIsOnline } from "@/composables/useNetworkStatus";
+import { addPendingSale, addPendingInventoryChange, deductCachedInventoryStock } from "@/utilities/offlineDb";
 import {
     initialProducts,
     initialInventory,
@@ -23,7 +26,13 @@ export const usePosStore = defineStore("pos", () => {
         const value = localStorage.getItem(key);
         if (value) {
             try {
-                return JSON.parse(value);
+                const parsed = JSON.parse(value);
+                if (parsed !== null && parsed !== undefined) {
+                    if (typeof fallback === "object" && !Array.isArray(fallback) && fallback !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+                        return { ...fallback, ...parsed };
+                    }
+                    return parsed;
+                }
             } catch (e) {
                 console.error(`Error parsing localStorage key ${key}`, e);
             }
@@ -66,7 +75,14 @@ export const usePosStore = defineStore("pos", () => {
         localStorage.setItem("posCart", JSON.stringify(newVal));
     }, { deep: true });
     const settings = ref(getLocal("posSettings", initialSettings));
-    const taxRate = ref((settings.value.taxRate || 14) / 100);
+    const getInitialTaxRate = () => {
+        const raw = settings.value?.taxRate;
+        if (raw !== undefined && raw !== null && !isNaN(Number(raw))) {
+            return Number(raw) / 100;
+        }
+        return 0.14;
+    };
+    const taxRate = ref(getInitialTaxRate());
 
     const useQZTray = ref(getLocal("useQZTray", false));
     const qzPrinterName = ref(getLocal("qzPrinterName", "Thermal Printer"));
@@ -409,21 +425,108 @@ export const usePosStore = defineStore("pos", () => {
                 };
             });
 
-            const order = await orderStore.checkout(cartItems, paymentMethod, 0, customerId, paidAmount);
+            const isOnline = getIsOnline();
 
-            // Refresh inventory to reflect stock changes
-            try {
-                await inventoryStore.fetchInventory();
-            } catch (e) {
-                console.error("Failed to refresh inventory after checkout", e);
+            // ═══ ONLINE: Normal checkout flow ═══
+            if (isOnline.value) {
+                const order = await orderStore.checkout(cartItems, paymentMethod, 0, customerId, paidAmount);
+
+                // Refresh inventory to reflect stock changes
+                try {
+                    await inventoryStore.fetchInventory();
+                } catch (e) {
+                    console.error("Failed to refresh inventory after checkout", e);
+                }
+
+                clearCart(true);
+                useToastStore().addSuccessToast("تم إتمام الطلب وطباعة الفاتورة بنجاح");
+                return order;
             }
 
+            // ═══ OFFLINE: Save locally to IndexedDB ═══
+            const uuid = crypto.randomUUID();
+
+            // Build the API payload (same shape as CreateOrderDto)
+            const payload = {
+                idempotencyKey: uuid,
+                invoiceDiscount: 0,
+                paymentMethod,
+                customerId: customerId || undefined,
+                paidAmount: paidAmount !== null && paidAmount !== undefined ? paidAmount : undefined,
+                items: cartItems.map(item => ({
+                    productUnitId: item.productUnitId,
+                    quantity: item.qty,
+                    itemDiscount: item.discount ?? 0,
+                })),
+            };
+
+            // Save the order to IndexedDB
+            await addPendingSale({
+                uuid,
+                payload,
+                cartSnapshot: cart.value.map(item => ({ ...item })),
+            });
+
+            // Record inventory changes and deduct locally
+            const inventoryChanges = [];
+            for (const cartItem of cartItems) {
+                inventoryChanges.push({
+                    productUnitId: cartItem.productUnitId,
+                    qty: cartItem.qty,
+                });
+
+                // Deduct from local inventory cache so quantities stay accurate offline
+                deductLocalInventory(cartItem.productUnitId, cartItem.qty);
+            }
+
+            await addPendingInventoryChange({ uuid, changes: inventoryChanges });
+
+            // Update pending count in sync store
+            const offlineSyncStore = useOfflineSyncStore();
+            await offlineSyncStore.loadPendingCount();
+
             clearCart(true);
-            useToastStore().addSuccessToast("تم إتمام الطلب وطباعة الفاتورة بنجاح");
-            return order;
+            useToastStore().addInfoToast(
+                "تم حفظ الطلب محليًا — سيتم إرساله تلقائيًا عند عودة الاتصال",
+                "وضع عدم الاتصال"
+            );
+
+            return null; // No server response in offline mode
         } finally {
             loading.value = false;
         }
+    }
+
+    /**
+     * Deduct stock locally from the inventory cache.
+     * This keeps the displayed quantities accurate while offline,
+     * preventing overselling beyond locally-known stock.
+     */
+    function deductLocalInventory(productUnitId, qty) {
+        // Find the product that owns this unit
+        const product = productStore.products.find(p =>
+            p.units?.some(u => u.id === productUnitId)
+        );
+        if (!product) return;
+
+        const unit = product.units.find(u => u.id === productUnitId);
+        const factor = unit?.factor || 1;
+        const baseQty = qty * factor;
+
+        // Deduct from inventoryStore's in-memory items
+        const invItem = inventoryStore.inventoryItems.find(
+            item => item.productId === product.id
+        );
+        if (invItem) {
+            invItem.totalQuantity = Math.max(0, (invItem.totalQuantity || 0) - baseQty);
+            invItem.shelfStock = Math.max(0, (invItem.shelfStock || 0) - baseQty);
+            if (invItem.quantity !== undefined) {
+                invItem.quantity = Math.max(0, invItem.quantity - baseQty);
+            }
+        }
+
+        // Also persist stock deduction to IndexedDB so refresh keeps accurate counts
+        deductCachedInventoryStock(product.id, baseQty);
     }
 
     // ═══════════════════════════════════════════
@@ -555,11 +658,21 @@ export const usePosStore = defineStore("pos", () => {
         try {
             const response = await apiGet("/Settings");
             if (response.data) {
-                settings.value = { ...settings.value, ...response.data };
+                const d = response.data;
+                const prev = settings.value || initialSettings || {};
+                const rawTax = d.taxPercentage !== undefined ? d.taxPercentage : (d.taxRate !== undefined ? d.taxRate : prev.taxRate);
+                const parsedTax = (rawTax !== undefined && rawTax !== null && !isNaN(Number(rawTax))) ? Number(rawTax) : 14;
+                settings.value = {
+                    ...prev,
+                    storeName: d.storeName || prev.storeName || "",
+                    phone: d.phone ?? prev.phone ?? "",
+                    address: d.address ?? prev.address ?? "",
+                    taxRate: parsedTax,
+                    receiptFooter: d.receiptFooterMessage ?? d.receiptFooter ?? prev.receiptFooter ?? "",
+                    receiptHeader: prev.receiptHeader ?? ""
+                };
                 localStorage.setItem("posSettings", JSON.stringify(settings.value));
-                if (response.data.taxRate !== undefined) {
-                    taxRate.value = response.data.taxRate / 100;
-                }
+                taxRate.value = parsedTax / 100;
             }
         } catch (err) {
             console.error("Failed to fetch settings:", err);
@@ -572,12 +685,21 @@ export const usePosStore = defineStore("pos", () => {
     async function updateSettings(newSettings) {
         loading.value = true;
         try {
-            await apiPut("/Settings", newSettings, false);
-            settings.value = { ...settings.value, ...newSettings };
+            const rawTax = newSettings.taxRate ?? newSettings.taxPercentage ?? 0;
+            const parsedTax = Number(rawTax) || 0;
+            const payload = {
+                storeName: newSettings.storeName || "",
+                phone: newSettings.phone || "",
+                address: newSettings.address || "",
+                taxPercentage: parsedTax,
+                receiptFooterMessage: newSettings.receiptFooter || newSettings.receiptFooterMessage || ""
+            };
+            await apiPut("/Settings", payload, false);
+            settings.value = { ...settings.value, ...newSettings, taxRate: parsedTax };
             localStorage.setItem("posSettings", JSON.stringify(settings.value));
-            if (newSettings.taxRate !== undefined) {
-                taxRate.value = newSettings.taxRate / 100;
-            }
+            taxRate.value = parsedTax / 100;
+            const toastStore = useToastStore();
+            toastStore.addSuccessToast("تم حفظ الإعدادات بنجاح");
         } catch (err) {
             console.error("Failed to update settings:", err);
             const toastStore = useToastStore();

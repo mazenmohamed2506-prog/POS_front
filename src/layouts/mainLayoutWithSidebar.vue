@@ -1,5 +1,8 @@
 <template>
     <div class="main-layout">
+        <!-- Offline Status Bar -->
+        <OfflineStatusBar />
+
         <!-- Impersonation Warning Banner -->
         <div v-if="isImpersonated" class="impersonation-banner" dir="rtl">
             <div class="impersonation-content">
@@ -36,6 +39,7 @@ import { useRouter } from "vue-router";
 import { useWindowSize } from "@vueuse/core";
 import TopBar from "./topBar.vue";
 import AppSidebar from "./sidebar/AppSidebar.vue";
+import OfflineStatusBar from "@/components/OfflineStatusBar.vue";
 
 const router = useRouter();
 const isImpersonated = ref(sessionStorage.getItem("isImpersonated") === "true");

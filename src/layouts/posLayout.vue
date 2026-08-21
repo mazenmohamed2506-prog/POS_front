@@ -1,5 +1,8 @@
 <template>
     <div class="pos-layout" :class="{ dark: isDark }">
+        <!-- Offline Status Bar -->
+        <OfflineStatusBar />
+
         <!-- Impersonation Warning Banner -->
         <div v-if="isImpersonated" class="impersonation-banner" dir="rtl">
             <div class="impersonation-content">
@@ -15,24 +18,24 @@
 
         <!-- Minimal top bar -->
         <header class="pos-topbar">
-            <div class="pos-topbar-start">
-                <Store :size="22" class="text-primary-500" />
-                <span class="pos-store-name">{{ posStore.settings.storeName }}</span>
+            <div class="pos-topbar-start min-w-0">
+                <Store :size="20" class="text-primary-500 shrink-0" />
+                <span class="pos-store-name truncate">{{ posStore.settings.storeName }}</span>
             </div>
-            <div class="pos-topbar-center">
+            <div class="pos-topbar-center hidden md:flex">
                 <span class="pos-clock">{{ currentTime }}</span>
             </div>
             <div class="pos-topbar-end">
                 <ThemeSwitch />
                 <div class="pos-user-info">
-                    <User :size="18" />
-                    <span>{{ posStore.user?.name }}</span>
+                    <User :size="16" />
+                    <span class="hidden sm:inline">{{ posStore.user?.name }}</span>
                 </div>
                 <button class="pos-nav-btn" @click="$router.push('/shifts')" title="الورديات">
-                    <Clock :size="18" />
+                    <Clock :size="16" />
                 </button>
                 <button class="pos-logout-btn" @click="posStore.logout()" title="تسجيل الخروج">
-                    <LogOut :size="18" />
+                    <LogOut :size="16" />
                 </button>
             </div>
         </header>
@@ -51,6 +54,7 @@ import { useRouter } from "vue-router";
 import { useDark } from "@vueuse/core";
 import { usePosStore } from "@/stores/pos/posStore";
 import ThemeSwitch from "@/components/themeSwitch.vue";
+import OfflineStatusBar from "@/components/OfflineStatusBar.vue";
 import { Store, User, Clock, LogOut } from "lucide-vue-next";
 
 const router = useRouter();
@@ -109,12 +113,16 @@ onUnmounted(() => {
     font-size: 0.82rem;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     z-index: 1000;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 
 .impersonation-content {
     display: flex;
     align-items: center;
     gap: 0.65rem;
+    flex: 1;
+    min-width: 200px;
 }
 
 .impersonation-badge {
@@ -135,6 +143,7 @@ onUnmounted(() => {
     font-weight: 600;
     cursor: pointer;
     transition: background 0.15s;
+    white-space: nowrap;
 }
 
 .exit-impersonation-btn:hover {
@@ -150,11 +159,11 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem 1rem;
+    padding: 0.4rem 0.75rem;
     background: var(--p-surface-0);
     border-bottom: 1px solid var(--p-surface-200);
     flex-shrink: 0;
-    gap: 1rem;
+    gap: 0.5rem;
 }
 
 .dark .pos-topbar {
@@ -167,13 +176,30 @@ onUnmounted(() => {
 .pos-topbar-end {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
 }
 
 .pos-store-name {
     font-weight: 700;
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     color: var(--p-surface-900);
+    max-width: 140px;
+}
+
+@media screen and (min-width: 640px) {
+    .pos-topbar {
+        padding: 0.5rem 1rem;
+        gap: 1rem;
+    }
+    .pos-topbar-start,
+    .pos-topbar-center,
+    .pos-topbar-end {
+        gap: 0.5rem;
+    }
+    .pos-store-name {
+        font-size: 1.05rem;
+        max-width: 250px;
+    }
 }
 
 .dark .pos-store-name {

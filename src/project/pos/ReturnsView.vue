@@ -11,6 +11,7 @@ import {
     Package, Calendar, DollarSign, Receipt, ShoppingCart, User
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
+import QZService from "@/utilities/qzService";
 
 const posStore = usePosStore();
 const toastStore = useToastStore();
@@ -212,12 +213,9 @@ const openVoucherModal = (order) => {
 };
 
 const printVoucher = async () => {
-    document.body.classList.add('printing-receipt');
-    await nextTick();
-    window.print();
-    setTimeout(() => {
-        document.body.classList.remove('printing-receipt');
-    }, 500);
+    if (!voucherOrder.value) return;
+    const htmlContent = QZService.generateReceiptHTML(voucherOrder.value, posStore.settings || {});
+    QZService.printViaBrowser(htmlContent);
 };
 
 const exportCsv = () => {

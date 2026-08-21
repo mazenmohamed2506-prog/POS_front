@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/utilities/fetchApi";
 import { useProductStore } from "./productStore";
 import { useToastStore } from "@/stores/base/toastStore";
+import { cacheInventory, getCachedInventory } from "@/utilities/offlineDb";
 
 export const useInventoryStore = defineStore("inventory", () => {
     // Required State
@@ -49,6 +50,15 @@ export const useInventoryStore = defineStore("inventory", () => {
                 await productStore.fetchProducts();
             }
 
+            // Check if offline
+            if (typeof navigator !== "undefined" && !navigator.onLine) {
+                const cached = await getCachedInventory();
+                if (cached && cached.length > 0) {
+                    inventoryItems.value = processApiInventory(cached, productStore.products);
+                    return;
+                }
+            }
+
             const params = {};
             if (filters.productStatus !== undefined && filters.productStatus !== null) {
                 params.productStatus = filters.productStatus;
@@ -65,10 +75,18 @@ export const useInventoryStore = defineStore("inventory", () => {
             }
 
             inventoryItems.value = processApiInventory(rawInventory, productStore.products);
+            if (inventoryItems.value.length > 0) {
+                await cacheInventory(inventoryItems.value);
+            }
         } catch (err) {
-            console.error("Failed to fetch inventory:", err);
-            error.value = err.message || "Failed to load inventory";
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل المخزون");
+            console.warn("[inventoryStore] Failed to fetch inventory from API, attempting offline cache:", err);
+            const cached = await getCachedInventory();
+            if (cached && cached.length > 0) {
+                inventoryItems.value = processApiInventory(cached, productStore.products);
+            } else {
+                error.value = err.message || "Failed to load inventory";
+                toastStore.addErrorToast("حدث خطأ أثناء تحميل المخزون");
+            }
         } finally {
             isLoading.value = false;
         }

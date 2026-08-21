@@ -274,23 +274,33 @@ router.beforeEach(async (to, from, next) => {
     }
 
     // Dynamic Role-based Page Access for non-admins
-    if (posStore.role !== "Admin" && posStore.role !== "SuperAdmin") {
-        const authorizedPages = posStore.pages || [];
+    const normalizedRole = (posStore.role || "").toLowerCase();
+    if (normalizedRole !== "admin" && normalizedRole !== "superadmin") {
+        const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase());
         const isPublicPath = to.path === "/" || to.name === "login" || to.name === "NotFound";
 
         if (!isPublicPath) {
-            let hasAccess = authorizedPages.includes(to.path);
+            const targetPath = to.path.toLowerCase();
+            let hasAccess = authorizedPages.includes(targetPath);
 
             // Allow /my-shift if user has access to /shifts or /pos
-            if (to.path === '/my-shift' || to.path === '/my-shift/') {
+            if (targetPath === '/my-shift' || targetPath === '/my-shift/') {
                 hasAccess = authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos'));
+            }
+
+            // If user is Manager, allow pages designated for Manager in route meta
+            if (!hasAccess && normalizedRole === 'manager' && to.meta?.roles) {
+                const allowedRoles = (to.meta.roles || []).map(r => r.toLowerCase());
+                if (allowedRoles.includes('manager')) {
+                    hasAccess = true;
+                }
             }
 
             if (!hasAccess) {
                 if (authorizedPages.length > 0) {
                     return next(authorizedPages[0]);
                 }
-                return next(posStore.role === "Cashier" ? "/pos" : "/dashboard");
+                return next(normalizedRole === "cashier" ? "/pos" : "/dashboard");
             }
         }
     }

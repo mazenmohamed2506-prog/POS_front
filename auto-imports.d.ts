@@ -10,16 +10,25 @@ declare global {
   const FieldContextKey: typeof import('vee-validate').FieldContextKey
   const FormContextKey: typeof import('vee-validate').FormContextKey
   const REGEX_PATTERNS: typeof import('./src/utilities/validations.js').REGEX_PATTERNS
+  const addPendingInventoryChange: typeof import('./src/utilities/offlineDb.js').addPendingInventoryChange
+  const addPendingSale: typeof import('./src/utilities/offlineDb.js').addPendingSale
   const apiClient: typeof import('./src/utilities/apiClient.js').default
   const apiDelete: typeof import('./src/utilities/fetchApi.js').apiDelete
   const apiGet: typeof import('./src/utilities/fetchApi.js').apiGet
   const apiPatch: typeof import('./src/utilities/fetchApi.js').apiPatch
   const apiPost: typeof import('./src/utilities/fetchApi.js').apiPost
   const apiPut: typeof import('./src/utilities/fetchApi.js').apiPut
+  const cacheCategories: typeof import('./src/utilities/offlineDb.js').cacheCategories
+  const cacheCurrentShift: typeof import('./src/utilities/offlineDb.js').cacheCurrentShift
+  const cacheInventory: typeof import('./src/utilities/offlineDb.js').cacheInventory
+  const cacheProducts: typeof import('./src/utilities/offlineDb.js').cacheProducts
+  const clearCachedShift: typeof import('./src/utilities/offlineDb.js').clearCachedShift
+  const clearPendingOfflineShift: typeof import('./src/utilities/offlineDb.js').clearPendingOfflineShift
   const computed: typeof import('vue').computed
   const configure: typeof import('vee-validate').configure
   const createApp: typeof import('vue').createApp
   const customRef: typeof import('vue').customRef
+  const deductCachedInventoryStock: typeof import('./src/utilities/offlineDb.js').deductCachedInventoryStock
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
   const defineRule: typeof import('vee-validate').defineRule
@@ -33,6 +42,10 @@ declare global {
   const formatTime: typeof import('./src/utilities/functions.js').formatTime
   const generateRoutes: typeof import('./src/utilities/exports.js').generateRoutes
   const getApiErrorMessage: typeof import('./src/utilities/functions.js').getApiErrorMessage
+  const getCachedCategories: typeof import('./src/utilities/offlineDb.js').getCachedCategories
+  const getCachedCurrentShift: typeof import('./src/utilities/offlineDb.js').getCachedCurrentShift
+  const getCachedInventory: typeof import('./src/utilities/offlineDb.js').getCachedInventory
+  const getCachedProducts: typeof import('./src/utilities/offlineDb.js').getCachedProducts
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
@@ -40,6 +53,11 @@ declare global {
   const getFileTypeClass: typeof import('./src/utilities/fileProcessor.js').getFileTypeClass
   const getFileTypeLabel: typeof import('./src/utilities/fileProcessor.js').getFileTypeLabel
   const getFullName: typeof import('./src/utilities/functions.js').getFullName
+  const getIsOnline: typeof import('./src/composables/useNetworkStatus.js').getIsOnline
+  const getPendingInventoryChanges: typeof import('./src/utilities/offlineDb.js').getPendingInventoryChanges
+  const getPendingOfflineShift: typeof import('./src/utilities/offlineDb.js').getPendingOfflineShift
+  const getPendingSales: typeof import('./src/utilities/offlineDb.js').getPendingSales
+  const getPendingSalesCount: typeof import('./src/utilities/offlineDb.js').getPendingSalesCount
   const getProductImageUrl: typeof import('./src/utilities/functions.js').getProductImageUrl
   const h: typeof import('vue').h
   const importComponents: typeof import('./src/utilities/exports.js').importComponents
@@ -54,7 +72,10 @@ declare global {
   const isValidEgyptianPhone: typeof import('./src/utilities/validations.js').isValidEgyptianPhone
   const isValidEmail: typeof import('./src/utilities/validations.js').isValidEmail
   const markRaw: typeof import('vue').markRaw
+  const markSaleFailed: typeof import('./src/utilities/offlineDb.js').markSaleFailed
+  const markSaleSyncing: typeof import('./src/utilities/offlineDb.js').markSaleSyncing
   const nextTick: typeof import('vue').nextTick
+  const offlineDb: typeof import('./src/utilities/offlineDb.js').default
   const onActivated: typeof import('vue').onActivated
   const onBeforeMount: typeof import('vue').onBeforeMount
   const onBeforeRouteLeave: typeof import('vue-router').onBeforeRouteLeave
@@ -80,7 +101,14 @@ declare global {
   const readExcelToJson: typeof import('./src/utilities/fileProcessor.js').readExcelToJson
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
+  const registerOfflineCallback: typeof import('./src/composables/useNetworkStatus.js').registerOfflineCallback
+  const registerOnlineCallback: typeof import('./src/composables/useNetworkStatus.js').registerOnlineCallback
+  const removePendingInventoryChange: typeof import('./src/utilities/offlineDb.js').removePendingInventoryChange
+  const removePendingSale: typeof import('./src/utilities/offlineDb.js').removePendingSale
+  const resetStuckSyncingSales: typeof import('./src/utilities/offlineDb.js').resetStuckSyncingSales
   const resolveComponent: typeof import('vue').resolveComponent
+  const saveOfflineShiftClose: typeof import('./src/utilities/offlineDb.js').saveOfflineShiftClose
+  const saveOfflineShiftOpen: typeof import('./src/utilities/offlineDb.js').saveOfflineShiftOpen
   const shallowReactive: typeof import('vue').shallowReactive
   const shallowReadonly: typeof import('vue').shallowReadonly
   const shallowRef: typeof import('vue').shallowRef
@@ -116,6 +144,8 @@ declare global {
   const useIsSubmitting: typeof import('vee-validate').useIsSubmitting
   const useLink: typeof import('vue-router').useLink
   const useModel: typeof import('vue').useModel
+  const useNetworkStatus: typeof import('./src/composables/useNetworkStatus.js').useNetworkStatus
+  const usePwaInstall: typeof import('./src/composables/usePwaInstall.js').usePwaInstall
   const useRegimentStore: typeof import('./src/stores/RegimentStore.js').useRegimentStore
   const useReligionStore: typeof import('./src/stores/religionStore.js').useReligionStore
   const useRequestsStore: typeof import('./src/stores/RequestsStore.js').useRequestsStore

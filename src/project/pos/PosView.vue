@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick, computed, watch } from "vue";
+import { useWindowSize } from "@vueuse/core";
 import { usePosStore } from "@/stores/pos/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { usePaymentMethodStore } from "@/stores/pos/paymentMethodStore";
@@ -8,6 +9,10 @@ import HelpDrawer from "@/components/HelpDrawer.vue";
 import { apiGet, apiPost } from "@/utilities/fetchApi";
 import { getProductImageUrl } from "@/utilities/functions";
 import QZService from "@/utilities/qzService";
+
+const { width: windowWidth } = useWindowSize();
+const isMobilePos = computed(() => windowWidth.value < 1024);
+const mobileActiveTab = ref("catalog"); // "catalog" | "cart"
 
 const posStore = ref(null);
 posStore.value = usePosStore();
@@ -65,36 +70,26 @@ const handleCreateCustomer = async () => {
 };
 
 const triggerPrintFlow = async (order) => {
+    if (!order) return;
+    const htmlContent = QZService.generateReceiptHTML(order, posStore.value.settings);
+
     if (posStore.value.useQZTray) {
         try {
-            const htmlContent = QZService.generateReceiptHTML(order, posStore.value.settings);
             await QZService.printReceipt(posStore.value.qzPrinterName, htmlContent, posStore.value.autoOpenDrawer);
             toastStore.addSuccessToast("تمت طباعة الإيصال عبر QZ Tray بنجاح");
             return;
         } catch (err) {
             console.error("QZ Tray print failed, falling back to browser print:", err);
-            toastStore.addWarningToast("خطأ في الاتصال بـ QZ Tray. جاري التحويل للطباعة عبر المتصفح...");
         }
     }
 
-    // Fallback: browser print modal
-    document.body.classList.add('printing-receipt');
-    await nextTick();
-    window.print();
-    setTimeout(() => {
-        document.body.classList.remove('printing-receipt');
-    }, 500);
+    // Direct, pristine browser print via isolated iframe (NO modals, NO toasts, NO scrollbars, exact 80mm)
+    QZService.printViaBrowser(htmlContent);
 };
 
 const printReceipt = async () => {
     if (completedOrder.value) {
         await triggerPrintFlow(completedOrder.value);
-    } else {
-        document.body.classList.add('printing-receipt');
-        window.print();
-        setTimeout(() => {
-            document.body.classList.remove('printing-receipt');
-        }, 500);
     }
 };
 
@@ -502,8 +497,39 @@ const getStockClass = (stock) => {
             :tips="posHelpTips"
         />
 
+        <!-- Mobile View Mode Switcher -->
+        <div v-if="isMobilePos" class="pos-mobile-nav-bar">
+            <button
+                type="button"
+                class="mobile-nav-tab"
+                :class="{ 'tab-active': mobileActiveTab === 'catalog' }"
+                @click="mobileActiveTab = 'catalog'"
+            >
+                <LayoutGrid :size="16" />
+                <span>الكتالوج والأصناف</span>
+            </button>
+            <button
+                type="button"
+                class="mobile-nav-tab"
+                :class="{ 'tab-active': mobileActiveTab === 'cart' }"
+                @click="mobileActiveTab = 'cart'"
+            >
+                <ShoppingCart :size="16" />
+                <span>سلة المبيعات</span>
+                <span v-if="posStore.cartItemCount > 0" class="mobile-nav-badge">
+                    {{ posStore.cartItemCount }}
+                </span>
+            </button>
+        </div>
+
         <!-- ═══ LEFT PANEL: Cart & Checkout ═══ -->
-        <div class="pos-cart-panel">
+        <div class="pos-cart-panel" :class="{ 'mobile-hidden': isMobilePos && mobileActiveTab !== 'cart' }">
+            <!-- Mobile Back Button inside Cart -->
+            <div v-if="isMobilePos" class="pos-cart-mobile-back" @click="mobileActiveTab = 'catalog'">
+                <ArrowRight :size="15" />
+                <span>العودة لإضافة منتجات من الكتالوج</span>
+            </div>
+
             <!-- Cart Header -->
             <div class="pos-cart-header">
                 <div class="cart-header-left">
@@ -681,7 +707,7 @@ const getStockClass = (stock) => {
         </div>
 
         <!-- ═══ RIGHT PANEL: Mode Toggle + Content ═══ -->
-        <div class="pos-catalog-panel">
+        <div class="pos-catalog-panel" :class="{ 'mobile-hidden': isMobilePos && mobileActiveTab !== 'catalog' }">
             <!-- Mode Toggle (Segmented Control) -->
             <div class="pos-mode-bar">
                 <div class="mode-segmented">
@@ -912,13 +938,35 @@ const getStockClass = (stock) => {
                     </Transition>
                 </div>
             </template>
+
+            <!-- Mobile Floating Cart Summary Bar -->
+            <div
+                v-if="isMobilePos && posStore.cart.length > 0"
+                class="pos-floating-cart-bar"
+                @click="mobileActiveTab = 'cart'"
+            >
+                <div class="flex items-center gap-2.5">
+                    <div class="floating-cart-icon-circle">
+                        <ShoppingCart :size="18" />
+                        <span class="floating-cart-badge">{{ posStore.cartItemCount }}</span>
+                    </div>
+                    <div class="flex flex-col text-right">
+                        <span class="text-[10px] text-white/80 font-medium leading-none">الإجمالي</span>
+                        <span class="text-sm font-extrabold text-white leading-tight font-mono">{{ formatCurrency(posStore.cartTotal) }}</span>
+                    </div>
+                </div>
+                <div class="floating-cart-action-btn">
+                    <span>عرض السلة والدفع</span>
+                    <ChevronLeft :size="16" />
+                </div>
+            </div>
         </div>
 
         <!-- ═══ RETURN DIALOG ═══ -->
         <Dialog
             v-model:visible="showReturnDialog"
             header="معالجة مرتجع الفاتورة"
-            :style="{ width: '560px' }"
+            :style="{ width: '95vw', maxWidth: '560px' }"
             modal
             dismissableMask
         >
@@ -1008,7 +1056,7 @@ const getStockClass = (stock) => {
         <Dialog
             v-model:visible="showAddCustomerDialog"
             header="إضافة عميل جديد"
-            :style="{ width: '420px' }"
+            :style="{ width: '95vw', maxWidth: '420px' }"
             modal
             dismissableMask
         >
@@ -1038,7 +1086,7 @@ const getStockClass = (stock) => {
         <Dialog
             v-model:visible="showReceiptModal"
             header="إيصال فاتورة البيع"
-            :style="{ width: '420px' }"
+            :style="{ width: '95vw', maxWidth: '420px' }"
             modal
             dismissableMask
         >
@@ -2883,5 +2931,233 @@ const getStockClass = (stock) => {
     font-size: 0.725rem;
     color: #6b7280;
     margin: 0.5rem 0 0;
+}
+
+/* ══════════════════════════════════════════════
+   MOBILE POS RESPONSIVE STYLES
+   ══════════════════════════════════════════════ */
+.pos-mobile-nav-bar {
+    display: flex;
+    align-items: center;
+    background: var(--p-surface-0);
+    border-bottom: 1px solid var(--p-surface-200);
+    padding: 0.35rem 0.5rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    z-index: 10;
+}
+
+.dark .pos-mobile-nav-bar {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-800);
+}
+
+.mobile-nav-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--p-surface-200);
+    background: var(--p-surface-50);
+    color: var(--p-surface-600);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dark .mobile-nav-tab {
+    background: var(--p-surface-800);
+    border-color: var(--p-surface-700);
+    color: var(--p-surface-300);
+}
+
+.mobile-nav-tab.tab-active {
+    background: linear-gradient(135deg, var(--p-primary-500), var(--p-primary-600));
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+.mobile-nav-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.3rem;
+    border-radius: 9999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 800;
+}
+
+.pos-cart-mobile-back {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    background: var(--p-surface-100);
+    color: var(--p-primary-600);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    border-bottom: 1px solid var(--p-surface-200);
+}
+
+.dark .pos-cart-mobile-back {
+    background: var(--p-surface-800);
+    color: var(--p-primary-400);
+    border-color: var(--p-surface-700);
+}
+
+.pos-floating-cart-bar {
+    position: fixed;
+    bottom: 1rem;
+    inset-inline-start: 1rem;
+    inset-inline-end: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+    border-radius: 1rem;
+    box-shadow: 0 10px 25px -5px rgba(5, 150, 105, 0.5), 0 8px 10px -6px rgba(5, 150, 105, 0.3);
+    color: #ffffff;
+    cursor: pointer;
+    z-index: 40;
+    animation: floatUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes floatUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.floating-cart-icon-circle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(6px);
+}
+
+.floating-cart-badge {
+    position: absolute;
+    top: -0.25rem;
+    inset-inline-end: -0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.2rem;
+    border-radius: 9999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 900;
+    border: 2px solid #ffffff;
+}
+
+.floating-cart-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.625rem;
+    background: rgba(255, 255, 255, 0.2);
+    font-size: 0.75rem;
+    font-weight: 800;
+    transition: background 0.15s;
+}
+
+.floating-cart-action-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+@media screen and (max-width: 1023px) {
+    .pos-container {
+        flex-direction: column;
+        height: calc(100vh - 3.25rem);
+    }
+
+    .pos-container .mobile-hidden {
+        display: none !important;
+    }
+
+    .pos-cart-panel {
+        width: 100% !important;
+        height: 100% !important;
+        border-inline-end: none;
+        box-shadow: none;
+    }
+
+    .pos-catalog-panel {
+        width: 100% !important;
+        height: 100% !important;
+        padding-bottom: 5rem;
+    }
+
+    .category-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
+        gap: 0.5rem !important;
+        padding: 0.5rem !important;
+    }
+
+    .products-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
+        gap: 0.5rem !important;
+        padding: 0.5rem !important;
+    }
+
+    .cat-card-body {
+        padding: 0.5rem !important;
+    }
+
+    .cat-card-title {
+        font-size: 0.85rem !important;
+    }
+
+    .product-card {
+        padding: 0.5rem !important;
+    }
+
+    .product-card-title {
+        font-size: 0.8rem !important;
+    }
+
+    .pay-row {
+        flex-wrap: wrap !important;
+        gap: 0.5rem !important;
+    }
+
+    .pay-btn {
+        flex: 1 1 calc(50% - 0.5rem) !important;
+        min-width: 120px !important;
+        padding: 0.65rem 0.5rem !important;
+    }
+
+    .checkout-summary {
+        margin-bottom: 0.75rem !important;
+    }
+
+    .pos-checkout-section {
+        padding: 0.75rem 1rem !important;
+    }
 }
 </style>

@@ -1,4 +1,17 @@
-import * as qz from "qz-tray";
+import qzTray from "qz-tray";
+
+function getQz() {
+    if (typeof window !== "undefined" && window.qz && window.qz.websocket) {
+        return window.qz;
+    }
+    if (qzTray && qzTray.websocket) {
+        return qzTray;
+    }
+    if (qzTray && qzTray.default && qzTray.default.websocket) {
+        return qzTray.default;
+    }
+    return qzTray || {};
+}
 
 class QZService {
     constructor() {
@@ -11,9 +24,19 @@ class QZService {
      * Reuses an active connection or connection promise to avoid redundant connection attempts.
      */
     async connect() {
-        if (qz.websocket.isActive()) {
-            this.connected = true;
-            return true;
+        const qz = getQz();
+        if (!qz || !qz.websocket) {
+            this.connected = false;
+            return false;
+        }
+
+        try {
+            if (typeof qz.websocket.isActive === 'function' && qz.websocket.isActive()) {
+                this.connected = true;
+                return true;
+            }
+        } catch {
+            // Ignore error checking active status
         }
 
         if (this.connectionPromise) {
@@ -42,8 +65,9 @@ class QZService {
      * Disconnect from QZ Tray WebSocket.
      */
     async disconnect() {
+        const qz = getQz();
         try {
-            if (qz.websocket.isActive()) {
+            if (qz?.websocket?.isActive && qz.websocket.isActive()) {
                 await qz.websocket.disconnect();
             }
         } catch (err) {
@@ -57,13 +81,20 @@ class QZService {
      * Checks if QZ Tray is currently connected.
      */
     isConnected() {
-        return qz.websocket.isActive();
+        const qz = getQz();
+        try {
+            return !!(qz?.websocket?.isActive && qz.websocket.isActive());
+        } catch {
+            return false;
+        }
     }
 
     /**
      * Fetch the list of available printers from QZ Tray.
      */
     async getPrinters() {
+        const qz = getQz();
+        if (!qz?.printers) return [];
         try {
             const connected = await this.connect();
             if (!connected) return [];
@@ -81,6 +112,7 @@ class QZService {
      * @param {number} pin - 2 or 5 (defaults to 2)
      */
     async kickDrawer(printerName, pin = 2) {
+        const qz = getQz();
         try {
             const connected = await this.connect();
             if (!connected) throw new Error("QZ Tray is not connected");
@@ -113,6 +145,7 @@ class QZService {
      * Full cut command: \x1D\x56\x41\x00 (Hex: 1D564100)
      */
     async cutPaper(printerName) {
+        const qz = getQz();
         try {
             const connected = await this.connect();
             if (!connected) return false;
@@ -175,33 +208,85 @@ class QZService {
                </tr>`
             : "";
 
+        const taxHtml = (order.tax && order.tax > 0)
+            ? `<tr>
+                <td style="padding: 4px 0; text-align: right; font-size: 11px;">الضريبة:</td>
+                <td style="padding: 4px 0; text-align: left; font-size: 11px;">${order.tax.toFixed(2)} ${currency}</td>
+               </tr>`
+            : "";
+
+        const paperSize = settings.paperSize || "80mm";
+        let pageRule = "size: 80mm auto; margin: 0;";
+        let bodyWidth = "74mm";
+        let fontSize = "11px";
+        let padding = "3mm 2mm";
+
+        if (paperSize === "58mm") {
+            pageRule = "size: 58mm auto; margin: 0;";
+            bodyWidth = "50mm";
+            fontSize = "9.5px";
+            padding = "2mm 1.5mm";
+        } else if (paperSize === "A4") {
+            pageRule = "size: A4 portrait; margin: 12mm 15mm;";
+            bodyWidth = "100%";
+            fontSize = "13px";
+            padding = "0";
+        } else if (paperSize === "A5") {
+            pageRule = "size: A5 portrait; margin: 8mm 10mm;";
+            bodyWidth = "100%";
+            fontSize = "11.5px";
+            padding = "0";
+        }
+
         return `
         <!DOCTYPE html>
         <html dir="rtl" lang="ar">
         <head>
             <meta charset="UTF-8">
+            <title>فاتورة - ${order.orderNumber}</title>
             <style>
+                @page {
+                    ${pageRule}
+                }
+                * {
+                    box-sizing: border-box;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }
                 body {
-                    font-family: 'Courier New', Courier, monospace, 'Inter', sans-serif;
-                    font-size: 12px;
-                    line-height: 1.3;
-                    color: #000;
-                    margin: 0;
-                    padding: 8px;
-                    width: 270px;
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, 'Courier New';
+                    font-size: ${fontSize};
+                    line-height: 1.35;
+                    color: #000000;
+                    margin: 0 auto;
+                    padding: ${padding};
+                    width: ${bodyWidth};
+                    max-width: ${bodyWidth};
+                    background: #ffffff;
                 }
                 .text-center { text-align: center; }
-                .divider { border-top: 1px dashed #000; margin: 8px 0; }
+                .divider { border-top: 1px dashed #000000; margin: 6px 0; }
                 table { width: 100%; border-collapse: collapse; }
-                .store-title { margin: 0; font-size: 16px; font-weight: 900; }
-                .receipt-meta { font-size: 10px; color: #333; margin-top: 4px; }
+                .store-title { margin: 0; font-size: 16px; font-weight: 800; }
+                .receipt-meta { font-size: 10.5px; color: #222222; margin-top: 4px; line-height: 1.4; }
+                .item-row td { padding: 4px 0; vertical-align: top; }
+                .item-name { font-weight: 700; font-size: 11px; word-break: break-word; }
+                .item-meta { font-size: 10px; color: #444444; font-weight: normal; margin-top: 1px; }
+                .summary-table td { padding: 3px 0; }
+                .grand-total-row td {
+                    padding: 6px 0;
+                    border-top: 1px solid #000000;
+                    border-bottom: 1px solid #000000;
+                    font-size: 13.5px;
+                    font-weight: 800;
+                }
             </style>
         </head>
         <body>
             <div class="text-center">
                 <h2 class="store-title">${storeName}</h2>
-                <div style="font-size: 10px; margin-top: 2px; font-weight: bold;">إيصال مبيعات مبسط</div>
-                ${receiptHeader ? `<div style="font-size: 10px; margin-top: 4px; line-height: 1.4;">${receiptHeader}</div>` : ""}
+                <div style="font-size: 10.5px; margin-top: 2px; font-weight: 600;">فاتورة بيع إلكترونية مبسطة</div>
+                ${receiptHeader ? `<div style="font-size: 10px; margin-top: 3px; line-height: 1.3;">${receiptHeader}</div>` : ""}
             </div>
             
             <div class="divider"></div>
@@ -209,32 +294,46 @@ class QZService {
             <div class="receipt-meta">
                 <div><strong>رقم الفاتورة:</strong> ${order.orderNumber}</div>
                 <div><strong>التاريخ:</strong> ${new Date(order.date).toLocaleString('ar-EG')}</div>
+                ${order.customerName ? `<div><strong>العميل:</strong> ${order.customerName}</div>` : ""}
             </div>
             
             <div class="divider"></div>
             
             <table>
+                <thead>
+                    <tr style="border-bottom: 1px solid #000000; font-size: 10.5px;">
+                        <th style="text-align: right; padding: 2px 0;">الصنف</th>
+                        <th style="text-align: left; padding: 2px 0;">الإجمالي</th>
+                    </tr>
+                </thead>
                 <tbody>
-                    ${itemsHtml}
+                    ${(order.items || []).map(item => `
+                        <tr class="item-row" style="border-bottom: 1px dashed #e5e7eb;">
+                            <td style="text-align: right;">
+                                <div class="item-name">${item.name}</div>
+                                <div class="item-meta">${item.qty} × ${item.price.toFixed(2)} ${currency}</div>
+                            </td>
+                            <td style="text-align: left; vertical-align: bottom; font-weight: 700; font-size: 11px;">
+                                ${item.total.toFixed(2)}
+                            </td>
+                        </tr>
+                    `).join("")}
                 </tbody>
             </table>
             
             <div class="divider"></div>
             
-            <table>
+            <table class="summary-table">
                 <tbody>
                     <tr>
-                        <td style="padding: 4px 0; text-align: right; font-size: 11px;">المجموع الفرعي:</td>
-                        <td style="padding: 4px 0; text-align: left; font-size: 11px;">${order.subtotal.toFixed(2)} ${currency}</td>
+                        <td style="text-align: right; font-size: 11px;">المجموع الفرعي:</td>
+                        <td style="text-align: left; font-size: 11px; font-weight: 600;">${order.subtotal.toFixed(2)} ${currency}</td>
                     </tr>
                     ${discountHtml}
-                    <tr>
-                        <td style="padding: 4px 0; text-align: right; font-size: 11px;">الضريبة:</td>
-                        <td style="padding: 4px 0; text-align: left; font-size: 11px;">${order.tax.toFixed(2)} ${currency}</td>
-                    </tr>
-                    <tr style="font-size: 13px; font-weight: 900;">
-                        <td style="padding: 6px 0; text-align: right; border-top: 1px solid #000;">الإجمالي الكلي:</td>
-                        <td style="padding: 6px 0; text-align: left; border-top: 1px solid #000;">${order.total.toFixed(2)} ${currency}</td>
+                    ${taxHtml}
+                    <tr class="grand-total-row">
+                        <td style="text-align: right;">الإجمالي الكلي:</td>
+                        <td style="text-align: left;">${order.total.toFixed(2)} ${currency}</td>
                     </tr>
                 </tbody>
             </table>
@@ -242,13 +341,43 @@ class QZService {
             <div class="divider"></div>
             
             <div class="text-center" style="font-size: 10px;">
-                <div style="margin: 4px 0;">طريقة الدفع: <strong>${paymentMethodText}</strong></div>
-                ${receiptFooter ? `<div style="margin-top: 6px; line-height: 1.4;">${receiptFooter}</div>` : ""}
-                <div style="margin-top: 10px; font-weight: bold; font-style: italic;">شكراً لزيارتكم!</div>
+                <div style="margin: 3px 0;">طريقة الدفع: <strong>${paymentMethodText}</strong></div>
+                ${receiptFooter ? `<div style="margin-top: 4px; line-height: 1.3;">${receiptFooter}</div>` : ""}
+                <div style="margin-top: 8px; font-weight: 700;">شكراً لزيارتكم ونتطلع لخدمتكم دائماً!</div>
             </div>
         </body>
         </html>
         `;
+    }
+
+    /**
+     * Prints an HTML receipt cleanly in the browser using an isolated iframe.
+     * Prevents modal boxes, toasts, scrollbars, and extra headers/footers from printing.
+     */
+    printViaBrowser(htmlContent) {
+        let iframe = document.getElementById('receipt-print-iframe');
+        if (!iframe) {
+            iframe = document.createElement('iframe');
+            iframe.id = 'receipt-print-iframe';
+            iframe.style.position = 'fixed';
+            iframe.style.right = '0';
+            iframe.style.bottom = '0';
+            iframe.style.width = '0';
+            iframe.style.height = '0';
+            iframe.style.border = '0';
+            iframe.style.zIndex = '-1';
+            document.body.appendChild(iframe);
+        }
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(htmlContent);
+        doc.close();
+
+        setTimeout(() => {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        }, 300);
     }
 
     /**
@@ -273,6 +402,7 @@ class QZService {
             }
 
             // 2. Print HTML receipt
+            const qz = getQz();
             const config = qz.configs.create(printerName);
             const printData = [{
                 type: 'html',

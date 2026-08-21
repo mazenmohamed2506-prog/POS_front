@@ -194,6 +194,7 @@ export const initialSettings = {
     storeName: "سوبرماركت الخير",
     taxRate: 14,
     currency: "EGP",
+    paperSize: "80mm",
     receiptHeader: "سوبرماركت الخير - فرع القاهرة\nهاتف: 01000000000",
     receiptFooter: "شكراً لزيارتكم! يرجى الاحتفاظ بالايصال للمرتجعات خلال 14 يوماً"
 };

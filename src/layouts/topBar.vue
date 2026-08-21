@@ -1,18 +1,23 @@
 <template>
     <div class="topbar-container rounded-e-md border-s-1 border-surface-200 dark:border-surface-700 ps-0.5">
-        <!-- Mobile Menu Button (only on small screens) -->
-        <button
-            class="mobile-menu-btn"
-            :class="{ 'mobile-menu-btn-visible': isMobile }"
-            @click="toggleSidebar"
-            type="button"
-            aria-label="Toggle sidebar"
-        >
-            <Menu :size="20" />
-        </button>
+        <!-- Left / Start Section with Hamburger & Breadcrumb -->
+        <div class="flex items-center gap-1.5 min-w-0">
+            <!-- Mobile Menu Button -->
+            <button
+                class="mobile-menu-btn"
+                :class="{ 'mobile-menu-btn-visible': isMobile }"
+                @click="toggleSidebar"
+                type="button"
+                aria-label="Toggle sidebar"
+            >
+                <Menu :size="18" />
+            </button>
 
-        <!-- Breadcrumb Section -->
-        <Breadcrumb  />
+            <!-- Breadcrumb Section (hidden on extra small screens to prevent overflow) -->
+            <div class="hidden sm:block min-w-0 overflow-hidden">
+                <Breadcrumb />
+            </div>
+        </div>
 
         <!-- Right Section -->
         <div class="right-section">
@@ -226,12 +231,12 @@ onUnmounted(() => {
 <style scoped>
 .topbar-container {
     background-color: var(--p-surface-0);
-    
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    padding: 0.5rem;
+    padding: 0.5rem 0.75rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
 }
 
 :deep(.dark) .topbar-container,
@@ -243,7 +248,17 @@ onUnmounted(() => {
 .right-section {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+@media screen and (max-width: 640px) {
+    .topbar-container {
+        padding: 0.35rem 0.5rem;
+    }
+    .right-section {
+        gap: 0.35rem;
+    }
 }
 
 /* Date Display */

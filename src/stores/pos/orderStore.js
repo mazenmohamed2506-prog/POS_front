@@ -89,11 +89,16 @@ export const useOrderStore = defineStore("order", () => {
     }
 
     // 3. checkoutOrder (POST /api/orders/checkout)
-    async function checkoutOrder(payload) {
+    async function checkoutOrder(payload, idempotencyKey = null) {
         isLoading.value = true;
         error.value = null;
         try {
-            const response = await apiPost("/orders/checkout", payload, false);
+            // Include idempotency key if provided (offline-first support)
+            const finalPayload = idempotencyKey
+                ? { ...payload, idempotencyKey }
+                : payload;
+
+            const response = await apiPost("/orders/checkout", finalPayload, false);
             toastStore.addSuccessToast("تم إتمام عملية البيع بنجاح");
             
             // Refresh orders list
@@ -112,7 +117,10 @@ export const useOrderStore = defineStore("order", () => {
     }
 
     // Alias wrapper for posStore.js which expects a specific signature
-    async function checkout(cartItems, paymentMethod = "cash", invoiceDiscount = 0, customerId = null, paidAmount = null) {
+    async function checkout(cartItems, paymentMethod = "cash", invoiceDiscount = 0, customerId = null, paidAmount = null, idempotencyKey = null) {
+        // Generate a UUID for idempotency if not provided
+        const key = idempotencyKey || crypto.randomUUID();
+
         const payload = {
             invoiceDiscount,
             paymentMethod,
@@ -124,7 +132,7 @@ export const useOrderStore = defineStore("order", () => {
                 itemDiscount: item.discount ?? 0,
             })),
         };
-        return await checkoutOrder(payload);
+        return await checkoutOrder(payload, key);
     }
 
     // 4. returnOrder (POST /api/orders/{id}/return)

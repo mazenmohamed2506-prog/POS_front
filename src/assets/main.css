@@ -624,89 +624,10 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
         display: none !important;
     }
 
-    /* ── Scope Receipt Modal Printing Overrides only when printing a receipt ── */
-    body.printing-receipt {
-        margin: 0 !important;
-        padding: 0 !important;
-        height: auto !important;
-        min-height: auto !important;
-        overflow: visible !important;
-        background: #ffffff !important;
-    }
-
-    body.printing-receipt * {
-        visibility: hidden;
-    }
-
-    body.printing-receipt .p-dialog-mask {
-        position: static !important;
-        display: block !important;
-        inset: auto !important;
-        width: 100% !important;
-        height: auto !important;
-        min-height: auto !important;
-        max-height: none !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        background: transparent !important;
-        transform: none !important;
-        visibility: visible !important;
-    }
-
-    body.printing-receipt .p-dialog {
-        position: static !important;
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        min-height: auto !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-        box-shadow: none !important;
-        background: transparent !important;
-        transform: none !important;
-        visibility: visible !important;
-    }
-
-    body.printing-receipt .p-dialog-content {
-        display: block !important;
-        visibility: visible !important;
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        overflow: visible !important;
-        height: auto !important;
-    }
-
-    body.printing-receipt .p-dialog-header,
-    body.printing-receipt .p-dialog-footer {
-        display: none !important;
-    }
-
-    body.printing-receipt .receipt-printable-area,
-    body.printing-receipt .receipt-printable-area * {
-        visibility: visible !important;
-    }
-
-    body.printing-receipt .receipt-printable-area {
-        position: static !important;
-        display: block !important;
-        width: 80mm !important;
-        max-width: 80mm !important;
-        margin: 0 auto !important;
-        padding: 4mm !important;
-        border: none !important;
-        box-shadow: none !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-        box-sizing: border-box !important;
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
+    /* ── Standard Page Margins for Reports and Tables ── */
+    @page {
+        size: auto;
+        margin: 10mm;
     }
 }
 
@@ -750,5 +671,47 @@ html, body {
 .p-datatable .p-datatable-tbody > tr > td {
     white-space: normal !important;
     word-break: break-word !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   Mobile Global Responsive Enhancements
+   ══════════════════════════════════════════════════════════════════ */
+@media screen and (max-width: 768px) {
+    .p-datatable-table-container {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    .p-dialog {
+        max-width: 95vw !important;
+        margin: 0.5rem !important;
+    }
+
+    .p-dialog .p-dialog-content {
+        padding: 0.75rem !important;
+    }
+
+    /* Auto wrap stats grids on mobile */
+    .purchases-stats-grid,
+    .stats-grid,
+    .dashboard-stats-grid {
+        grid-template-columns: 1fr !important;
+        gap: 0.75rem !important;
+    }
+
+    /* Form and search filters wrap nicely on mobile */
+    .purchases-filter-bar,
+    .filter-bar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+    }
+
+    .purchases-header,
+    .page-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 0.75rem !important;
+    }
 }
 
