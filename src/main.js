@@ -12,6 +12,23 @@ import Tag from "primevue/tag";
 import ProgressSpinner from "primevue/progressspinner";
 
 import { i18n, primeVueLocales, applyLocaleAttributes } from "./i18n";
+import { registerSW } from "virtual:pwa-register";
+
+// Register PWA Service Worker
+if ("serviceWorker" in navigator) {
+    registerSW({
+        immediate: true,
+        onNeedRefresh() {
+            console.log("[PWA] Update available");
+        },
+        onOfflineReady() {
+            console.log("[PWA] App is ready for offline usage");
+        },
+        onRegisterError(error) {
+            console.error("[PWA] Service Worker registration failed:", error);
+        }
+    });
+}
 
 // Locale & Direction Setup
 const savedLocale = localStorage.getItem("selectedLocale") || "ar";

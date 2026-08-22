@@ -39,6 +39,18 @@
                 </div>
                 <span class="time-text">{{ currentTime }}</span>
             </div> -->
+            <!-- PWA Install Button -->
+            <button
+                v-if="!isInstalled"
+                type="button"
+                class="pwa-topbar-btn"
+                @click="openPrompt"
+                title="تثبيت التطبيق على هذا الجهاز (PWA)"
+            >
+                <Download class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span class="hidden sm:inline text-xs font-bold text-emerald-700 dark:text-emerald-300">تثبيت التطبيق</span>
+            </button>
+
             <!-- Language Selector -->
             <LanguageSwitch />
             <!-- Theme Selector -->
@@ -86,15 +98,6 @@
                         </div>
                     </div>
 
-                    <!-- Super Admin Console Link -->
-                    <router-link
-                        to="/admin/login"
-                        class="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800 rounded transition-colors text-indigo-600 dark:text-indigo-400 no-underline font-medium text-sm"
-                    >
-                        <Shield class="w-5 h-5" />
-                        <span>{{ $t('nav.superAdmin') }}</span>
-                    </router-link>
-
                     <!-- Logout -->
                     <div
                         @click="logout"
@@ -119,11 +122,14 @@ import ThemeSwitch from "../components/themeSwitch.vue";
 import NotificationMenu from "../components/NotificationMenu.vue";
 import Breadcrumb from "../components/Breadcrumb.vue";
 import Popover from "../volt/Popover.vue";
-import { Calendar, Clock, Menu, UserCog, LogOut, Shield } from "lucide-vue-next";
+import { Calendar, Clock, Menu, UserCog, LogOut, Shield, Download } from "lucide-vue-next";
 import { useRouter } from "vue-router";
 import { useSidebar } from "./sidebar/useSidebar";
 import { useBaseStore } from "@/stores/base/baseStore";
 import { useAuthStore } from "@/stores/base/authStore";
+import { usePwaInstall } from "@/composables/usePwaInstall";
+
+const { isInstalled, openPrompt } = usePwaInstall();
 const props = defineProps({
     isMobile: {
         type: Boolean,
@@ -432,5 +438,29 @@ onUnmounted(() => {
 
 .mobile-menu-btn-visible {
     display: flex;
+}
+
+/* PWA Topbar Button */
+.pwa-topbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.6rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.pwa-topbar-btn:hover {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: rgba(16, 185, 129, 0.5);
+    transform: translateY(-1px);
+}
+
+.dark .pwa-topbar-btn {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
 }
 </style>

@@ -2,6 +2,7 @@
 import { ref, onMounted } from "vue";
 import { superAdminApi } from "../services/superAdminApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { useConfirmStore } from "@/stores/base/confirmStore";
 import {
     SlidersHorizontal,
     PlusCircle,
@@ -25,6 +26,11 @@ const showModal = ref(false);
 const isEditing = ref(false);
 const isSubmitting = ref(false);
 const currentPresetId = ref(null);
+
+// Delete Modal State
+const showDeleteModal = ref(false);
+const presetToDelete = ref(null);
+const deleteSubmitting = ref(false);
 
 const form = ref({
     name: "",
@@ -155,25 +161,34 @@ const handleSavePreset = async () => {
     }
 };
 
-const handleDeletePreset = (preset) => {
-    if (preset.isSystemDefault) {
-        toastStore.addWarningToast("لا يمكن حذف باقات النظام الأساسية الافتراضية");
-        return;
-    }
+const openDeleteModal = (preset) => {
+    presetToDelete.value = preset;
+    showDeleteModal.value = true;
+};
 
-    useConfirmStore().confirmDelete({
-        itemType: "الباقة",
-        itemName: preset.name,
-        onConfirm: async () => {
-            try {
-                await superAdminApi.deletePreset(preset.id);
-                toastStore.addSuccessToast("تم حذف الباقة بنجاح");
-                loadPresets();
-            } catch (e) {
-                // handled
-            }
-        }
-    });
+const openDeleteFromEdit = () => {
+    if (!currentPresetId.value) return;
+    const target = presets.value.find(p => p.id === currentPresetId.value);
+    if (target) {
+        showModal.value = false;
+        openDeleteModal(target);
+    }
+};
+
+const handleConfirmDelete = async () => {
+    if (!presetToDelete.value) return;
+    deleteSubmitting.value = true;
+    try {
+        await superAdminApi.deletePreset(presetToDelete.value.id);
+        toastStore.addSuccessToast(`تم حذف باقة '${presetToDelete.value.name}' بنجاح`);
+        showDeleteModal.value = false;
+        presetToDelete.value = null;
+        loadPresets();
+    } catch (e) {
+        // Handled in axios interceptor
+    } finally {
+        deleteSubmitting.value = false;
+    }
 };
 
 onMounted(() => {
@@ -188,7 +203,7 @@ onMounted(() => {
             <div>
                 <h1 class="view-title">باقات وقوالب الأنشطة التجارية</h1>
                 <p class="view-desc">
-                    التحكم في باقات الأنشطة (صيدلية، سوبرماركت، صالون، مطعم...) والموديولات الافتراضية لكل نشاط بدون الحاجة لتعديل الكود.
+                    التحكم في باقات الأنشطة (صيدلية، سوبرماركت، صالون، مطعم...)، إضافة باقات جديدة، أو تعديلها وحذفها بسهولة.
                 </p>
             </div>
 
@@ -209,7 +224,7 @@ onMounted(() => {
                     <div class="preset-badges">
                         <span v-if="preset.isSystemDefault" class="badge-system">
                             <Lock class="w-3 h-3" />
-                            <span>نظام افتراضي</span>
+                            <span>نظام أساسي</span>
                         </span>
                         <span class="badge-key">{{ preset.businessTypeKey }}</span>
                     </div>
@@ -226,18 +241,18 @@ onMounted(() => {
                 </div>
 
                 <div class="preset-card-footer">
-                    <button class="action-btn edit" @click="openEditModal(preset)">
+                    <button class="action-btn edit" @click="openEditModal(preset)" title="تعديل خيارات وموديولات الباقة">
                         <Pencil class="w-4 h-4" />
                         <span>تعديل الخيارات</span>
                     </button>
 
                     <button
-                        v-if="!preset.isSystemDefault"
                         class="action-btn delete"
-                        @click="handleDeletePreset(preset)"
-                        title="حذف الباقة"
+                        @click="openDeleteModal(preset)"
+                        title="حذف هذه الباقة"
                     >
                         <Trash2 class="w-4 h-4" />
+                        <span>حذف</span>
                     </button>
                 </div>
             </div>
@@ -306,12 +321,64 @@ onMounted(() => {
                     </div>
 
                     <div class="modal-actions">
-                        <button type="button" class="modal-btn cancel" @click="showModal = false">إلغاء</button>
-                        <button type="submit" class="modal-btn confirm" :disabled="isSubmitting">
-                            {{ isSubmitting ? 'جاري الحفظ...' : 'حفظ الباقة' }}
+                        <button
+                            v-if="isEditing"
+                            type="button"
+                            class="modal-btn delete-btn"
+                            @click="openDeleteFromEdit"
+                        >
+                            <Trash2 class="w-4 h-4" />
+                            <span>حذف هذه الباقة</span>
                         </button>
+
+                        <div class="flex items-center gap-2 mr-auto">
+                            <button type="button" class="modal-btn cancel" @click="showModal = false">إلغاء</button>
+                            <button type="submit" class="modal-btn confirm" :disabled="isSubmitting">
+                                {{ isSubmitting ? 'جاري الحفظ...' : 'حفظ الباقة' }}
+                            </button>
+                        </div>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- Delete Preset Confirmation Modal -->
+        <div v-if="showDeleteModal" class="modal-backdrop" @click.self="showDeleteModal = false">
+            <div class="modal-card modal-delete-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-rose">
+                        <Trash2 class="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title text-rose-600 dark:text-rose-400">تأكيد حذف باقة النشاط</h3>
+                        <p class="modal-subtitle">الباقة: {{ presetToDelete?.name }} ({{ presetToDelete?.businessTypeKey }})</p>
+                    </div>
+                    <button class="modal-close" @click="showDeleteModal = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="delete-warning-box">
+                        <p class="delete-warning-text">
+                            هل أنت متأكد من رغبتك في حذف باقة <span class="highlight-item">"{{ presetToDelete?.name }}"</span>؟
+                        </p>
+                        <p class="delete-warning-sub">
+                            سيتم حذف هذه الباقة من قائمة قوالب الأنشطة المتاحة عند تدشين متاجر جديدة. في حال وجود متاجر مسجلة حالياً بهذا النشاط، سيعلمك النظام بنقل نشاطها قبل الحذف حفاظاً على تكامل البيانات.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="showDeleteModal = false" :disabled="deleteSubmitting">إلغاء</button>
+                    <button
+                        class="modal-btn confirm danger"
+                        :disabled="deleteSubmitting"
+                        @click="handleConfirmDelete"
+                    >
+                        {{ deleteSubmitting ? 'جاري الحذف...' : 'نعم، تأكيد حذف الباقة' }}
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -660,5 +727,112 @@ onMounted(() => {
 .modal-btn.confirm {
     background: #6366f1;
     color: #fff;
+}
+
+.modal-btn.confirm.danger {
+    background: #ef4444;
+    color: #fff;
+}
+
+.modal-btn.confirm.danger:hover {
+    background: #dc2626;
+}
+
+.modal-btn.delete-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #ef4444;
+    margin-inline-end: auto;
+}
+
+.modal-btn.delete-btn:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #dc2626;
+}
+
+/* Delete Modal Styling */
+.modal-delete-card {
+    max-width: 480px;
+}
+
+.modal-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.bg-rose {
+    background: rgba(244, 63, 94, 0.12);
+}
+
+.modal-title-group {
+    flex: 1;
+    text-align: right;
+    margin-right: 0.75rem;
+}
+
+.modal-subtitle {
+    font-size: 0.78rem;
+    color: var(--sa-text-muted);
+    margin: 0.2rem 0 0;
+}
+
+.delete-warning-box {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 12px;
+    padding: 1.2rem;
+    margin-bottom: 0.5rem;
+}
+
+.delete-warning-text {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.5rem;
+    line-height: 1.5;
+}
+
+.highlight-item {
+    color: #ef4444;
+}
+
+.delete-warning-sub {
+    font-size: 0.82rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+    line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+    .view-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
+
+    .add-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .presets-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .col-span-2 {
+        grid-column: span 1;
+    }
 }
 </style>

@@ -1,23 +1,93 @@
 <script setup>
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { usePosStore } from "@/stores/pos/posStore";
-import { ShoppingBag, User, Lock, AlertCircle, Eye, EyeOff } from "lucide-vue-next";
+import { useToastStore } from "@/stores/base/toastStore";
+import axios from "axios";
+import {
+    ShoppingBag,
+    User,
+    Lock,
+    AlertCircle,
+    Eye,
+    EyeOff,
+    Sparkles,
+    Store,
+    X,
+    CheckCircle2,
+    Building2,
+    Phone,
+    ArrowLeft
+} from "lucide-vue-next";
 
 const router = useRouter();
 const posStore = usePosStore();
+const toastStore = useToastStore();
 
 const username = ref("");
 const password = ref("");
+const rememberMe = ref(true);
+const isCapsLock = ref(false);
 const error = ref("");
 const loading = ref(false);
 const showPassword = ref(false);
+
+// Platform Policy: Allow Self Registration
+const allowSelfRegistration = ref(false);
+const showRegisterModal = ref(false);
+const regLoading = ref(false);
+const regError = ref("");
+const regShowPassword = ref(false);
+const regForm = ref({
+    storeName: "",
+    businessType: "retail",
+    username: "",
+    password: "",
+    phone: ""
+});
+
+const businessTypes = [
+    { key: "retail", name: "سوبرماركت / تجزئة", desc: "باركود، مخزون، نقاط بيع سريعة" },
+    { key: "pharmacy", name: "صيدلية ومستلزمات", desc: "صلاحيات الأدوية، والروشتات" },
+    { key: "restaurant", name: "مطعم / كافيه", desc: "طاولات، وجبات، وطلبات سريعة" },
+    { key: "salon", name: "صالون وتجميل", desc: "مواعيد وخدمات وموظفين" },
+];
+
+let rawBase = import.meta.env.VITE_API_URL || "https://localhost:7142/api";
+if (!rawBase.endsWith("/api") && !rawBase.endsWith("/api/")) {
+    rawBase = rawBase.replace(/\/+$/, "") + "/api";
+}
+const API_BASE_URL = rawBase.replace(/\/+$/, "");
+
+const checkPlatformPolicies = () => {
+    try {
+        const saved = localStorage.getItem("pos_platform_policies");
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            allowSelfRegistration.value = !!parsed.allowSelfRegistration;
+        }
+    } catch (e) {
+        allowSelfRegistration.value = false;
+    }
+};
+
+const handleKeyDown = (e) => {
+    if (e.getModifierState) {
+        isCapsLock.value = e.getModifierState("CapsLock");
+    }
+};
 
 const handleLogin = async () => {
     error.value = "";
     if (!username.value || !password.value) {
         error.value = "يرجى إدخال اسم المستخدم وكلمة المرور";
         return;
+    }
+
+    if (rememberMe.value) {
+        localStorage.setItem("pos_remembered_username", username.value);
+    } else {
+        localStorage.removeItem("pos_remembered_username");
     }
 
     loading.value = true;
@@ -27,7 +97,7 @@ const handleLogin = async () => {
         if (user.role === "Cashier") {
             router.push("/pos");
         } else {
-            router.push("/products");
+            router.push("/dashboard");
         }
     } catch (err) {
         error.value = err.message || "فشل تسجيل الدخول";
@@ -35,6 +105,59 @@ const handleLogin = async () => {
         loading.value = false;
     }
 };
+
+const handleSelfRegister = async () => {
+    regError.value = "";
+    if (!regForm.value.storeName.trim()) {
+        regError.value = "يرجى كتابة اسم المتجر";
+        return;
+    }
+    if (!regForm.value.username.trim()) {
+        regError.value = "يرجى كتابة اسم المستخدم للمدير";
+        return;
+    }
+    if (!regForm.value.password || regForm.value.password.length < 6) {
+        regError.value = "كلمة المرور يجب أن تكون 6 أحرف على الأقل";
+        return;
+    }
+
+    regLoading.value = true;
+    try {
+        const res = await axios.post(`${API_BASE_URL}/auth/register-tenant`, regForm.value);
+        const data = res.data;
+
+        if (data && data.token) {
+            localStorage.setItem("accessToken", data.token);
+            localStorage.setItem("TenantId", data.tenantId);
+            localStorage.setItem("userRole", data.role);
+            localStorage.setItem("username", data.username);
+            if (data.enabledModules) {
+                localStorage.setItem("enabledModules", JSON.stringify(data.enabledModules));
+            }
+            posStore.token = data.token;
+            posStore.tenantId = data.tenantId;
+            posStore.role = data.role;
+            posStore.user = data.username;
+            posStore.enabledModules = data.enabledModules || [];
+
+            toastStore.addSuccessToast("🎉 تم تدشين متجرك بنجاح! مرحباً بك في المنصة.");
+            showRegisterModal.value = false;
+            router.push("/dashboard");
+        }
+    } catch (err) {
+        regError.value = err?.response?.data?.message || "حدث خطأ أثناء إنشاء المتجر. يرجى المحاولة لاحقاً.";
+    } finally {
+        regLoading.value = false;
+    }
+};
+
+onMounted(() => {
+    checkPlatformPolicies();
+    const savedUser = localStorage.getItem("pos_remembered_username");
+    if (savedUser) {
+        username.value = savedUser;
+    }
+});
 </script>
 
 <template>
@@ -116,47 +239,62 @@ const handleLogin = async () => {
                     <!-- Username -->
                     <div class="form-group">
                         <label for="username" class="form-label">{{ $t('auth.username') }}</label>
-                        <div class="input-wrapper" :class="{ 'input-focus': false }">
+                        <div class="input-wrapper">
                             <div class="input-icon-box">
                                 <User :size="18" />
                             </div>
-                            <InputText
+                            <input
                                 id="username"
                                 v-model="username"
+                                type="text"
                                 :placeholder="$t('auth.usernamePlaceholder')"
-                                fluid
                                 class="login-input"
-                                @keydown.enter="$refs.passInput?.$el?.focus()"
+                                autocomplete="username"
+                                required
                             />
                         </div>
                     </div>
 
                     <!-- Password -->
                     <div class="form-group">
-                        <label for="password" class="form-label">{{ $t('auth.password') }}</label>
+                        <div class="password-label-row">
+                            <label for="password" class="form-label">{{ $t('auth.password') }}</label>
+                            <span v-if="isCapsLock" class="caps-warning">⚠️ Caps Lock مفعل</span>
+                        </div>
                         <div class="input-wrapper">
                             <div class="input-icon-box">
                                 <Lock :size="18" />
                             </div>
-                            <InputText
-                                ref="passInput"
+                            <input
                                 id="password"
                                 v-model="password"
                                 :type="showPassword ? 'text' : 'password'"
                                 :placeholder="$t('auth.passwordPlaceholder')"
-                                fluid
                                 class="login-input"
+                                autocomplete="current-password"
+                                @keydown="handleKeyDown"
+                                @keyup="handleKeyDown"
+                                required
                             />
                             <button
                                 type="button"
                                 class="password-toggle"
                                 @click="showPassword = !showPassword"
+                                :title="showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
                                 tabindex="-1"
                             >
-                                <Eye v-if="!showPassword" :size="18" />
-                                <EyeOff v-else :size="18" />
+                                <EyeOff v-if="showPassword" :size="18" />
+                                <Eye v-else :size="18" />
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Remember Me Option -->
+                    <div class="remember-row">
+                        <label class="remember-label">
+                            <input v-model="rememberMe" type="checkbox" class="remember-checkbox" />
+                            <span>تذكر اسم المستخدم</span>
+                        </label>
                     </div>
 
                     <!-- Error -->
@@ -168,31 +306,151 @@ const handleLogin = async () => {
                     </Transition>
 
                     <!-- Submit -->
-                    <Button
+                    <button
                         type="submit"
-                        :loading="loading"
+                        :disabled="loading"
                         class="login-submit-btn"
                     >
-                        <template #default>
-                            <span v-if="!loading" class="btn-content">
-                                <Lock :size="18" />
-                                <span>{{ $t('auth.signIn') }}</span>
-                            </span>
-                        </template>
-                    </Button>
+                        <span v-if="!loading" class="btn-content">
+                            <Lock :size="18" />
+                            <span>{{ $t('auth.signIn') }}</span>
+                        </span>
+                        <span v-else class="btn-content">
+                            <span>جاري تسجيل الدخول...</span>
+                        </span>
+                    </button>
                 </form>
 
-                <!-- Super Admin Platform Link -->
-                <div class="superadmin-link-wrapper">
-                    <router-link to="/admin/login" class="superadmin-link">
-                        <span>🛡️ {{ $t('nav.superAdmin') }} &larr;</span>
-                    </router-link>
+
+                <!-- Self Registration Callout Banner (Only when allowed by Super Admin) -->
+                <div v-if="allowSelfRegistration" class="self-register-callout">
+                    <div class="self-register-info">
+                        <div class="self-register-icon">
+                            <Sparkles class="w-4 h-4 text-amber-500" />
+                        </div>
+                        <div>
+                            <h4 class="self-register-title">ليس لديك حساب متجر بعد؟</h4>
+                            <p class="self-register-sub">ابدأ تجربتك المجانية وأنشئ متجرك في لحظات</p>
+                        </div>
+                    </div>
+                    <button type="button" class="self-register-btn" @click="showRegisterModal = true">
+                        <Store class="w-4 h-4" />
+                        <span>✨ تسجيل متجر جديد الآن</span>
+                    </button>
                 </div>
 
                 <!-- Footer -->
                 <p class="login-footer">
                     {{ $t('common.appName') }} · 2026
                 </p>
+            </div>
+        </div>
+
+        <!-- ==================== SELF REGISTRATION MODAL ==================== -->
+        <div v-if="showRegisterModal" class="modal-backdrop" @click.self="showRegisterModal = false">
+            <div class="register-modal-card">
+                <div class="register-modal-header">
+                    <div class="reg-icon-box">
+                        <Store class="w-6 h-6 text-indigo-600" />
+                    </div>
+                    <div>
+                        <h3 class="register-modal-title">إنشاء متجر جديد (تجربة مجانية)</h3>
+                        <p class="register-modal-desc">أدخل بيانات متجرك وحساب المدير لبدء الاستخدام الفوري</p>
+                    </div>
+                    <button class="modal-close-btn" @click="showRegisterModal = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="handleSelfRegister" class="register-modal-form">
+                    <!-- Error box -->
+                    <div v-if="regError" class="reg-error-box">
+                        <AlertCircle class="w-4 h-4 flex-shrink-0" />
+                        <span>{{ regError }}</span>
+                    </div>
+
+                    <div class="reg-form-group">
+                        <label class="reg-label required">اسم المتجر / النشاط</label>
+                        <input
+                            v-model="regForm.storeName"
+                            type="text"
+                            class="reg-input"
+                            placeholder="مثال: صيدلية الأمل أو سوبرماركت النور"
+                            required
+                        />
+                    </div>
+
+                    <div class="reg-form-group">
+                        <label class="reg-label required">نوع النشاط التجاري</label>
+                        <div class="business-type-selector">
+                            <label
+                                v-for="bt in businessTypes"
+                                :key="bt.key"
+                                class="bt-card"
+                                :class="{ selected: regForm.businessType === bt.key }"
+                            >
+                                <input
+                                    type="radio"
+                                    v-model="regForm.businessType"
+                                    :value="bt.key"
+                                    class="hidden"
+                                />
+                                <span class="bt-name">{{ bt.name }}</span>
+                                <span class="bt-desc">{{ bt.desc }}</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="reg-grid-2">
+                        <div class="reg-form-group">
+                            <label class="reg-label required">اسم المستخدم للمدير (Username)</label>
+                            <input
+                                v-model="regForm.username"
+                                type="text"
+                                class="reg-input"
+                                placeholder="مثال: store_admin"
+                                required
+                            />
+                        </div>
+
+                        <div class="reg-form-group">
+                            <label class="reg-label required">كلمة المرور</label>
+                            <div class="reg-password-wrapper">
+                                <input
+                                    v-model="regForm.password"
+                                    :type="regShowPassword ? 'text' : 'password'"
+                                    class="reg-input"
+                                    placeholder="6 أحرف على الأقل..."
+                                    required
+                                />
+                                <button type="button" class="reg-pw-toggle" @click="regShowPassword = !regShowPassword">
+                                    <Eye v-if="!regShowPassword" class="w-4 h-4" />
+                                    <EyeOff v-else class="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="reg-form-group">
+                        <label class="reg-label">رقم الهاتف (اختياري)</label>
+                        <input
+                            v-model="regForm.phone"
+                            type="tel"
+                            class="reg-input"
+                            placeholder="010xxxxxxxx"
+                        />
+                    </div>
+
+                    <div class="reg-modal-actions">
+                        <button type="button" class="reg-cancel-btn" @click="showRegisterModal = false" :disabled="regLoading">
+                            إلغاء
+                        </button>
+                        <button type="submit" class="reg-submit-btn" :disabled="regLoading">
+                            <span v-if="!regLoading">🚀 تدشين المتجر والدخول الفوري</span>
+                            <span v-else>جاري إنشاء وتدشين المتجر...</span>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -543,6 +801,45 @@ const handleLogin = async () => {
     color: var(--p-surface-300);
 }
 
+.password-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.caps-warning {
+    font-size: 0.72rem;
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.remember-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.remember-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    color: var(--p-surface-600);
+    cursor: pointer;
+    user-select: none;
+}
+
+.dark .remember-label {
+    color: var(--p-surface-400);
+}
+
+.remember-checkbox {
+    width: 16px;
+    height: 16px;
+    accent-color: #6366f1;
+    cursor: pointer;
+}
+
 /* Input wrapper */
 .input-wrapper {
     position: relative;
@@ -797,4 +1094,334 @@ const handleLogin = async () => {
     background: rgba(99, 102, 241, 0.2);
     color: #4338ca;
 }
+
+/* =========================================================
+   SELF REGISTRATION CALLOUT & MODAL
+   ========================================================= */
+.self-register-callout {
+    margin-top: 1.5rem;
+    padding: 1.15rem;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(245, 158, 11, 0.08) 100%);
+    border: 1.5px dashed rgba(99, 102, 241, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    text-align: right;
+}
+
+.self-register-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+}
+
+.self-register-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.self-register-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--p-surface-900);
+    margin: 0;
+}
+
+.dark .self-register-title {
+    color: #f1f5f9;
+}
+
+.self-register-sub {
+    font-size: 0.78rem;
+    color: var(--p-surface-500);
+    margin: 0.15rem 0 0;
+}
+
+.self-register-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.7rem 1rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
+    transition: all 0.2s;
+}
+
+.self-register-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
+}
+
+/* Modal */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    padding: 1rem;
+    direction: rtl;
+}
+
+.register-modal-card {
+    width: 100%;
+    max-width: 540px;
+    background: #fff;
+    border-radius: 1.25rem;
+    padding: 1.75rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    max-height: 90vh;
+    overflow-y: auto;
+    color: #1e293b;
+}
+
+.dark .register-modal-card {
+    background: #1e1e2d;
+    color: #f1f5f9;
+}
+
+.register-modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    position: relative;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    margin-bottom: 1.25rem;
+}
+
+.dark .register-modal-header {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.reg-icon-box {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(99, 102, 241, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.register-modal-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin: 0;
+}
+
+.register-modal-desc {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin: 0.2rem 0 0;
+}
+
+.dark .register-modal-desc {
+    color: #94a3b8;
+}
+
+.modal-close-btn {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.register-modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.reg-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.reg-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85rem;
+}
+
+@media (max-width: 480px) {
+    .reg-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.reg-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.reg-label.required::after {
+    content: " *";
+    color: #ef4444;
+}
+
+.reg-input {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.75rem;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 0.88rem;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s;
+}
+
+.dark .reg-input {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #f1f5f9;
+}
+
+.reg-input:focus {
+    border-color: #6366f1;
+}
+
+.reg-password-wrapper {
+    position: relative;
+}
+
+.reg-pw-toggle {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+}
+
+.business-type-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
+.bt-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.75rem;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.dark .bt-card {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.bt-card.selected {
+    border-color: #6366f1;
+    background: rgba(99, 102, 241, 0.08);
+}
+
+.bt-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.bt-desc {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.dark .bt-desc {
+    color: #94a3b8;
+}
+
+.reg-error-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.65rem;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #ef4444;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.reg-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.dark .reg-modal-actions {
+    border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.reg-cancel-btn {
+    padding: 0.65rem 1.25rem;
+    border-radius: 0.75rem;
+    background: #f1f5f9;
+    color: #64748b;
+    border: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dark .reg-cancel-btn {
+    background: rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+}
+
+.reg-submit-btn {
+    padding: 0.65rem 1.5rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+    color: #fff;
+    border: none;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+}
+
+.reg-submit-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
 </style>
+

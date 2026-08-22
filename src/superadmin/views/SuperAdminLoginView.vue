@@ -1,9 +1,9 @@
 <script setup>
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
-import { Shield, Lock, User, KeyRound, AlertCircle, ArrowLeft, CheckCircle2 } from "lucide-vue-next";
+import { Shield, Lock, User, KeyRound, AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff } from "lucide-vue-next";
 
 const route = useRoute();
 const router = useRouter();
@@ -12,8 +12,16 @@ const toastStore = useToastStore();
 
 const username = ref("platform_owner");
 const password = ref("");
+const showPassword = ref(false);
+const isCapsLock = ref(false);
 const errorMessage = ref("");
 const isSubmitting = ref(false);
+
+const handleKeyDown = (e) => {
+    if (e.getModifierState) {
+        isCapsLock.value = e.getModifierState("CapsLock");
+    }
+};
 
 const handleLogin = async () => {
     if (!username.value || !password.value) {
@@ -83,17 +91,32 @@ const handleLogin = async () => {
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">كلمة المرور السرية</label>
+                    <div class="password-label-row">
+                        <label class="form-label">كلمة المرور السرية</label>
+                        <span v-if="isCapsLock" class="caps-warning">⚠️ Caps Lock مفعل</span>
+                    </div>
                     <div class="input-wrapper">
                         <KeyRound class="field-icon" />
                         <input
                             v-model="password"
-                            type="password"
+                            :type="showPassword ? 'text' : 'password'"
                             placeholder="••••••••••••"
-                            class="form-input"
+                            class="form-input has-toggle"
                             autocomplete="current-password"
+                            @keydown="handleKeyDown"
+                            @keyup="handleKeyDown"
                             required
                         />
+                        <button
+                            type="button"
+                            class="password-toggle-btn"
+                            @click="showPassword = !showPassword"
+                            :title="showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
+                            tabindex="-1"
+                        >
+                            <EyeOff v-if="showPassword" class="w-4 h-4" />
+                            <Eye v-else class="w-4 h-4" />
+                        </button>
                     </div>
                 </div>
 
@@ -106,11 +129,8 @@ const handleLogin = async () => {
             <!-- Bottom Disclaimer -->
             <div class="login-footer">
                 <p class="security-notice">
-                    🔒 الوصول مقتصر حصراً على مالك النظام. يتم تسجيل ومراقبة جميع عناوين IP والعمليات للأمان.
+                    🔒 الوصول مقتصر حصراً على مالك النظام والمصرح لهم. يتم تسجيل ومراقبة جميع عناوين IP والعمليات للأمان.
                 </p>
-                <router-link to="/login" class="back-link">
-                    العودة لبوابة المتاجر ونقاط البيع &larr;
-                </router-link>
             </div>
         </div>
     </div>
@@ -296,6 +316,18 @@ const handleLogin = async () => {
     color: #cbd5e1;
 }
 
+.password-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.caps-warning {
+    font-size: 0.72rem;
+    color: #f59e0b;
+    font-weight: 600;
+}
+
 .input-wrapper {
     position: relative;
     display: flex;
@@ -321,6 +353,30 @@ const handleLogin = async () => {
     outline: none;
     transition: all 0.2s ease;
     box-sizing: border-box;
+}
+
+.form-input.has-toggle {
+    padding-left: 2.75rem;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s;
+}
+
+.password-toggle-btn:hover {
+    color: #6366f1;
 }
 
 :global(.sa-dark) .form-input {

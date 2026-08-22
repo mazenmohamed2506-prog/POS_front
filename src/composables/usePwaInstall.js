@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 
 const deferredPrompt = ref(null);
 const isInstalled = ref(false);
@@ -9,9 +9,10 @@ const checkIfInstalled = () => {
     if (typeof window === "undefined") return false;
     const isStandalone =
         window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: window-controls-overlay)").matches ||
         window.navigator.standalone === true ||
         document.referrer.includes("android-app://");
-    return isStandalone;
+    return !!isStandalone;
 };
 
 const checkIfIOS = () => {
@@ -24,90 +25,78 @@ const checkIfIOS = () => {
     return isIosDevice && isSafari;
 };
 
-export function usePwaInstall() {
-    const handleBeforeInstallPrompt = (e) => {
-        // Prevent default mini-infobar or browser banner
+// Global listener setup immediately
+if (typeof window !== "undefined") {
+    isInstalled.value = checkIfInstalled();
+    isIOS.value = checkIfIOS();
+
+    window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
-        // Stash the event so it can be triggered later.
         deferredPrompt.value = e;
+        console.log("[PWA] beforeinstallprompt captured and ready");
+    });
 
-        // If not installed and not dismissed in this session, show prompt automatically
-        if (!isInstalled.value) {
-            const hasDismissed = sessionStorage.getItem("pwa_prompt_dismissed");
-            if (!hasDismissed) {
-                showInstallModal.value = true;
-            }
-        }
-    };
-
-    const handleAppInstalled = () => {
+    window.addEventListener("appinstalled", () => {
         isInstalled.value = true;
         showInstallModal.value = false;
         deferredPrompt.value = null;
-        console.log("PWA was installed successfully");
-    };
+        console.log("[PWA] App successfully installed");
+    });
+}
+
+export function usePwaInstall() {
+    const canInstall = computed(() => !isInstalled.value && (!!deferredPrompt.value || isIOS.value));
 
     const installApp = async () => {
-        if (!deferredPrompt.value) return false;
-        try {
-            deferredPrompt.value.prompt();
-            const choiceResult = await deferredPrompt.value.userChoice;
-            if (choiceResult.outcome === "accepted") {
-                console.log("User accepted the PWA install prompt");
-                isInstalled.value = true;
-                showInstallModal.value = false;
-            } else {
-                console.log("User dismissed the PWA install prompt");
+        if (deferredPrompt.value) {
+            try {
+                deferredPrompt.value.prompt();
+                const choiceResult = await deferredPrompt.value.userChoice;
+                if (choiceResult.outcome === "accepted") {
+                    console.log("[PWA] User accepted install prompt");
+                    isInstalled.value = true;
+                    showInstallModal.value = false;
+                } else {
+                    console.log("[PWA] User dismissed install prompt");
+                }
+                deferredPrompt.value = null;
+                return choiceResult.outcome === "accepted";
+            } catch (error) {
+                console.error("[PWA] Error triggering install prompt:", error);
+                showInstallModal.value = true;
+                return false;
             }
-            deferredPrompt.value = null;
-            return choiceResult.outcome === "accepted";
-        } catch (error) {
-            console.error("Error triggering PWA install prompt:", error);
+        } else {
+            // Show modal with instructions (e.g. for desktop Chrome/Edge or iOS)
+            showInstallModal.value = true;
             return false;
         }
     };
 
     const dismissPrompt = (rememberForSession = true) => {
         showInstallModal.value = false;
-        if (rememberForSession) {
+        if (rememberForSession && typeof sessionStorage !== "undefined") {
             sessionStorage.setItem("pwa_prompt_dismissed", "true");
         }
     };
 
     const openPrompt = () => {
-        showInstallModal.value = true;
+        if (deferredPrompt.value) {
+            installApp();
+        } else {
+            showInstallModal.value = true;
+        }
     };
 
     onMounted(() => {
         isInstalled.value = checkIfInstalled();
         isIOS.value = checkIfIOS();
-
-        window.addEventListener(
-            "beforeinstallprompt",
-            handleBeforeInstallPrompt
-        );
-        window.addEventListener("appinstalled", handleAppInstalled);
-
-        // For iOS devices where beforeinstallprompt doesn't fire
-        if (isIOS.value && !isInstalled.value) {
-            const hasDismissed = sessionStorage.getItem("pwa_prompt_dismissed");
-            if (!hasDismissed) {
-                showInstallModal.value = true;
-            }
-        }
-    });
-
-    onUnmounted(() => {
-        window.removeEventListener(
-            "beforeinstallprompt",
-            handleBeforeInstallPrompt
-        );
-        window.removeEventListener("appinstalled", handleAppInstalled);
     });
 
     return {
         isInstalled,
         deferredPrompt,
+        canInstall,
         showInstallModal,
         isIOS,
         installApp,

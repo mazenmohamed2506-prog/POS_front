@@ -1375,4 +1375,65 @@ onMounted(() => {
 .logo-url-input-wrap {
     margin-top: 0.25rem;
 }
+
+@media (max-width: 768px) {
+    .wizard-page {
+        gap: 1.25rem;
+    }
+
+    .stepper-bar {
+        padding: 0.85rem 1rem;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 0.75rem;
+    }
+
+    .stepper-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .step-item {
+        flex-shrink: 0;
+    }
+
+    .step-meta {
+        display: none;
+    }
+
+    .wizard-card {
+        padding: 1.25rem;
+    }
+
+    .presets-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .modules-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .col-span-2 {
+        grid-column: span 1;
+    }
+
+    .review-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .wizard-actions {
+        flex-direction: column-reverse;
+        gap: 0.75rem;
+    }
+
+    .btn-nav {
+        width: 100%;
+        justify-content: center;
+    }
+}
 </style>

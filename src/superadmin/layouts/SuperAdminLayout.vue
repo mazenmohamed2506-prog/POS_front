@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
@@ -22,8 +22,14 @@ import {
     Bell,
     Globe,
     Sun,
-    Moon
+    Moon,
+    Download,
+    Menu,
+    X
 } from "lucide-vue-next";
+import { usePwaInstall } from "@/composables/usePwaInstall";
+
+const { isInstalled, openPrompt } = usePwaInstall();
 
 const router = useRouter();
 const route = useRoute();
@@ -31,6 +37,11 @@ const authStore = useSuperAdminAuthStore();
 const { t } = useI18n();
 
 const isDarkMode = ref(localStorage.getItem("superAdminTheme") === "dark");
+const isMobileSidebarOpen = ref(false);
+
+watch(() => route.path, () => {
+    isMobileSidebarOpen.value = false;
+});
 
 const applyTheme = (dark) => {
     if (dark) {
@@ -70,8 +81,17 @@ const handleLogout = () => {
 
 <template>
     <div class="admin-shell" :class="{ 'sa-dark': isDarkMode }">
+        <!-- Backdrop for mobile drawer -->
+        <Transition name="fade">
+            <div
+                v-if="isMobileSidebarOpen"
+                class="sidebar-backdrop"
+                @click="isMobileSidebarOpen = false"
+            ></div>
+        </Transition>
+
         <!-- Sidebar -->
-        <aside class="admin-sidebar">
+        <aside class="admin-sidebar" :class="{ 'is-open': isMobileSidebarOpen }">
             <div class="sidebar-brand">
                 <div class="brand-badge">
                     <Shield class="brand-icon" />
@@ -80,6 +100,14 @@ const handleLogout = () => {
                     <span class="brand-title">{{ $t('superadmin.title') }}</span>
                     <span class="brand-sub">{{ $t('superadmin.subtitle') }}</span>
                 </div>
+                <!-- Close Button on Mobile Drawer -->
+                <button
+                    class="mobile-close-sidebar-btn"
+                    @click="isMobileSidebarOpen = false"
+                    aria-label="Close menu"
+                >
+                    <X class="w-5 h-5" />
+                </button>
             </div>
 
             <!-- Server Status Pill -->
@@ -134,9 +162,18 @@ const handleLogout = () => {
             <!-- Header -->
             <header class="admin-header">
                 <div class="header-left">
+                    <!-- Mobile Hamburger Menu Button -->
+                    <button
+                        class="mobile-toggle-btn"
+                        @click="isMobileSidebarOpen = !isMobileSidebarOpen"
+                        aria-label="Toggle navigation menu"
+                    >
+                        <Menu class="w-5 h-5" />
+                    </button>
+
                     <div class="header-breadcrumb">
-                        <span class="text-muted">{{ $t('superadmin.mainPlatform') }}</span>
-                        <span class="separator">/</span>
+                        <span class="text-muted hidden sm:inline">{{ $t('superadmin.mainPlatform') }}</span>
+                        <span class="separator hidden sm:inline">/</span>
                         <span class="current-crumb">
                             {{
                                 route.meta?.title ||
@@ -150,6 +187,17 @@ const handleLogout = () => {
                 </div>
 
                 <div class="header-right">
+                    <!-- PWA Install Button -->
+                    <button
+                        v-if="!isInstalled"
+                        class="pwa-sa-btn"
+                        @click="openPrompt"
+                        title="تثبيت لوحة التحكم كتطبيق (PWA)"
+                    >
+                        <Download class="w-4 h-4 text-emerald-500" />
+                        <span class="hidden sm:inline">تثبيت التطبيق</span>
+                    </button>
+
                     <!-- Language Switch -->
                     <LanguageSwitch />
 
@@ -157,15 +205,15 @@ const handleLogout = () => {
                     <button class="theme-toggle-btn" @click="toggleTheme" :title="isDarkMode ? $t('superadmin.lightMode') : $t('superadmin.darkMode')">
                         <Sun v-if="isDarkMode" class="w-4 h-4 text-amber-400" />
                         <Moon v-else class="w-4 h-4 text-slate-600" />
-                        <span>{{ isDarkMode ? $t('superadmin.lightMode') : $t('superadmin.darkMode') }}</span>
+                        <span class="hidden md:inline">{{ isDarkMode ? $t('superadmin.lightMode') : $t('superadmin.darkMode') }}</span>
                     </button>
 
                     <router-link to="/admin/tenants/create" class="header-cta-btn">
                         <PlusCircle class="btn-icon" />
-                        <span>{{ $t('superadmin.createTenant') }}</span>
+                        <span class="hidden sm:inline">{{ $t('superadmin.createTenant') }}</span>
                     </router-link>
 
-                    <div class="header-profile">
+                    <div class="header-profile hidden sm:flex">
                         <div class="shield-tag">
                             <Shield class="w-3.5 h-3.5" />
                             <span>{{ $t('superadmin.platformOwner') }}</span>
@@ -472,6 +520,27 @@ const handleLogout = () => {
     color: var(--sa-text-primary);
 }
 
+.pwa-sa-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--sa-text-primary);
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pwa-sa-btn:hover {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: rgba(16, 185, 129, 0.5);
+    transform: translateY(-1px);
+}
+
 .header-cta-btn {
     display: flex;
     align-items: center;
@@ -512,5 +581,120 @@ const handleLogout = () => {
     width: 100%;
     margin: 0 auto;
     box-sizing: border-box;
+}
+
+/* Mobile Drawer & Responsive CSS */
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 90;
+}
+
+.mobile-toggle-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-primary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mobile-toggle-btn:hover {
+    background: var(--sa-border-subtle);
+}
+
+.mobile-close-sidebar-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mobile-close-sidebar-btn:hover {
+    color: var(--sa-text-primary);
+    background: var(--sa-border);
+}
+
+@media (max-width: 1024px) {
+    .admin-sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        z-index: 100;
+        height: 100vh;
+        transform: translateX(100%);
+        box-shadow: var(--sa-shadow-lg);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    [dir="ltr"] .admin-sidebar {
+        right: auto;
+        left: 0;
+        transform: translateX(-100%);
+    }
+
+    .admin-sidebar.is-open {
+        transform: translateX(0) !important;
+    }
+
+    .mobile-toggle-btn {
+        display: flex;
+    }
+
+    .mobile-close-sidebar-btn {
+        display: flex;
+    }
+
+    .admin-header {
+        padding: 0 1rem;
+        height: 60px;
+    }
+
+    .admin-content {
+        padding: 1.25rem 1rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .admin-header {
+        padding: 0 0.75rem;
+        height: 56px;
+    }
+
+    .header-right {
+        gap: 0.4rem;
+    }
+
+    .admin-content {
+        padding: 0.85rem 0.65rem;
+    }
+
+    .header-cta-btn {
+        padding: 0.4rem 0.65rem;
+    }
+
+    .theme-toggle-btn {
+        padding: 0.4rem 0.55rem;
+    }
+
+    .pwa-sa-btn {
+        padding: 0.4rem 0.55rem;
+    }
 }
 </style>

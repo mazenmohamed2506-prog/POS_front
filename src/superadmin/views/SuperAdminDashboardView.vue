@@ -661,4 +661,59 @@ onMounted(() => {
     color: var(--sa-text-muted);
     font-size: 0.85rem;
 }
+
+@media (max-width: 768px) {
+    .dashboard-container {
+        gap: 1.25rem;
+    }
+
+    .hero-banner {
+        padding: 1.25rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.25rem;
+    }
+
+    .hero-title {
+        font-size: 1.3rem;
+    }
+
+    .hero-actions {
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    .hero-btn {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+    }
+
+    .metric-card {
+        padding: 1rem;
+    }
+
+    .metric-value {
+        font-size: 1.5rem;
+    }
+
+    .dash-card {
+        padding: 1rem;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+@media (max-width: 480px) {
+    .metrics-grid {
+        grid-template-columns: 1fr;
+    }
+}
 </style>

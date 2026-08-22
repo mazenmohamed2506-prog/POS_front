@@ -146,6 +146,32 @@ const newUserForm = ref({
     roleId: 2
 });
 
+// Delete User Modal
+const showDeleteUserModal = ref(false);
+const userToDelete = ref(null);
+const deleteUserSubmitting = ref(false);
+
+const openDeleteUserModal = (user) => {
+    userToDelete.value = user;
+    showDeleteUserModal.value = true;
+};
+
+const handleDeleteUser = async () => {
+    if (!userToDelete.value) return;
+    deleteUserSubmitting.value = true;
+    try {
+        await superAdminApi.deleteTenantUser(tenantId, userToDelete.value.id);
+        toastStore.addSuccessToast(`تم حذف المستخدم '${userToDelete.value.username}' بنجاح`);
+        showDeleteUserModal.value = false;
+        userToDelete.value = null;
+        loadTenantDetail();
+    } catch (e) {
+        // handled in axios interceptor
+    } finally {
+        deleteUserSubmitting.value = false;
+    }
+};
+
 const openResetModal = (user) => {
     selectedUser.value = user;
     newPasswordInput.value = "";
@@ -748,6 +774,14 @@ onMounted(() => {
                                         <KeyRound class="w-3.5 h-3.5" />
                                         <span>تغيير كلمة المرور</span>
                                     </button>
+                                    <button
+                                        class="user-action-btn delete"
+                                        @click="openDeleteUserModal(u)"
+                                        title="حذف هذا الحساب نهائياً"
+                                    >
+                                        <Trash2 class="w-3.5 h-3.5" />
+                                        <span>حذف</span>
+                                    </button>
                                 </div>
                             </td>
                         </tr>
@@ -916,6 +950,46 @@ onMounted(() => {
                         @click="handleCreateUser"
                     >
                         {{ addUserSubmitting ? 'جاري الإنشاء...' : 'إنشاء المستخدم' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Delete User Modal -->
+        <div v-if="showDeleteUserModal" class="modal-backdrop" @click.self="showDeleteUserModal = false">
+            <div class="modal-card modal-delete-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-rose">
+                        <Trash2 class="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title text-rose-600 dark:text-rose-400">تأكيد حذف المستخدم</h3>
+                        <p class="modal-subtitle">المتجر: {{ tenant.name }} ({{ tenant.code }})</p>
+                    </div>
+                    <button class="modal-close" @click="showDeleteUserModal = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="delete-warning-box">
+                        <p class="delete-warning-text">
+                            هل أنت متأكد من رغبتك في حذف حساب المستخدم <span class="highlight-user">"{{ userToDelete?.username }}"</span>؟
+                        </p>
+                        <p class="delete-warning-sub">
+                            سيتم إزالة حساب المستخدم نهائياً. في حال وجود فواتير أو ورديات مسجلة باسمه، سيوجهك النظام لتعطيل الحساب بدلاً من الحذف لضمان السلامة المحاسبية.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="showDeleteUserModal = false" :disabled="deleteUserSubmitting">إلغاء</button>
+                    <button
+                        class="modal-btn confirm danger"
+                        :disabled="deleteUserSubmitting"
+                        @click="handleDeleteUser"
+                    >
+                        {{ deleteUserSubmitting ? 'جاري الحذف...' : 'نعم، حذف المستخدم' }}
                     </button>
                 </div>
             </div>
@@ -1553,6 +1627,16 @@ onMounted(() => {
     border-color: #6366f1;
 }
 
+.user-action-btn.delete {
+    color: #ef4444;
+}
+
+.user-action-btn.delete:hover {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+    border-color: rgba(239, 68, 68, 0.4);
+}
+
 /* Modals */
 .modal-backdrop {
     position: fixed;
@@ -1601,6 +1685,40 @@ onMounted(() => {
 
 .modal-icon.bg-blue {
     background: rgba(59, 130, 246, 0.12);
+}
+
+.modal-icon.bg-rose {
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.modal-delete-card {
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.delete-warning-box {
+    background: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+}
+
+.delete-warning-text {
+    font-size: 0.95rem;
+    color: var(--sa-text-primary);
+    margin: 0 0 0.5rem;
+    line-height: 1.5;
+}
+
+.delete-warning-text .highlight-user {
+    font-weight: 800;
+    color: #ef4444;
+}
+
+.delete-warning-sub {
+    font-size: 0.8rem;
+    color: var(--sa-text-muted);
+    margin: 0;
+    line-height: 1.5;
 }
 
 .modal-title-group {
@@ -1653,6 +1771,15 @@ onMounted(() => {
 .modal-btn.confirm.primary {
     background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
     color: #fff;
+}
+
+.modal-btn.confirm.danger {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: #fff;
+}
+
+.modal-btn.confirm.danger:hover {
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
 }
 
 /* ─── Logo Uploader Styles ─── */
@@ -1879,5 +2006,99 @@ onMounted(() => {
 
 .logo-url-input-wrap {
     margin-top: 0.25rem;
+}
+
+@media (max-width: 768px) {
+    .tenant-detail-page {
+        gap: 1rem;
+    }
+
+    .top-nav-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .impersonate-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .store-hero-card {
+        padding: 1.25rem;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .store-hero-main {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .store-badges-row {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .mini-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.6rem;
+    }
+
+    .tabs-bar {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 0.75rem;
+    }
+
+    .tabs-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tab-btn {
+        flex-shrink: 0;
+        padding: 0.5rem 0.85rem;
+        font-size: 0.82rem;
+    }
+
+    .tab-card {
+        padding: 1.25rem;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .col-span-2 {
+        grid-column: span 1;
+    }
+
+    .modules-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
+
+    .modules-matrix-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .danger-status-box {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
+
+    .toggle-status-btn {
+        width: 100%;
+    }
 }
 </style>

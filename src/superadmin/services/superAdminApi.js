@@ -42,6 +42,11 @@ superAdminClient.interceptors.response.use(
     },
     (error) => {
         const toastStore = useToastStore();
+        const disableToast = error.config?.headers?.disableToast;
+        if (disableToast) {
+            return Promise.reject(error);
+        }
+
         const status = error?.response?.status;
         const data = error?.response?.data;
 
@@ -76,6 +81,7 @@ export const superAdminApi = {
 
     // Stats
     getOverviewStats: () => superAdminClient.get("/superadmin/stats/overview"),
+    getSystemHealth: () => superAdminClient.get("/superadmin/stats/health", { headers: { disableToast: true } }),
 
     // Tenants
     getTenants: (params) => superAdminClient.get("/superadmin/tenants", { params }),
@@ -97,6 +103,8 @@ export const superAdminApi = {
     getTenantAuditLogs: (id, params) => superAdminClient.get(`/superadmin/tenants/${id}/audit-logs`, { params }),
     resetTenantUserPassword: (tenantId, userId, newPassword) => superAdminClient.post(`/superadmin/tenants/${tenantId}/users/${userId}/reset-password`, { newPassword }),
     createTenantUser: (tenantId, data) => superAdminClient.post(`/superadmin/tenants/${tenantId}/users`, data),
+    deleteTenantUser: (tenantId, userId) => superAdminClient.delete(`/superadmin/tenants/${tenantId}/users/${userId}`),
+    deletePlatformUser: (userId) => superAdminClient.delete(`/superadmin/users/${userId}`),
     getAllPlatformUsers: (params) => superAdminClient.get("/superadmin/users", { params }),
 
     // Presets
@@ -108,6 +116,7 @@ export const superAdminApi = {
 
     // Audit Logs
     getAuditLogs: (params) => superAdminClient.get("/superadmin/audit-logs", { params }),
+    getAuditStats: () => superAdminClient.get("/superadmin/audit-logs/stats", { headers: { disableToast: true } }),
 };
 
 export default superAdminClient;

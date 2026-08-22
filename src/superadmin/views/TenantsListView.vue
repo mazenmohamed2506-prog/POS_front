@@ -281,21 +281,12 @@ const exportToExcel = () => {
         "المنتجات": t.productsCount || 0,
         "الفواتير": t.ordersCount || 0,
         "تاريخ الإنشاء": formatDate(t.createdAt),
-        [$t("table.name")]: t.name,
-        [$t("table.businessName")]: t.businessName || t.name,
-        [$t("table.code")]: t.code,
-        [$t("table.subdomain")]: t.subdomain ? `${t.subdomain}.app` : "-",
-        [$t("table.activity")]: getCategoryMeta(t.businessType).name,
-        [$t("table.users")]: t.usersCount || 0,
-        [$t("table.products")]: t.productsCount || 0,
-        [$t("table.orders")]: t.ordersCount || 0,
-        [$t("table.createdAt")]: formatDate(t.createdAt),
-        [$t("table.status")]: t.isActive ? $t("status.active") : $t("status.suspended")
+        "الحالة": t.isActive ? "نشط" : "موقوف"
     }));
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    generateExcelFile(dataToExport, `tenants_report_${dateStr}.xlsx`, $t("table.tenants"));
-    toastStore.addSuccessToast($t("success.exported"));
+    generateExcelFile(dataToExport, `tenants_report_${dateStr}.xlsx`, "المتاجر");
+    toastStore.addSuccessToast("تم تصدير ملف المتاجر بنجاح");
 };
 
 onMounted(() => {
@@ -1720,5 +1711,65 @@ onMounted(() => {
 .modal-btn.confirm.success {
     background: #10b981;
     color: #fff;
+}
+
+@media (max-width: 768px) {
+    .view-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
+
+    .view-header-actions {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .export-excel-btn,
+    .add-tenant-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .category-cards-bar {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.6rem;
+    }
+
+    .category-card-btn {
+        padding: 0.65rem 0.85rem;
+    }
+
+    .controls-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .search-box {
+        width: 100%;
+        min-width: unset;
+    }
+
+    .filter-group {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .control-select {
+        flex: 1;
+        min-width: 130px;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+@media (max-width: 480px) {
+    .category-cards-bar {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
