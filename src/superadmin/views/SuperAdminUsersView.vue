@@ -64,25 +64,39 @@ const newUserForm = ref({
 // Delete User Modal
 const showDeleteModal = ref(false);
 const userToDelete = ref(null);
+const deleteSecurityPassword = ref("");
+const showDeleteSecurityPw = ref(false);
 const deleteSubmitting = ref(false);
 
 const openDeleteModal = (user) => {
     userToDelete.value = user;
+    deleteSecurityPassword.value = "";
+    showDeleteSecurityPw.value = false;
     showDeleteModal.value = true;
 };
 
 const handleDeleteUser = async () => {
     if (!userToDelete.value) return;
+    
+    // If user is a superadmin, require the security password
+    if (userToDelete.value.isSuperAdmin || !userToDelete.value.tenantId) {
+        if (!deleteSecurityPassword.value) {
+            toastStore.addWarningToast("يرجى إدخال كلمة مرور أمان حذف مدراء المنصة");
+            return;
+        }
+    }
+
     deleteSubmitting.value = true;
     try {
         if (userToDelete.value.tenantId) {
             await superAdminApi.deleteTenantUser(userToDelete.value.tenantId, userToDelete.value.id);
         } else {
-            await superAdminApi.deletePlatformUser(userToDelete.value.id);
+            await superAdminApi.deletePlatformUser(userToDelete.value.id, deleteSecurityPassword.value);
         }
         toastStore.addSuccessToast(`تم حذف المستخدم '${userToDelete.value.username}' بنجاح`);
         showDeleteModal.value = false;
         userToDelete.value = null;
+        deleteSecurityPassword.value = "";
         loadUsers();
     } catch (e) {
         // Handled in axios interceptor
@@ -787,9 +801,38 @@ onMounted(() => {
                         <p class="delete-warning-text">
                             هل أنت متأكد من رغبتك في حذف حساب المستخدم <span class="highlight-user">"{{ userToDelete?.username }}"</span>؟
                         </p>
-                        <p class="delete-warning-sub">
+                        <p v-if="userToDelete?.isSuperAdmin || !userToDelete?.tenantId" class="delete-warning-sub text-rose-600 font-semibold mt-2">
+                            ⚠️ هذا الحساب هو حساب مدير منصة رئيسي (Super Admin). يتطلب الحذف إدخال كلمة مرور الأمان والعمليات الحساسة.
+                        </p>
+                        <p v-else class="delete-warning-sub">
                             سيتم حذف الحساب بالكامل من المتجر. في حال وجود فواتير أو ورديات سابقة مرتبطة به، سيوجهك النظام لتعطيل الحساب بدلاً من حذفه لضمان سلامة العمليات المحاسبية.
                         </p>
+                    </div>
+
+                    <!-- Security Password Input for SuperAdmin Deletion -->
+                    <div v-if="userToDelete?.isSuperAdmin || !userToDelete?.tenantId" class="form-group mt-4">
+                        <label class="form-label required text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1.5">
+                            <Lock class="w-4 h-4" />
+                            كلمة مرور تأكيد حذف مدير المنصة
+                        </label>
+                        <div class="input-with-icon">
+                            <input
+                                v-model="deleteSecurityPassword"
+                                :type="showDeleteSecurityPw ? 'text' : 'password'"
+                                class="form-input border-rose-300 dark:border-rose-700/50 focus:border-rose-500"
+                                placeholder="أدخل كلمة مرور الأمان (الافتراضية: MP@ssw0rdM)"
+                                autocomplete="current-password"
+                                @keyup.enter="handleDeleteUser"
+                            />
+                            <button
+                                type="button"
+                                class="toggle-pw-btn"
+                                @click="showDeleteSecurityPw = !showDeleteSecurityPw"
+                            >
+                                <EyeOff v-if="showDeleteSecurityPw" class="w-4 h-4 text-rose-500" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
                 </div>
 

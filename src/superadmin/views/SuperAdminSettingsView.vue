@@ -63,11 +63,6 @@ const health = ref({
 });
 const pingHistory = ref([]);
 
-// Password change
-const showPasswordSection = ref(false);
-const changingPassword = ref(false);
-const passwordForm = ref({ newPassword: "", confirmPassword: "" });
-const showNewPassword = ref(false);
 
 // Platform Policies (saved locally in localStorage so changes persist)
 const savingPolicies = ref(false);
@@ -198,6 +193,18 @@ const checkSystemHealth = async () => {
     }
 };
 
+// SuperAdmin Login Password change
+const showPasswordSection = ref(false);
+const changingPassword = ref(false);
+const passwordForm = ref({ newPassword: "", confirmPassword: "" });
+const showNewPassword = ref(false);
+
+// SuperAdmin Critical Deletion / Security Password change
+const showSecurityPasswordSection = ref(false);
+const changingSecurityPassword = ref(false);
+const securityPasswordForm = ref({ currentPassword: "", newPassword: "", confirmPassword: "" });
+const showNewSecurityPassword = ref(false);
+
 const handleChangePassword = async () => {
     if (!passwordForm.value.newPassword || passwordForm.value.newPassword.length < 6) {
         toastStore.addWarningToast("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
@@ -217,6 +224,35 @@ const handleChangePassword = async () => {
         // handled by interceptor
     } finally {
         changingPassword.value = false;
+    }
+};
+
+const handleChangeSecurityPassword = async () => {
+    if (!securityPasswordForm.value.currentPassword) {
+        toastStore.addWarningToast("يرجى إدخال كلمة المرور الحالية");
+        return;
+    }
+    if (!securityPasswordForm.value.newPassword || securityPasswordForm.value.newPassword.length < 6) {
+        toastStore.addWarningToast("كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل");
+        return;
+    }
+    if (securityPasswordForm.value.newPassword !== securityPasswordForm.value.confirmPassword) {
+        toastStore.addWarningToast("كلمتا المرور الجديدتان غير متطابقتين");
+        return;
+    }
+    changingSecurityPassword.value = true;
+    try {
+        await superAdminApi.updateSecurityPassword({
+            currentPassword: securityPasswordForm.value.currentPassword,
+            newPassword: securityPasswordForm.value.newPassword
+        });
+        securityPasswordForm.value = { currentPassword: "", newPassword: "", confirmPassword: "" };
+        showSecurityPasswordSection.value = false;
+        toastStore.addSuccessToast("تم تحديث كلمة مرور أمان العمليات الحساسة وحذف المدراء بنجاح");
+    } catch (e) {
+        // handled by interceptor
+    } finally {
+        changingSecurityPassword.value = false;
     }
 };
 
@@ -547,6 +583,78 @@ onUnmounted(() => {
                             <button type="submit" class="pw-submit" :disabled="changingPassword">
                                 <Save class="w-4 h-4" />
                                 {{ changingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </transition>
+        </div>
+
+        <!-- Master Operations & SuperAdmin Deletion Security Password -->
+        <div class="security-card border-rose-500/20 bg-rose-500/[0.02]">
+            <div class="security-header">
+                <div class="security-header-info">
+                    <Shield class="w-5 h-5 text-rose-500" />
+                    <div>
+                        <h2 class="security-title text-rose-600 dark:text-rose-400">كلمة مرور الأمان لحذف مدراء المنصة (Master Security Key)</h2>
+                        <p class="security-desc">كلمة المرور الإلزامية المطلوبة لتنفيذ عمليات الحذف الحساسة لحسابات الإدارة العليا (الافتراضية: MP@ssw0rdM).</p>
+                    </div>
+                </div>
+                <button class="toggle-password-btn text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" @click="showSecurityPasswordSection = !showSecurityPasswordSection">
+                    <KeyRound class="w-4 h-4" />
+                    <span>{{ showSecurityPasswordSection ? 'إخفاء' : 'تعديل كلمة مرور الأمان' }}</span>
+                </button>
+            </div>
+
+            <transition name="slide-down">
+                <div v-if="showSecurityPasswordSection" class="password-form-wrapper">
+                    <form @submit.prevent="handleChangeSecurityPassword" class="password-form">
+                        <div class="pw-field">
+                            <label class="pw-label">كلمة المرور الحالية (أو كلمة مرور حسابك)</label>
+                            <input
+                                v-model="securityPasswordForm.currentPassword"
+                                type="password"
+                                class="pw-input"
+                                placeholder="أدخل كلمة المرور الحالية..."
+                                autocomplete="current-password"
+                            />
+                        </div>
+
+                        <div class="pw-field">
+                            <label class="pw-label">كلمة المرور الأمنية الجديدة</label>
+                            <div class="pw-input-wrapper">
+                                <input
+                                    v-model="securityPasswordForm.newPassword"
+                                    :type="showNewSecurityPassword ? 'text' : 'password'"
+                                    class="pw-input"
+                                    placeholder="أدخل كلمة المرور الأمنية الجديدة..."
+                                    autocomplete="new-password"
+                                />
+                                <button type="button" class="pw-toggle" @click="showNewSecurityPassword = !showNewSecurityPassword">
+                                    <Eye v-if="!showNewSecurityPassword" class="w-4 h-4" />
+                                    <EyeOff v-else class="w-4 h-4 text-rose-500" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pw-field">
+                            <label class="pw-label">تأكيد كلمة المرور الجديدة</label>
+                            <input
+                                v-model="securityPasswordForm.confirmPassword"
+                                type="password"
+                                class="pw-input"
+                                placeholder="أعد كتابة كلمة المرور الأمنية..."
+                                autocomplete="new-password"
+                            />
+                        </div>
+
+                        <div class="pw-actions">
+                            <button type="button" class="pw-cancel" @click="showSecurityPasswordSection = false; securityPasswordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };">
+                                إلغاء
+                            </button>
+                            <button type="submit" class="pw-submit bg-rose-600 hover:bg-rose-700 text-white" :disabled="changingSecurityPassword">
+                                <Save class="w-4 h-4" />
+                                {{ changingSecurityPassword ? 'جاري التحديث...' : 'حفظ كلمة مرور الأمان' }}
                             </button>
                         </div>
                     </form>
