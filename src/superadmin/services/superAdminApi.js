@@ -103,6 +103,7 @@ export const superAdminApi = {
     getTenantAuditLogs: (id, params) => superAdminClient.get(`/superadmin/tenants/${id}/audit-logs`, { params }),
     resetTenantUserPassword: (tenantId, userId, newPassword) => superAdminClient.post(`/superadmin/tenants/${tenantId}/users/${userId}/reset-password`, { newPassword }),
     createTenantUser: (tenantId, data) => superAdminClient.post(`/superadmin/tenants/${tenantId}/users`, data),
+    createPlatformUser: (data) => superAdminClient.post("/superadmin/users", data),
     deleteTenantUser: (tenantId, userId) => superAdminClient.delete(`/superadmin/tenants/${tenantId}/users/${userId}`),
     deletePlatformUser: (userId) => superAdminClient.delete(`/superadmin/users/${userId}`),
     getAllPlatformUsers: (params) => superAdminClient.get("/superadmin/users", { params }),

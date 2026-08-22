@@ -263,13 +263,13 @@ const openAddUserModal = (store) => {
     newUserForm.value = {
         username: "",
         password: "",
-        roleId: 2
+        roleId: store.id ? 2 : 1
     };
     showAddUserModal.value = true;
 };
 
 const handleCreateUser = async () => {
-    if (!selectedStoreForAdd.value || !selectedStoreForAdd.value.id) return;
+    if (!selectedStoreForAdd.value) return;
     if (!newUserForm.value.username || !newUserForm.value.password) {
         toastStore.addWarningToast("يرجى كتابة اسم المستخدم وكلمة المرور");
         return;
@@ -281,8 +281,13 @@ const handleCreateUser = async () => {
 
     addUserSubmitting.value = true;
     try {
-        await superAdminApi.createTenantUser(selectedStoreForAdd.value.id, newUserForm.value);
-        toastStore.addSuccessToast(`تمت إضافة المستخدم '${newUserForm.value.username}' للمتجر بنجاح`);
+        if (selectedStoreForAdd.value.id) {
+            await superAdminApi.createTenantUser(selectedStoreForAdd.value.id, newUserForm.value);
+            toastStore.addSuccessToast(`تمت إضافة المستخدم '${newUserForm.value.username}' للمتجر بنجاح`);
+        } else {
+            await superAdminApi.createPlatformUser(newUserForm.value);
+            toastStore.addSuccessToast(`تمت إضافة مدير المنصة '${newUserForm.value.username}' بنجاح`);
+        }
         showAddUserModal.value = false;
         loadUsers();
     } catch (e) {
@@ -508,13 +513,12 @@ onMounted(() => {
                     <!-- Header Actions -->
                     <div class="master-actions" @click.stop>
                         <button
-                            v-if="store.id"
                             class="master-btn add-user"
                             @click="openAddUserModal(store)"
-                            :title="$t('superadmin.addUser')"
+                            :title="store.id ? $t('superadmin.addUser') : 'إضافة مدير منصة جديد'"
                         >
                             <UserPlus class="w-3.5 h-3.5" />
-                            <span>+ {{ $t('superadmin.addUser') }}</span>
+                            <span>+ {{ store.id ? $t('superadmin.addUser') : 'إضافة مدير منصة' }}</span>
                         </button>
 
                         <button
@@ -629,10 +633,9 @@ onMounted(() => {
                                                 <span>تغيير كلمة المرور</span>
                                             </button>
                                             <button
-                                                v-if="!u.isSuperAdmin && u.tenantId"
                                                 class="user-action-btn delete"
                                                 @click="openDeleteModal(u)"
-                                                title="حذف هذا الحساب نهائياً"
+                                                :title="u.isSuperAdmin ? 'حذف حساب مدير المنصة' : 'حذف هذا الحساب نهائياً'"
                                             >
                                                 <Trash2 class="w-3.5 h-3.5" />
                                                 <span>حذف</span>
