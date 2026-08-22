@@ -228,6 +228,7 @@ const copyToClipboard = async (text, label = "القيمة") => {
 const showResetModal = ref(false);
 const targetUser = ref(null);
 const newPasswordInput = ref("");
+const showNewPasswordInput = ref(false);
 const editSecurityPassword = ref("");
 const showEditSecurityPw = ref(false);
 const resetSubmitting = ref(false);
@@ -235,6 +236,7 @@ const resetSubmitting = ref(false);
 const openResetModal = (user) => {
     targetUser.value = user;
     newPasswordInput.value = "";
+    showNewPasswordInput.value = false;
     editSecurityPassword.value = "";
     showEditSecurityPw.value = false;
     showResetModal.value = true;
@@ -715,15 +717,26 @@ onMounted(() => {
                         </p>
                     </div>
 
-                    <div class="form-group mb-3">
+                    <div class="form-group mb-4">
                         <label class="form-label required">كلمة المرور الجديدة</label>
-                        <input
-                            v-model="newPasswordInput"
-                            type="password"
-                            class="form-input"
-                            placeholder="أدخل كلمة المرور الجديدة (6 أحرف فأكثر)..."
-                            autocomplete="new-password"
-                        />
+                        <div class="input-with-icon">
+                            <input
+                                v-model="newPasswordInput"
+                                :type="showNewPasswordInput ? 'text' : 'password'"
+                                class="form-input"
+                                placeholder="أدخل كلمة المرور الجديدة (6 أحرف فأكثر)..."
+                                autocomplete="new-password"
+                            />
+                            <button
+                                type="button"
+                                class="toggle-pw-btn"
+                                @click="showNewPasswordInput = !showNewPasswordInput"
+                                :title="showNewPasswordInput ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
+                            >
+                                <EyeOff v-if="showNewPasswordInput" class="w-4 h-4 text-indigo-500" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Security Password for SuperAdmin Reset -->
@@ -737,7 +750,7 @@ onMounted(() => {
                                 v-model="editSecurityPassword"
                                 :type="showEditSecurityPw ? 'text' : 'password'"
                                 class="form-input border-rose-300 dark:border-rose-700/50 focus:border-rose-500"
-                                placeholder="أدخل كلمة مرور الأمان (الافتراضية: MP@ssw0rdM)"
+                                placeholder="أدخل كلمة مرور الأمان والعمليات الحساسة..."
                                 autocomplete="current-password"
                                 @keyup.enter="handleResetPassword"
                             />
@@ -745,6 +758,7 @@ onMounted(() => {
                                 type="button"
                                 class="toggle-pw-btn"
                                 @click="showEditSecurityPw = !showEditSecurityPw"
+                                :title="showEditSecurityPw ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
                             >
                                 <EyeOff v-if="showEditSecurityPw" class="w-4 h-4 text-rose-500" />
                                 <Eye v-else class="w-4 h-4" />
@@ -789,18 +803,18 @@ onMounted(() => {
                             v-model="newUserForm.username"
                             type="text"
                             class="form-input"
-                            placeholder="مثال: cashier_1"
-                            autocomplete="username"
+                            placeholder="مثال: ahmed_pos"
+                            autocomplete="off"
                         />
                     </div>
 
                     <div class="form-group mb-3">
-                        <label class="form-label required">كلمة المرور</label>
+                        <label class="form-label required">كلمة المرور الأولية</label>
                         <input
                             v-model="newUserForm.password"
                             type="password"
                             class="form-input"
-                            placeholder="••••••••"
+                            placeholder="6 أحرف أو أرقام على الأقل..."
                             autocomplete="new-password"
                         />
                     </div>
@@ -868,7 +882,7 @@ onMounted(() => {
                                 v-model="deleteSecurityPassword"
                                 :type="showDeleteSecurityPw ? 'text' : 'password'"
                                 class="form-input border-rose-300 dark:border-rose-700/50 focus:border-rose-500"
-                                placeholder="أدخل كلمة مرور الأمان (الافتراضية: MP@ssw0rdM)"
+                                placeholder="أدخل كلمة مرور الأمان والعمليات الحساسة..."
                                 autocomplete="current-password"
                                 @keyup.enter="handleDeleteUser"
                             />
@@ -1727,4 +1741,78 @@ onMounted(() => {
         grid-template-columns: 1fr;
     }
 }
+
+/* Modal Form Inputs & Eye Toggle Styling */
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    width: 100%;
+}
+
+.form-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--sa-text-primary, #334155);
+}
+
+.form-label.required::after {
+    content: " *";
+    color: #ef4444;
+}
+
+.input-with-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.form-input {
+    width: 100%;
+    padding: 0.72rem 1rem 0.72rem 2.85rem;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.92rem;
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+:global(.sa-dark) .form-input {
+    background: rgba(30, 41, 59, 0.7);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+}
+
+.form-input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.toggle-pw-btn {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    z-index: 2;
+}
+
+.toggle-pw-btn:hover {
+    color: #6366f1;
+    background: rgba(99, 102, 241, 0.08);
+}
 </style>
+

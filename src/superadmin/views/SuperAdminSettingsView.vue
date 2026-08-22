@@ -596,8 +596,8 @@ onUnmounted(() => {
                 <div class="security-header-info">
                     <Shield class="w-5 h-5 text-rose-500" />
                     <div>
-                        <h2 class="security-title text-rose-600 dark:text-rose-400">كلمة مرور الأمان لحذف مدراء المنصة (Master Security Key)</h2>
-                        <p class="security-desc">كلمة المرور الإلزامية المطلوبة لتنفيذ عمليات الحذف الحساسة لحسابات الإدارة العليا (الافتراضية: MP@ssw0rdM).</p>
+                        <h2 class="security-title text-rose-600 dark:text-rose-400">كلمة مرور الأمان والعمليات الحساسة (Master Security Key)</h2>
+                        <p class="security-desc">كلمة المرور الإلزامية المطلوبة لتنفيذ عمليات الحذف والتعديل الحساسة لحسابات الإدارة العليا.</p>
                     </div>
                 </div>
                 <button class="toggle-password-btn text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" @click="showSecurityPasswordSection = !showSecurityPasswordSection">
