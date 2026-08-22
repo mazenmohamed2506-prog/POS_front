@@ -76,7 +76,7 @@ export const superAdminApi = {
     // Auth
     login: (credentials) => superAdminClient.post("/superadmin/login", credentials, { headers: { disableToast: true } }),
     getProfile: () => superAdminClient.get("/superadmin/me"),
-    changeSuperAdminPassword: (newPassword) => superAdminClient.post("/superadmin/change-password", { newPassword }),
+    changeSuperAdminPassword: (newPassword, securityPassword) => superAdminClient.post("/superadmin/change-password", { newPassword, securityPassword }),
     impersonate: (tenantId) => superAdminClient.post(`/superadmin/impersonate/${tenantId}`, {}, { headers: { disableToast: true } }),
 
     // Stats

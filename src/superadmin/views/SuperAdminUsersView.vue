@@ -45,11 +45,6 @@ const showAllPasswords = ref(false);
 const visiblePasswords = ref({});
 const expandedStores = ref({});
 
-// Reset Password Modal
-const showResetModal = ref(false);
-const targetUser = ref(null);
-const newPasswordInput = ref("");
-const resetSubmitting = ref(false);
 
 // Add User to Store Modal
 const showAddUserModal = ref(false);
@@ -229,9 +224,19 @@ const copyToClipboard = async (text, label = "القيمة") => {
     }
 };
 
+// Reset Password Modal
+const showResetModal = ref(false);
+const targetUser = ref(null);
+const newPasswordInput = ref("");
+const editSecurityPassword = ref("");
+const showEditSecurityPw = ref(false);
+const resetSubmitting = ref(false);
+
 const openResetModal = (user) => {
     targetUser.value = user;
     newPasswordInput.value = "";
+    editSecurityPassword.value = "";
+    showEditSecurityPw.value = false;
     showResetModal.value = true;
 };
 
@@ -245,11 +250,19 @@ const handleResetPassword = async () => {
         return;
     }
 
+    // If target is SuperAdmin, require security password
+    if (targetUser.value.isSuperAdmin || !targetUser.value.tenantId) {
+        if (!editSecurityPassword.value) {
+            toastStore.addWarningToast("يرجى إدخال كلمة مرور أمان العمليات الحساسة");
+            return;
+        }
+    }
+
     resetSubmitting.value = true;
     try {
         if (!targetUser.value.tenantId) {
-            // SuperAdmin self password change
-            await superAdminApi.changeSuperAdminPassword(newPasswordInput.value);
+            // SuperAdmin password change
+            await superAdminApi.changeSuperAdminPassword(newPasswordInput.value, editSecurityPassword.value);
             targetUser.value.plainPasswordHint = newPasswordInput.value;
             toastStore.addSuccessToast("تم تغيير كلمة مرور مدير المنصة بنجاح");
         } else {
@@ -693,7 +706,16 @@ onMounted(() => {
                 </div>
 
                 <div class="modal-body">
-                    <div class="form-group">
+                    <div v-if="targetUser?.isSuperAdmin || !targetUser?.tenantId" class="delete-warning-box mb-4">
+                        <p class="delete-warning-text text-indigo-600 dark:text-indigo-400 font-bold">
+                            🛡️ تعديل كلمة مرور مدير المنصة (Super Admin)
+                        </p>
+                        <p class="delete-warning-sub">
+                            لتعديل كلمة مرور حساب مدير المنصة، يتطلب النظام إدخال كلمة مرور الأمان والعمليات الحساسة.
+                        </p>
+                    </div>
+
+                    <div class="form-group mb-3">
                         <label class="form-label required">كلمة المرور الجديدة</label>
                         <input
                             v-model="newPasswordInput"
@@ -702,6 +724,32 @@ onMounted(() => {
                             placeholder="أدخل كلمة المرور الجديدة (6 أحرف فأكثر)..."
                             autocomplete="new-password"
                         />
+                    </div>
+
+                    <!-- Security Password for SuperAdmin Reset -->
+                    <div v-if="targetUser?.isSuperAdmin || !targetUser?.tenantId" class="form-group">
+                        <label class="form-label required text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1.5">
+                            <Lock class="w-4 h-4" />
+                            كلمة مرور الأمان والعمليات الحساسة
+                        </label>
+                        <div class="input-with-icon">
+                            <input
+                                v-model="editSecurityPassword"
+                                :type="showEditSecurityPw ? 'text' : 'password'"
+                                class="form-input border-rose-300 dark:border-rose-700/50 focus:border-rose-500"
+                                placeholder="أدخل كلمة مرور الأمان (الافتراضية: MP@ssw0rdM)"
+                                autocomplete="current-password"
+                                @keyup.enter="handleResetPassword"
+                            />
+                            <button
+                                type="button"
+                                class="toggle-pw-btn"
+                                @click="showEditSecurityPw = !showEditSecurityPw"
+                            >
+                                <EyeOff v-if="showEditSecurityPw" class="w-4 h-4 text-rose-500" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
                 </div>
 
