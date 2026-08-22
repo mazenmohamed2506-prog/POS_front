@@ -41,6 +41,7 @@ declare global {
   const formatNumber: typeof import('./src/utilities/functions.js').formatNumber
   const formatTime: typeof import('./src/utilities/functions.js').formatTime
   const generateRoutes: typeof import('./src/utilities/exports.js').generateRoutes
+  const generateUUID: typeof import('./src/utilities/functions.js').generateUUID
   const getApiErrorMessage: typeof import('./src/utilities/functions.js').getApiErrorMessage
   const getCachedCategories: typeof import('./src/utilities/offlineDb.js').getCachedCategories
   const getCachedCurrentShift: typeof import('./src/utilities/offlineDb.js').getCachedCurrentShift

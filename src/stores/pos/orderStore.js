@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiGet, apiPost } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { generateUUID } from "@/utilities/functions";
 
 export const useOrderStore = defineStore("order", () => {
     // Required State
@@ -119,7 +120,7 @@ export const useOrderStore = defineStore("order", () => {
     // Alias wrapper for posStore.js which expects a specific signature
     async function checkout(cartItems, paymentMethod = "cash", invoiceDiscount = 0, customerId = null, paidAmount = null, idempotencyKey = null) {
         // Generate a UUID for idempotency if not provided
-        const key = idempotencyKey || crypto.randomUUID();
+        const key = idempotencyKey || generateUUID();
 
         const payload = {
             invoiceDiscount,

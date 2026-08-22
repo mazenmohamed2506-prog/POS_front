@@ -12,6 +12,7 @@ import { useToastStore } from "@/stores/base/toastStore";
 import { useOfflineSyncStore } from "./offlineSyncStore";
 import { getIsOnline } from "@/composables/useNetworkStatus";
 import { addPendingSale, addPendingInventoryChange, deductCachedInventoryStock } from "@/utilities/offlineDb";
+import { generateUUID } from "@/utilities/functions";
 import {
     initialProducts,
     initialInventory,
@@ -444,7 +445,7 @@ export const usePosStore = defineStore("pos", () => {
             }
 
             // ═══ OFFLINE: Save locally to IndexedDB ═══
-            const uuid = crypto.randomUUID();
+            const uuid = generateUUID();
 
             // Build the API payload (same shape as CreateOrderDto)
             const payload = {

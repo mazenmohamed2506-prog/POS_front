@@ -32,7 +32,7 @@ db.version(2).stores({
 /**
  * Queue an offline order.
  * @param {Object} params
- * @param {string} params.uuid          - crypto.randomUUID()
+ * @param {string} params.uuid          - UUID (generated via generateUUID())
  * @param {Object} params.payload       - The CreateOrderDto-shaped payload
  * @param {Array}  params.cartSnapshot  - Cart items snapshot for UI display
  */
