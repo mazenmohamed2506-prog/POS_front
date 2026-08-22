@@ -106,7 +106,7 @@ export const superAdminApi = {
     createPlatformUser: (data) => superAdminClient.post("/superadmin/users", data),
     deleteTenantUser: (tenantId, userId) => superAdminClient.delete(`/superadmin/tenants/${tenantId}/users/${userId}`),
     deletePlatformUser: (userId, securityPassword) => superAdminClient.delete(`/superadmin/users/${userId}`, {
-        headers: securityPassword ? { "X-Security-Password": securityPassword } : {}
+        headers: securityPassword ? { "X-Security-Password": securityPassword.trim() } : {}
     }),
     updateSecurityPassword: (data) => superAdminClient.post("/superadmin/security/password", data),
     getAllPlatformUsers: (params) => superAdminClient.get("/superadmin/users", { params }),
