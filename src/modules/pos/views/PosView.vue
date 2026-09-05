@@ -3002,6 +3002,8 @@ onMounted(async () => {
                     </div>
                 </div>
             </div>
+        </Dialog>
+
         <!-- ═══ COMPREHENSIVE DELIVERY & ADDRESS DETAILS MODAL ═══ -->
         <Dialog
             v-model:visible="showDeliveryDetailsModal"
