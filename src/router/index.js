@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from "vue-router";
-import { usePosStore } from "@/stores/pos/posStore";
+import { usePosStore } from "@/modules/pos/stores/posStore";
 
 const router = createRouter({
     history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -7,7 +7,7 @@ const router = createRouter({
         {
             path: "/login",
             name: "login",
-            component: () => import("@/project/pos/LoginView.vue"),
+            component: () => import("@/modules/identity/views/LoginView.vue"),
         },
         // ── Full-screen POS (Cashier) ──
         {
@@ -17,7 +17,7 @@ const router = createRouter({
                 {
                     path: "",
                     name: "POS",
-                    component: () => import("@/project/pos/PosView.vue"),
+                    component: () => import("@/modules/pos/views/PosView.vue"),
                     meta: { roles: ["Manager", "Cashier", "Admin", "SuperAdmin"], module: "pos" },
                 },
             ],
@@ -39,110 +39,244 @@ const router = createRouter({
                 {
                     path: "dashboard",
                     name: "Dashboard",
-                    component: () => import("@/project/pos/DashboardView.vue"),
+                    component: () => import("@/modules/analytics/views/DashboardView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "dashboard" },
                 },
                 {
                     path: "products",
                     name: "Products",
-                    component: () => import("@/project/pos/ProductsView.vue"),
+                    component: () => import("@/modules/catalog/views/ProductsView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "products" },
                 },
                 {
                     path: "inventory",
                     name: "Inventory",
-                    component: () => import("@/project/pos/InventoryView.vue"),
+                    component: () => import("@/modules/inventory/views/InventoryView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "inventory" },
                 },
                 {
                     path: "purchases",
                     name: "Purchases",
-                    component: () => import("@/project/pos/PurchasesView.vue"),
+                    component: () => import("@/modules/purchases/views/PurchasesView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "purchases" },
                 },
                 {
                     path: "suppliers",
                     name: "Suppliers",
-                    component: () => import("@/project/pos/SuppliersView.vue"),
+                    component: () => import("@/modules/purchases/views/SuppliersView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "suppliers" },
+                },
+                {
+                    path: "supplier-returns",
+                    name: "SupplierReturns",
+                    component: () => import("@/modules/purchases/views/SupplierReturnsView.vue"),
+                    meta: { roles: ["Manager", "Admin", "Pharmacist", "SuperAdmin"], module: "purchases" },
                 },
                 {
                     path: "returns",
                     name: "Returns",
-                    component: () => import("@/project/pos/ReturnsView.vue"),
+                    component: () => import("@/modules/pos/views/ReturnsView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "returns" },
                 },
                 {
                     path: "orders",
                     name: "Orders",
-                    component: () => import("@/project/pos/OrdersView.vue"),
+                    component: () => import("@/modules/pos/views/OrdersView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "orders" },
+                },
+                {
+                    path: "delivery",
+                    name: "Delivery",
+                    component: () => import("@/modules/pos/views/DeliveryView.vue"),
+                    meta: { roles: ["Cashier", "Manager", "Admin", "SuperAdmin"], module: "delivery" },
+                },
+                {
+                    path: "driver-portal",
+                    name: "DriverPortal",
+                    component: () => import("@/modules/pos/views/DriverPortalView.vue"),
+                    meta: { roles: ["Driver", "Cashier", "Manager", "Admin", "SuperAdmin"], module: "delivery" },
                 },
                 {
                     path: "shifts",
                     name: "AllShifts",
-                    component: () => import("@/project/pos/AllShiftsView.vue"),
+                    component: () => import("@/modules/pos/views/AllShiftsView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "shifts" },
                 },
                 {
                     path: "my-shift",
                     name: "MyShift",
-                    component: () => import("@/project/pos/ShiftView.vue"),
+                    component: () => import("@/modules/pos/views/ShiftView.vue"),
                     meta: { roles: ["Manager", "Cashier", "Admin", "SuperAdmin"], module: "shifts" },
                 },
                 {
                     path: "settings",
                     name: "Settings",
-                    component: () => import("@/project/pos/SettingsView.vue"),
+                    component: () => import("@/modules/settings/views/SettingsView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "settings" },
                 },
                 {
                     path: "users",
                     name: "Users",
-                    component: () => import("@/project/pos/UsersView.vue"),
+                    component: () => import("@/modules/identity/views/UsersView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "users" },
                 },
                 {
                     path: "stock-count",
                     name: "StockCount",
-                    component: () => import("@/project/pos/StockCountView.vue"),
+                    component: () => import("@/modules/inventory/views/StockCountView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "stock-count" },
                 },
                 {
                     path: "damages",
                     name: "Damages",
-                    component: () => import("@/project/pos/DamagesView.vue"),
+                    component: () => import("@/modules/inventory/views/DamagesView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "damages" },
+                },
+                {
+                    path: "shortages",
+                    name: "Shortages",
+                    component: () => import("@/modules/inventory/views/ShortagesView.vue"),
+                    meta: { roles: ["Manager", "Admin", "Pharmacist", "SuperAdmin", "Cashier"], module: "inventory" },
                 },
                 {
                     path: "receivables",
                     name: "Receivables",
-                    component: () => import("@/project/pos/ReceivablesView.vue"),
+                    component: () => import("@/modules/customers/views/ReceivablesView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "receivables" },
                 },
                 {
                     path: "expenses",
                     name: "Expenses",
-                    component: () => import("@/project/pos/ExpensesView.vue"),
+                    component: () => import("@/modules/finance/views/ExpensesView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "expenses" },
                 },
                 {
                     path: "payroll",
                     name: "Payroll",
-                    component: () => import("@/project/pos/PayrollView.vue"),
-                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "payroll" },
+                    redirect: "/hr",
+                },
+                // ── HR Module Routes ──
+                {
+                    path: "hr",
+                    name: "HrDashboard",
+                    component: () => import("@/modules/hr/views/HrDashboardView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/employees",
+                    name: "HrEmployees",
+                    component: () => import("@/modules/hr/views/EmployeesView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/payslips",
+                    name: "HrPayslips",
+                    component: () => import("@/modules/hr/views/PayslipsView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/adjustments",
+                    name: "HrAdjustments",
+                    component: () => import("@/modules/hr/views/AdjustmentsView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/payments",
+                    name: "HrPayments",
+                    component: () => import("@/modules/hr/views/PaymentsLogView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/attendance",
+                    name: "HrAttendance",
+                    component: () => import("@/modules/hr/views/AttendanceView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/leaves",
+                    name: "HrLeaves",
+                    component: () => import("@/modules/hr/views/LeavesView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "hr" },
+                },
+                {
+                    path: "hr/portal",
+                    name: "HrPortal",
+                    component: () => import("@/modules/hr/views/EssPortalView.vue"),
+                    meta: { roles: ["Cashier", "Delivery", "Pharmacist", "Doctor", "Accountant", "HR", "Manager", "Admin", "SuperAdmin"], module: "hr" },
                 },
                 {
                     path: "reports",
                     name: "Reports",
-                    component: () => import("@/project/pos/ReportsView.vue"),
+                    component: () => import("@/modules/analytics/views/ReportsView.vue"),
                     meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "reports" },
                 },
                 {
                     path: "notifications",
                     name: "Notifications",
-                    component: () => import("@/project/pos/NotificationsView.vue"),
+                    component: () => import("@/modules/settings/views/NotificationsView.vue"),
                     meta: { roles: ["Manager", "Cashier", "Admin", "SuperAdmin"], module: "notifications" },
+                },
+                // ── Pharmacy Module Routes ──
+                {
+                    path: "prescriptions",
+                    name: "Prescriptions",
+                    component: () => import("@/modules/pharmacy/views/PrescriptionsView.vue"),
+                    meta: { roles: ["Manager", "Cashier", "Admin", "SuperAdmin"], module: "prescriptions", feature: "hasPrescriptions" },
+                },
+                {
+                    path: "pharmacy/patients",
+                    name: "PatientProfiles",
+                    component: () => import("@/modules/pharmacy/views/PatientProfilesView.vue"),
+                    meta: { roles: ["Manager", "Cashier", "Admin", "SuperAdmin"], module: "patientProfiles", feature: "hasPatientProfiles" },
+                },
+                {
+                    path: "pharmacy/controlled-substances",
+                    name: "ControlledSubstances",
+                    component: () => import("@/modules/pharmacy/views/ControlledSubstancesView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "controlledSubstances", feature: "hasControlledSubstances" },
+                },
+                {
+                    path: "pharmacy/recalls",
+                    name: "DrugRecalls",
+                    component: () => import("@/modules/pharmacy/views/DrugRecallsView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "drugRecalls", feature: "hasDrugRecalls" },
+                },
+                {
+                    path: "pharmacy/directory",
+                    name: "DrugDirectory",
+                    component: () => import("@/modules/pharmacy/views/DrugDirectoryView.vue"),
+                    meta: { roles: ["Manager", "Cashier", "Admin", "Pharmacist", "SuperAdmin"], module: "prescriptions", feature: "hasPrescriptions" },
+                },
+                // ── Multi-Branch & Permissions Routes ──
+                {
+                    path: "branches/dashboard",
+                    alias: ["branches-dashboard"],
+                    name: "BranchesDashboard",
+                    component: () => import("@/modules/settings/views/BranchesDashboardView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "settings" },
+                },
+                {
+                    path: "branches",
+                    alias: ["settings/branches"],
+                    name: "Branches",
+                    component: () => import("@/modules/settings/views/BranchesView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "settings" },
+                },
+                {
+                    path: "settings/branches",
+                    redirect: "/branches",
+                },
+                {
+                    path: "branch-pricing",
+                    name: "BranchPricing",
+                    component: () => import("@/modules/catalog/views/BranchPricingView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "products" },
+                },
+                {
+                    path: "delegated-permissions",
+                    name: "DelegatedPermissions",
+                    component: () => import("@/modules/identity/views/DelegatedPermissionsView.vue"),
+                    meta: { roles: ["Manager", "Admin", "SuperAdmin"], module: "users" },
                 },
             ],
         },
@@ -167,6 +301,12 @@ const router = createRouter({
                     name: "superAdminDashboard",
                     component: () => import("@/superadmin/views/SuperAdminDashboardView.vue"),
                     meta: { title: "لوحة مؤشرات المنصة" }
+                },
+                {
+                    path: "hierarchy-tree",
+                    name: "superAdminHierarchyTree",
+                    component: () => import("@/superadmin/views/SuperAdminHierarchyTreeView.vue"),
+                    meta: { title: "الهيكل الشجري للمنظومة" }
                 },
                 {
                     path: "tenants",
@@ -216,7 +356,7 @@ const router = createRouter({
         {
             path: "/:pathMatch(.*)*",
             name: "NotFound",
-            component: () => import("@/project/NotFound.vue"),
+            component: () => import("@/modules/identity/views/NotFound.vue"),
         },
     ],
 });
@@ -266,41 +406,59 @@ router.beforeEach(async (to, from, next) => {
         return next({ name: "login" });
     }
 
+    // Feature Flag Guard: Block routes whose feature is disabled for the store
+    if (to.meta && to.meta.feature) {
+        const isPharm = posStore.tenantFeatures?.businessType?.toLowerCase()?.includes("pharm") || 
+                        posStore.tenantFeatures?.BusinessType?.toLowerCase()?.includes("pharm") ||
+                        posStore.tenantFeatures?.businessType === "صيدلية" ||
+                        posStore.tenantFeatures?.BusinessType === "صيدلية" ||
+                        posStore.hasFeature("prescriptions");
+        if (isPharm && ["hasPrescriptions", "hasPatientProfiles", "hasControlledSubstances", "hasDrugRecalls"].includes(to.meta.feature)) {
+            // Pharmacy routes allowed for pharmacy store
+        } else if (!posStore.hasFeature(to.meta.feature)) {
+            return next(posStore.role === "Cashier" ? "/pos" : "/dashboard");
+        }
+    }
+
     // Tenant Module Guard: Block routes whose module is disabled for the store
-    if (to.meta && to.meta.module) {
+    // Skip if the route already has a feature flag (feature guard above already validated)
+    if (to.meta && to.meta.module && !to.meta.feature) {
         if (!posStore.hasModule(to.meta.module)) {
             return next(posStore.role === "Cashier" ? "/pos" : "/dashboard");
         }
     }
 
-    // Dynamic Role-based Page Access for non-admins
-    const normalizedRole = (posStore.role || "").toLowerCase();
-    if (normalizedRole !== "admin" && normalizedRole !== "superadmin") {
-        const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase());
+    // Dynamic Role-based Page Access (strictly for ALL store roles based on backend RBAC)
+    const normalizedRole = (posStore.role || posStore.user?.role || localStorage.getItem("posRole") || "").toLowerCase();
+    const isPlatformSuperAdmin = normalizedRole === "superadmin";
+
+    if (!isPlatformSuperAdmin) {
+        const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase().trim());
         const isPublicPath = to.path === "/" || to.name === "login" || to.name === "NotFound";
 
-        if (!isPublicPath) {
-            const targetPath = to.path.toLowerCase();
+        if (!isPublicPath && authorizedPages.length > 0) {
+            const targetPath = to.path.toLowerCase().trim();
             let hasAccess = authorizedPages.includes(targetPath);
 
             // Allow /my-shift if user has access to /shifts or /pos
             if (targetPath === '/my-shift' || targetPath === '/my-shift/') {
-                hasAccess = authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos'));
+                hasAccess = authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos') || p.includes('/my-shift'));
             }
 
-            // If user is Manager, allow pages designated for Manager in route meta
-            if (!hasAccess && normalizedRole === 'manager' && to.meta?.roles) {
-                const allowedRoles = (to.meta.roles || []).map(r => r.toLowerCase());
-                if (allowedRoles.includes('manager')) {
-                    hasAccess = true;
-                }
+            // Allow sub-pages if parent module route is authorized
+            if (targetPath.startsWith('/pharmacy/') && authorizedPages.some(p => p.includes('/prescriptions') || p.includes(targetPath))) {
+                hasAccess = true;
+            }
+            if (targetPath.startsWith('/hr/') && authorizedPages.some(p => p.includes('/hr') || p.includes('/payroll') || p.includes(targetPath))) {
+                hasAccess = true;
+            }
+            if (targetPath.startsWith('/branches/') && authorizedPages.some(p => p.includes('/branches') || p.includes('/settings') || p.includes(targetPath))) {
+                hasAccess = true;
             }
 
             if (!hasAccess) {
-                if (authorizedPages.length > 0) {
-                    return next(authorizedPages[0]);
-                }
-                return next(normalizedRole === "cashier" ? "/pos" : "/dashboard");
+                const fallbackRoute = authorizedPages.includes("/pos") ? "/pos" : (authorizedPages[0] || "/pos");
+                return next(fallbackRoute);
             }
         }
     }

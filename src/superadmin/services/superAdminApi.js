@@ -77,11 +77,15 @@ export const superAdminApi = {
     login: (credentials) => superAdminClient.post("/superadmin/login", credentials, { headers: { disableToast: true } }),
     getProfile: () => superAdminClient.get("/superadmin/me"),
     changeSuperAdminPassword: (newPassword, securityPassword) => superAdminClient.post("/superadmin/change-password", { newPassword, securityPassword }),
-    impersonate: (tenantId) => superAdminClient.post(`/superadmin/impersonate/${tenantId}`, {}, { headers: { disableToast: true } }),
+    impersonate: (tenantId, branchId = null) => {
+        const url = branchId ? `/superadmin/impersonate/${tenantId}?branchId=${branchId}` : `/superadmin/impersonate/${tenantId}`;
+        return superAdminClient.post(url, {}, { headers: { disableToast: true } });
+    },
 
-    // Stats
+    // Stats & Topology
     getOverviewStats: () => superAdminClient.get("/superadmin/stats/overview"),
     getSystemHealth: () => superAdminClient.get("/superadmin/stats/health", { headers: { disableToast: true } }),
+    getHierarchyTree: () => superAdminClient.get("/superadmin/tenants/hierarchy-tree"),
 
     // Tenants
     getTenants: (params) => superAdminClient.get("/superadmin/tenants", { params }),
@@ -117,6 +121,14 @@ export const superAdminApi = {
     createPreset: (data) => superAdminClient.post("/superadmin/presets", data),
     updatePreset: (id, data) => superAdminClient.put(`/superadmin/presets/${id}`, data),
     deletePreset: (id) => superAdminClient.delete(`/superadmin/presets/${id}`),
+
+    // Tenant Branches & Warehouses Management
+    createTenantBranch: (tenantId, data) => superAdminClient.post(`/superadmin/tenants/${tenantId}/branches`, data),
+    updateTenantBranch: (tenantId, branchId, data) => superAdminClient.put(`/superadmin/tenants/${tenantId}/branches/${branchId}`, data),
+    createTenantWarehouse: (tenantId, data) => superAdminClient.post(`/superadmin/tenants/${tenantId}/warehouses`, data),
+    updateTenantWarehouse: (tenantId, warehouseId, data) => superAdminClient.put(`/superadmin/tenants/${tenantId}/warehouses/${warehouseId}`, data),
+    linkTenantWarehouse: (tenantId, branchId, data) => superAdminClient.post(`/superadmin/tenants/${tenantId}/branches/${branchId}/warehouses`, data),
+    unlinkTenantWarehouse: (tenantId, branchId, warehouseId) => superAdminClient.delete(`/superadmin/tenants/${tenantId}/branches/${branchId}/warehouses/${warehouseId}`),
 
     // Audit Logs
     getAuditLogs: (params) => superAdminClient.get("/superadmin/audit-logs", { params }),

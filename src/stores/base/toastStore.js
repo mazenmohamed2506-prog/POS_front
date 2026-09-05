@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { sanitizeErrorString } from "@/utilities/functions";
 
 export const useToastStore = defineStore("toast", () => {
     let toastService = null;
@@ -9,15 +10,15 @@ export const useToastStore = defineStore("toast", () => {
 
     function formatMessage(msg) {
         if (!msg) return "";
-        if (typeof msg === "string") return msg;
-        if (Array.isArray(msg)) return msg.filter(Boolean).join(" \n ");
+        if (typeof msg === "string") return sanitizeErrorString(msg);
+        if (Array.isArray(msg)) return msg.filter(Boolean).map(sanitizeErrorString).filter(Boolean).join(" • ");
         if (typeof msg === "object") {
-            if (msg.detail) return String(msg.detail);
-            if (msg.message) return String(msg.message);
-            if (msg.error) return String(msg.error);
-            return JSON.stringify(msg);
+            if (msg.detail) return sanitizeErrorString(String(msg.detail));
+            if (msg.message) return sanitizeErrorString(String(msg.message));
+            if (msg.error) return sanitizeErrorString(String(msg.error));
+            return "";
         }
-        return String(msg);
+        return sanitizeErrorString(String(msg));
     }
 
     function addSuccessToast(message, summary = "تمت العملية بنجاح", life = 3500) {

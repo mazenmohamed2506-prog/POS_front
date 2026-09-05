@@ -129,6 +129,7 @@ const availableModules = [
     { key: "appointments", name: "حجز المواعيد (للصالونات)" },
     { key: "receivables", name: "العملاء والذمم المدينة" },
     { key: "shifts", name: "تقفيل وتسليم الورديات" },
+    { key: "delivery", name: "إدارة التوصيل والأسطول والدليفري" },
     { key: "payroll", name: "مسيرات الرواتب والموظفين" },
     { key: "expenses", name: "سجل المصروفات التشغيلية" },
     { key: "reports", name: "التقارير المالية والأرباح" },

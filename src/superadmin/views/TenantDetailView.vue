@@ -35,7 +35,12 @@ import {
     Image as ImageIcon,
     Trash2,
     Link as LinkIcon,
-    RefreshCw
+    RefreshCw,
+    GitBranch,
+    MapPin,
+    Phone,
+    Star,
+    Network
 } from "lucide-vue-next";
 
 const route = useRoute();
@@ -44,7 +49,23 @@ const authStore = useSuperAdminAuthStore();
 const toastStore = useToastStore();
 
 const tenantId = route.params.id;
-const activeTab = ref("branding"); // 'branding' | 'modules' | 'users' | 'danger' | 'audit'
+const activeTab = ref("branding"); // 'branding' | 'branches' | 'modules' | 'users' | 'danger' | 'audit'
+
+const handleImpersonateBranch = async (branchId = null) => {
+    try {
+        await authStore.impersonateTenant(tenantId, router, branchId);
+    } catch (e) {
+        toastStore.addErrorToast("تعذر الدخول للفرع المطلوب");
+    }
+};
+
+const handleOpenBranchesManager = async () => {
+    try {
+        await authStore.impersonateTenant(tenantId, router, null, "/branches");
+    } catch (e) {
+        toastStore.addErrorToast("تعذر الانتقال لإدارة الفروع");
+    }
+};
 const loading = ref(true);
 const savingBranding = ref(false);
 const savingModules = ref(false);
@@ -80,6 +101,7 @@ const availableModules = [
     { key: "appointments", name: "حجز المواعيد والخدمات", desc: "جدولة مواعيد العملاء والموظفين", category: "special" },
     { key: "receivables", name: "العملاء والذمم المدينة", desc: "البيع الآجل والتحصيلات", category: "finance" },
     { key: "shifts", name: "متابعة وتقفيل الورديات", desc: "عهدة الكاشير وتسليم الدرج", category: "operations" },
+    { key: "delivery", name: "إدارة التوصيل والأسطول والدليفري", desc: "رادار الطيارين، مراقبة الرحلات وتصفية عهدة الكباتن", category: "operations" },
     { key: "expenses", name: "سجل المصروفات والنثريات", desc: "المصاريف التشغيلية والإيجارات", category: "finance" },
     { key: "payroll", name: "شؤون الموظفين والمرتبات", desc: "مسيرات الرواتب والسلف والمكافآت", category: "hr" },
     { key: "reports", name: "التقارير المالية والأرباح", desc: "قائمة الدخل والضرائب وحركة الصندوق", category: "finance" },
@@ -229,6 +251,155 @@ const handleCreateUser = async () => {
         // handled
     } finally {
         addUserSubmitting.value = false;
+    }
+};
+
+// ── SuperAdmin Branch & Warehouse Management ──
+const superBranchModalVisible = ref(false);
+const editingSuperBranch = ref(null);
+const superBranchForm = ref({ name: "", code: "", address: "", phone: "", isDefault: false });
+const savingBranch = ref(false);
+
+const superWarehouseModalVisible = ref(false);
+const editingSuperWarehouse = ref(null);
+const superWarehouseForm = ref({ name: "", code: "", warehouseType: "Main", address: "", isDefault: false });
+const savingWarehouse = ref(false);
+
+const superLinkModalVisible = ref(false);
+const targetBranchForLink = ref(null);
+const superLinkForm = ref({ warehouseId: null, priority: 1, allowDirectSale: true });
+const savingLink = ref(false);
+
+const openCreateBranchModal = () => {
+    editingSuperBranch.value = null;
+    superBranchForm.value = {
+        name: "",
+        code: `BR-${((tenant.value?.branches?.length || 0) + 1).toString().padStart(2, "0")}`,
+        address: "",
+        phone: "",
+        isDefault: !tenant.value?.branches?.length
+    };
+    superBranchModalVisible.value = true;
+};
+
+const openEditBranchModal = (branch) => {
+    editingSuperBranch.value = branch;
+    superBranchForm.value = {
+        name: branch.name,
+        code: branch.code,
+        address: branch.address || "",
+        phone: branch.phone || "",
+        isDefault: branch.isDefault || false
+    };
+    superBranchModalVisible.value = true;
+};
+
+const handleSaveBranch = async () => {
+    if (!superBranchForm.value.name) {
+        toastStore.addWarningToast("يرجى كتابة اسم الفرع");
+        return;
+    }
+    savingBranch.value = true;
+    try {
+        if (editingSuperBranch.value) {
+            await superAdminApi.updateTenantBranch(tenantId, editingSuperBranch.value.id, superBranchForm.value);
+            toastStore.addSuccessToast("تم تحديث بيانات الفرع بنجاح");
+        } else {
+            await superAdminApi.createTenantBranch(tenantId, superBranchForm.value);
+            toastStore.addSuccessToast("تم إضافة الفرع الجديد للمتجر بنجاح");
+        }
+        superBranchModalVisible.value = false;
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        savingBranch.value = false;
+    }
+};
+
+const openCreateWarehouseModal = () => {
+    editingSuperWarehouse.value = null;
+    superWarehouseForm.value = {
+        name: "",
+        code: `WH-${((tenant.value?.warehouses?.length || 0) + 1).toString().padStart(2, "0")}`,
+        warehouseType: "Main",
+        address: "",
+        isDefault: !tenant.value?.warehouses?.length
+    };
+    superWarehouseModalVisible.value = true;
+};
+
+const openEditWarehouseModal = (wh) => {
+    editingSuperWarehouse.value = wh;
+    superWarehouseForm.value = {
+        name: wh.name,
+        code: wh.code,
+        warehouseType: wh.warehouseType || "Main",
+        address: wh.address || "",
+        isDefault: wh.isDefault || false
+    };
+    superWarehouseModalVisible.value = true;
+};
+
+const handleSaveWarehouse = async () => {
+    if (!superWarehouseForm.value.name) {
+        toastStore.addWarningToast("يرجى كتابة اسم المستودع");
+        return;
+    }
+    savingWarehouse.value = true;
+    try {
+        if (editingSuperWarehouse.value) {
+            await superAdminApi.updateTenantWarehouse(tenantId, editingSuperWarehouse.value.id, superWarehouseForm.value);
+            toastStore.addSuccessToast("تم تحديث بيانات المستودع بنجاح");
+        } else {
+            await superAdminApi.createTenantWarehouse(tenantId, superWarehouseForm.value);
+            toastStore.addSuccessToast("تم إضافة المستودع الجديد للمتجر بنجاح");
+        }
+        superWarehouseModalVisible.value = false;
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        savingWarehouse.value = false;
+    }
+};
+
+const openLinkWarehouseModal = (branch) => {
+    targetBranchForLink.value = branch;
+    superLinkForm.value = {
+        warehouseId: tenant.value?.warehouses?.[0]?.id || null,
+        priority: (branch.warehouses?.length || 0) + 1,
+        allowDirectSale: true
+    };
+    superLinkModalVisible.value = true;
+};
+
+const handleSaveLink = async () => {
+    if (!superLinkForm.value.warehouseId) {
+        toastStore.addWarningToast("يرجى اختيار المستودع المراد ربطه");
+        return;
+    }
+    savingLink.value = true;
+    try {
+        await superAdminApi.linkTenantWarehouse(tenantId, targetBranchForLink.value.id, superLinkForm.value);
+        toastStore.addSuccessToast("تم ربط المستودع بالفرع وتحديد أولوية الصرف بنجاح");
+        superLinkModalVisible.value = false;
+        loadTenantDetail();
+    } catch (e) {
+        // handled
+    } finally {
+        savingLink.value = false;
+    }
+};
+
+const handleUnlinkWarehouse = async (branchId, warehouseId) => {
+    if (!confirm("هل أنت متأكد من إلغاء ربط هذا المستودع من هذا الفرع؟")) return;
+    try {
+        await superAdminApi.unlinkTenantWarehouse(tenantId, branchId, warehouseId);
+        toastStore.addSuccessToast("تم إلغاء ربط المستودع بنجاح");
+        loadTenantDetail();
+    } catch (e) {
+        // handled
     }
 };
 
@@ -384,9 +555,9 @@ const handleStatusToggle = async () => {
     }
 };
 
-const handleImpersonate = async () => {
+const handleImpersonate = async (branchId = null) => {
     try {
-        await authStore.impersonateTenant(tenantId, router);
+        await authStore.impersonateTenant(tenantId, router, branchId);
     } catch (e) {
         toastStore.addErrorToast("فشل بدء جلسة المحاكاة");
     }
@@ -482,6 +653,15 @@ onMounted(() => {
             >
                 <Building2 class="w-4 h-4" />
                 <span>الهوية والبيانات</span>
+            </button>
+
+            <button
+                class="tab-btn"
+                :class="{ 'is-active': activeTab === 'branches' }"
+                @click="activeTab = 'branches'"
+            >
+                <GitBranch class="w-4 h-4" />
+                <span>الفروع والمستودعات ({{ tenant.branches?.length || 0 }})</span>
             </button>
 
             <button
@@ -653,6 +833,230 @@ onMounted(() => {
                     </button>
                 </div>
             </form>
+        </div>
+
+        <!-- TAB: Branches & Warehouses -->
+        <div v-if="activeTab === 'branches'" class="tab-card">
+            <div class="branches-tab-header">
+                <div>
+                    <h3 class="tab-section-title mb-1">هيكلة الفروع والمستودعات وسلاسل التوريد</h3>
+                    <p class="tab-section-desc">
+                        بصفتك مدير المنصة (Super Admin)، يمكنك إنشاء فروع هذا المتجر وتزويد مستودعاته وضبط شلال الصرف المخزني وفق خطة اشتراكه.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button class="save-btn cursor-pointer" @click="openCreateBranchModal">
+                        <Building2 class="w-4 h-4" />
+                        <span>+ إضافة فرع لهذا المتجر</span>
+                    </button>
+
+                    <button class="action-outline-btn cursor-pointer bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" @click="openCreateWarehouseModal">
+                        <Package class="w-4 h-4" />
+                        <span>+ إضافة مستودع لهذا المتجر</span>
+                    </button>
+
+                    <router-link to="/admin/hierarchy-tree" class="action-outline-btn">
+                        <Network class="w-4 h-4 text-indigo-500" />
+                        <span>الهيكل الشجري</span>
+                    </router-link>
+                </div>
+            </div>
+
+            <!-- Branch & Warehouse Summary Cards -->
+            <div class="branches-stats-row mb-6">
+                <div class="branch-summary-pill">
+                    <div class="pill-icon indigo"><Building2 class="w-4 h-4" /></div>
+                    <div class="pill-data">
+                        <span class="pill-val font-mono">{{ tenant.branches?.length || 0 }}</span>
+                        <span class="pill-label">فروع معتمدة</span>
+                    </div>
+                </div>
+
+                <div class="branch-summary-pill">
+                    <div class="pill-icon emerald"><Package class="w-4 h-4" /></div>
+                    <div class="pill-data">
+                        <span class="pill-val font-mono">{{ tenant.warehouses?.length || 0 }}</span>
+                        <span class="pill-label">مستودعات ومخازن</span>
+                    </div>
+                </div>
+
+                <div class="branch-summary-pill">
+                    <div class="pill-icon amber"><Star class="w-4 h-4" /></div>
+                    <div class="pill-data">
+                        <span class="pill-val">{{ tenant.branches?.find(b => b.isDefault)?.name || 'الفرع الرئيسي' }}</span>
+                        <span class="pill-label">الفرع الافتراضي</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Branches List -->
+            <div class="branches-section-title mb-3 flex items-center justify-between">
+                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <GitBranch class="w-4 h-4 text-indigo-500" />
+                    <span>قائمة الفروع التشغيلية (Branches)</span>
+                </h4>
+                <button class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer flex items-center gap-1" @click="openCreateBranchModal">
+                    <span>+ فرع جديد</span>
+                </button>
+            </div>
+
+            <div class="branches-grid mb-8">
+                <div
+                    v-for="branch in tenant.branches"
+                    :key="branch.id"
+                    class="branch-item-card"
+                    :class="{ 'is-default': branch.isDefault }"
+                >
+                    <div v-if="branch.isDefault" class="default-branch-ribbon">
+                        <Star class="w-3 h-3 fill-current" />
+                        <span>الفرع الرئيسي الافتراضي</span>
+                    </div>
+
+                    <div class="branch-card-header">
+                        <div class="branch-meta-block">
+                            <h4 class="branch-name">{{ branch.name }}</h4>
+                            <span class="branch-code font-mono">{{ branch.code }}</span>
+                        </div>
+                        <span class="branch-status-badge" :class="branch.isActive ? 'active' : 'inactive'">
+                            <span class="dot-sm"></span>
+                            <span>{{ branch.isActive ? 'نشط' : 'معطل' }}</span>
+                        </span>
+                    </div>
+
+                    <div class="branch-card-details">
+                        <div v-if="branch.address" class="detail-row">
+                            <MapPin class="w-3.5 h-3.5 text-slate-400" />
+                            <span>{{ branch.address }}</span>
+                        </div>
+                        <div v-if="branch.phone" class="detail-row">
+                            <Phone class="w-3.5 h-3.5 text-slate-400" />
+                            <span class="font-mono">{{ branch.phone }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Linked Warehouses -->
+                    <div class="linked-warehouses-box">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="linked-wh-title">شلال أولويات الصرف المخزني:</span>
+                            <button
+                                class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                @click="openLinkWarehouseModal(branch)"
+                            >
+                                + ربط مخزن
+                            </button>
+                        </div>
+
+                        <div v-if="branch.warehouses?.length" class="wh-chips-list">
+                            <div
+                                v-for="wh in branch.warehouses"
+                                :key="wh.id"
+                                class="wh-chip group/chip"
+                            >
+                                <span class="priority-num font-mono">{{ wh.priority }}</span>
+                                <span class="wh-name">{{ wh.name }}</span>
+                                <span v-if="wh.allowDirectSale" class="direct-sale-tag">بيع مباشر</span>
+                                <button
+                                    class="text-slate-400 hover:text-rose-500 transition-colors p-0.5 cursor-pointer ml-1"
+                                    @click.stop="handleUnlinkWarehouse(branch.id, wh.id)"
+                                    title="إلغاء ربط المستودع من هذا الفرع"
+                                >
+                                    <Trash2 class="w-3 h-3" />
+                                </button>
+                            </div>
+                        </div>
+                        <span v-else class="text-xs text-slate-400 italic">لا توجد مستودعات مخصصة لهذا الفرع حالياً</span>
+                    </div>
+
+                    <div class="branch-card-actions flex items-center justify-between gap-2">
+                        <button
+                            class="action-outline-btn text-xs py-1.5 px-2.5 cursor-pointer"
+                            @click="openEditBranchModal(branch)"
+                        >
+                            <span>تعديل الفرع</span>
+                        </button>
+
+                        <button
+                            class="impersonate-branch-btn cursor-pointer"
+                            @click="handleImpersonateBranch(branch.id)"
+                            :title="'الدخول الفوري بصفة ' + branch.name"
+                        >
+                            <ExternalLink class="w-3.5 h-3.5" />
+                            <span>دخول بصفة الفرع</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="!tenant.branches?.length" class="empty-branches-card col-span-2">
+                    <Building2 class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
+                    <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">لم يتم تسجيل فروع مخصصة بعد</p>
+                    <p class="text-xs text-slate-400 mt-1">اضغط على زر "+ إضافة فرع لهذا المتجر" لإنشاء فرعه الأول.</p>
+                </div>
+            </div>
+
+            <!-- Warehouses Section -->
+            <div class="branches-section-title mb-3 flex items-center justify-between">
+                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <Package class="w-4 h-4 text-emerald-500" />
+                    <span>سجل المستودعات والمخازن التابعة للمتجر (Warehouses)</span>
+                </h4>
+                <button class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1" @click="openCreateWarehouseModal">
+                    <span>+ مستودع جديد</span>
+                </button>
+            </div>
+
+            <div class="warehouses-grid mb-6">
+                <div
+                    v-for="wh in tenant.warehouses"
+                    :key="wh.id"
+                    class="warehouse-item-card"
+                >
+                    <div class="wh-card-top flex items-start justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="wh-icon-box">
+                                <Package class="w-5 h-5 text-emerald-500" />
+                            </div>
+                            <div class="wh-meta">
+                                <span class="wh-title">{{ wh.name }}</span>
+                                <span class="wh-code font-mono text-xs text-slate-400">{{ wh.code }}</span>
+                            </div>
+                        </div>
+                        <button
+                            class="text-xs text-slate-400 hover:text-indigo-500 transition-colors p-1"
+                            @click="openEditWarehouseModal(wh)"
+                            title="تعديل المستودع"
+                        >
+                            <SlidersHorizontal class="w-3.5 h-3.5" />
+                        </button>
+                    </div>
+                    <div class="wh-tags-row">
+                        <span class="tag-pill central" v-if="wh.warehouseType === 'Central' || wh.warehouseType === 'Main'">مستودع مركزي</span>
+                        <span class="tag-pill local" v-else-if="wh.warehouseType === 'Local'">مستودع محلي</span>
+                        <span class="tag-pill danger" v-else-if="wh.warehouseType === 'Quarantine'">حجر صحي وتوالف</span>
+                        <span class="tag-pill default" v-if="wh.isDefault">مستودع افتراضي</span>
+                    </div>
+                </div>
+
+                <div v-if="!tenant.warehouses?.length" class="empty-branches-card col-span-3">
+                    <Package class="w-8 h-8 text-slate-400 mb-1 mx-auto" />
+                    <p class="text-xs text-slate-400">لا توجد مستودعات مسجلة. اضغط "+ إضافة مستودع لهذا المتجر" لإنشاء مستودع.</p>
+                </div>
+            </div>
+
+            <!-- How It Works Callout -->
+            <div class="multi-branch-guide-box">
+                <div class="guide-icon-wrap">
+                    <Sparkles class="w-5 h-5 text-indigo-500" />
+                </div>
+                <div class="guide-text-wrap">
+                    <h5 class="guide-title">💡 سياسة إدارة المنصة للفروع والمستودعات:</h5>
+                    <p class="guide-desc">
+                        1. أنت كـ <strong>Super Admin</strong> تملك حصرياً صلاحية تزويد وإنشاء وتعديل الفروع والمستودعات لكل متجر بحسب باقة اشتراكه.<br />
+                        2. صاحب المتجر ومدير الفروع يتابع الفروع ومبيعاتها ووردياتها اللحظية عبر <strong>"لوحة تحكم الفروع"</strong> دون إمكانية تجاوز حصة الفروع المخصصة له.<br />
+                        3. شلال أولويات الصرف (Priority 1, 2, 3) يحدد للمتجر ترتيب سحب البضاعة آلياً في نقاط البيع (POS).
+                    </p>
+                </div>
+            </div>
         </div>
 
         <!-- TAB 2: Modules Toggle Matrix -->
@@ -990,6 +1394,237 @@ onMounted(() => {
                         @click="handleDeleteUser"
                     >
                         {{ deleteUserSubmitting ? 'جاري الحذف...' : 'نعم، حذف المستخدم' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SuperAdmin Branch Modal -->
+        <div v-if="superBranchModalVisible" class="modal-backdrop" @click.self="superBranchModalVisible = false">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-indigo">
+                        <Building2 class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title">{{ editingSuperBranch ? 'تعديل بيانات الفرع' : 'إضافة فرع جديد للمتجر' }}</h3>
+                        <p class="modal-subtitle">المتجر: {{ tenant.name }} ({{ tenant.code }})</p>
+                    </div>
+                    <button class="modal-close" @click="superBranchModalVisible = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body space-y-4">
+                    <div class="form-group">
+                        <label class="form-label">اسم الفرع <span class="text-rose-500">*</span></label>
+                        <input
+                            v-model="superBranchForm.name"
+                            type="text"
+                            class="form-input"
+                            placeholder="مثال: فرع المعادي، فرع المهندسين..."
+                        />
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="form-group">
+                            <label class="form-label">كود الفرع</label>
+                            <input
+                                v-model="superBranchForm.code"
+                                type="text"
+                                class="form-input font-mono"
+                                placeholder="BR-01"
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">رقم الهاتف</label>
+                            <input
+                                v-model="superBranchForm.phone"
+                                type="text"
+                                class="form-input font-mono"
+                                placeholder="010XXXXXXXX"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">العنوان الجغرافي</label>
+                        <input
+                            v-model="superBranchForm.address"
+                            type="text"
+                            class="form-input"
+                            placeholder="المدينة، الشارع، رقم المبنى"
+                        />
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2">
+                        <input
+                            id="superBranchDefault"
+                            v-model="superBranchForm.isDefault"
+                            type="checkbox"
+                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <label for="superBranchDefault" class="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                            تعيين كفرع رئيسي افتراضي للمتجر (Default HQ)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="superBranchModalVisible = false" :disabled="savingBranch">إلغاء</button>
+                    <button
+                        class="modal-btn confirm primary"
+                        :disabled="savingBranch"
+                        @click="handleSaveBranch"
+                    >
+                        {{ savingBranch ? 'جاري الحفظ...' : (editingSuperBranch ? 'حفظ التعديلات' : 'إنشاء الفرع') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SuperAdmin Warehouse Modal -->
+        <div v-if="superWarehouseModalVisible" class="modal-backdrop" @click.self="superWarehouseModalVisible = false">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-emerald">
+                        <Package class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title">{{ editingSuperWarehouse ? 'تعديل بيانات المستودع' : 'إضافة مستودع جديد للمتجر' }}</h3>
+                        <p class="modal-subtitle">المتجر: {{ tenant.name }} ({{ tenant.code }})</p>
+                    </div>
+                    <button class="modal-close" @click="superWarehouseModalVisible = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body space-y-4">
+                    <div class="form-group">
+                        <label class="form-label">اسم المستودع <span class="text-rose-500">*</span></label>
+                        <input
+                            v-model="superWarehouseForm.name"
+                            type="text"
+                            class="form-input"
+                            placeholder="مثال: المستودع المركزي الرئيسي، مخزن أرفف الصيدلية..."
+                        />
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="form-group">
+                            <label class="form-label">كود المستودع</label>
+                            <input
+                                v-model="superWarehouseForm.code"
+                                type="text"
+                                class="form-input font-mono"
+                                placeholder="WH-01"
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">نوع المستودع</label>
+                            <select v-model="superWarehouseForm.warehouseType" class="form-input">
+                                <option value="Main">📦 مستودع مركزي رئيسي</option>
+                                <option value="Local">🏬 مستودع محلي للفرع</option>
+                                <option value="Quarantine">🛡️ مستودع حجر أدوية وتوالف</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">العنوان أو الوصف</label>
+                        <input
+                            v-model="superWarehouseForm.address"
+                            type="text"
+                            class="form-input"
+                            placeholder="مكان المستودع"
+                        />
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2">
+                        <input
+                            id="superWarehouseDefault"
+                            v-model="superWarehouseForm.isDefault"
+                            type="checkbox"
+                            class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <label for="superWarehouseDefault" class="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                            تعيين كمستودع رئيسي افتراضي للمتجر
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="superWarehouseModalVisible = false" :disabled="savingWarehouse">إلغاء</button>
+                    <button
+                        class="modal-btn confirm primary"
+                        :disabled="savingWarehouse"
+                        @click="handleSaveWarehouse"
+                    >
+                        {{ savingWarehouse ? 'جاري الحفظ...' : (editingSuperWarehouse ? 'حفظ التعديلات' : 'إنشاء المستودع') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SuperAdmin Link Warehouse to Branch Modal -->
+        <div v-if="superLinkModalVisible" class="modal-backdrop" @click.self="superLinkModalVisible = false">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <div class="modal-icon bg-indigo">
+                        <LinkIcon class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div class="modal-title-group">
+                        <h3 class="modal-title">ربط مستودع بالفرع: {{ targetBranchForLink?.name }}</h3>
+                        <p class="modal-subtitle">تحديد أولوية الصرف المخزني التلقائي (FEFO Waterfall)</p>
+                    </div>
+                    <button class="modal-close" @click="superLinkModalVisible = false">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <div class="modal-body space-y-4">
+                    <div class="form-group">
+                        <label class="form-label">اختر المستودع <span class="text-rose-500">*</span></label>
+                        <select v-model="superLinkForm.warehouseId" class="form-input">
+                            <option v-for="wh in tenant.warehouses" :key="wh.id" :value="wh.id">
+                                {{ wh.name }} ({{ wh.code }}) - {{ wh.warehouseType }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">رتبة أولوية الصرف (Priority)</label>
+                        <input
+                            v-model.number="superLinkForm.priority"
+                            type="number"
+                            min="1"
+                            max="20"
+                            class="form-input font-mono"
+                        />
+                        <span class="text-[11px] text-slate-400 mt-1 block">الأولوية 1 يتم السحب منها أولاً، تليها 2 ثم 3 عند نفاد الرصيد.</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <input
+                            id="superLinkDirect"
+                            v-model="superLinkForm.allowDirectSale"
+                            type="checkbox"
+                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <label for="superLinkDirect" class="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                            السماح بالصرف المباشر لنقاط البيع (Direct POS Sale)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" @click="superLinkModalVisible = false" :disabled="savingLink">إلغاء</button>
+                    <button
+                        class="modal-btn confirm primary"
+                        :disabled="savingLink"
+                        @click="handleSaveLink"
+                    >
+                        {{ savingLink ? 'جاري الحفظ...' : 'تأكيد ربط المستودع' }}
                     </button>
                 </div>
             </div>
@@ -2100,5 +2735,376 @@ onMounted(() => {
     .toggle-status-btn {
         width: 100%;
     }
+}
+
+/* ── Branches & Warehouses Tab Styles ── */
+.branches-tab-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--sa-border-subtle);
+    margin-bottom: 1.5rem;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.action-outline-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: 10px;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.action-outline-btn:hover {
+    background: var(--sa-border);
+    color: var(--sa-text-primary);
+}
+
+.branches-stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.branch-summary-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border-subtle);
+    border-radius: 14px;
+}
+
+.pill-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pill-icon.indigo { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+.pill-icon.emerald { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.pill-icon.amber { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+
+.pill-data {
+    display: flex;
+    flex-direction: column;
+}
+
+.pill-val {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+}
+
+.pill-label {
+    font-size: 0.74rem;
+    color: var(--sa-text-muted);
+}
+
+.branches-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.25rem;
+}
+
+.branch-item-card {
+    position: relative;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    border-radius: 16px;
+    padding: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    transition: all 0.2s ease;
+}
+
+.branch-item-card.is-default {
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.03);
+}
+
+.default-branch-ribbon {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.branch-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.25rem;
+}
+
+.branch-meta-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.branch-name {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+    margin: 0;
+}
+
+.branch-code {
+    font-size: 0.72rem;
+    color: var(--sa-text-muted);
+}
+
+.branch-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.branch-status-badge.active {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+}
+
+.branch-status-badge.inactive {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+}
+
+.dot-sm {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.branch-card-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--sa-text-secondary);
+}
+
+.detail-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.linked-warehouses-box {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border-subtle);
+    border-radius: 10px;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.linked-wh-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--sa-text-muted);
+}
+
+.wh-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.wh-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    padding: 0.2rem 0.45rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+}
+
+.priority-num {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.15);
+    color: #6366f1;
+    font-weight: 800;
+    font-size: 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.direct-sale-tag {
+    font-size: 0.62rem;
+    color: #059669;
+    font-weight: 700;
+}
+
+.branch-card-actions {
+    margin-top: auto;
+    padding-top: 0.5rem;
+}
+
+.impersonate-branch-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.55rem;
+    border-radius: 8px;
+    background: var(--sa-accent-light);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    color: var(--sa-accent-text);
+    font-size: 0.8rem;
+    font-weight: 700;
+    transition: all 0.15s ease;
+}
+
+.impersonate-branch-btn:hover {
+    background: rgba(99, 102, 241, 0.25);
+    transform: translateY(-1px);
+}
+
+/* ── Warehouses Grid ── */
+.warehouses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+}
+
+.warehouse-item-card {
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    border-radius: 12px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.wh-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.wh-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(16, 185, 129, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wh-meta {
+    display: flex;
+    flex-direction: column;
+}
+
+.wh-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+}
+
+.wh-tags-row {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.tag-pill {
+    font-size: 0.68rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.tag-pill.central { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+.tag-pill.local { background: var(--sa-surface); border: 1px solid var(--sa-border); color: var(--sa-text-muted); }
+.tag-pill.direct { background: rgba(16, 185, 129, 0.12); color: #059669; }
+
+/* ── Multi-Branch Guide Box ── */
+.multi-branch-guide-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.06) 0%, rgba(59, 130, 246, 0.04) 100%);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+}
+
+.guide-icon-wrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(99, 102, 241, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.guide-text-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.guide-title {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+    margin: 0;
+}
+
+.guide-desc {
+    font-size: 0.8rem;
+    color: var(--sa-text-secondary);
+    line-height: 1.6;
+    margin: 0;
+}
+
+.empty-branches-card {
+    text-align: center;
+    padding: 2rem;
+    background: var(--sa-surface-hover);
+    border: 1px dashed var(--sa-border);
+    border-radius: 14px;
 }
 </style>

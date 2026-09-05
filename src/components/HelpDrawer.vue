@@ -7,7 +7,7 @@
 
         <!-- Drawer Panel -->
         <Transition name="drawer-slide">
-            <div v-if="modelValue" class="help-drawer" role="dialog" :aria-label="`دليل استخدام ${pageTitle}`">
+            <div v-if="modelValue" class="help-drawer" role="dialog" :aria-label="locale === 'ar' ? `دليل استخدام ${pageTitle}` : `User Guide - ${pageTitle}`">
 
                 <!-- Header -->
                 <div class="help-header" :style="headerStyle">
@@ -20,7 +20,7 @@
                             <p class="help-subtitle">{{ pageSubtitle }}</p>
                         </div>
                     </div>
-                    <button class="help-close-btn" @click="$emit('update:modelValue', false)" aria-label="إغلاق">
+                    <button class="help-close-btn" @click="$emit('update:modelValue', false)" :aria-label="locale === 'ar' ? 'إغلاق' : 'Close'">
                         <X :size="20" />
                     </button>
                 </div>
@@ -60,7 +60,7 @@
                     <div v-if="tips && tips.length" class="help-tips-box">
                         <div class="help-tips-header">
                             <Lightbulb :size="18" />
-                            <span>نصائح مفيدة</span>
+                            <span>{{ locale === 'ar' ? 'نصائح مفيدة' : 'Helpful Tips' }}</span>
                         </div>
                         <ul class="help-tips-list">
                             <li v-for="(tip, i) in tips" :key="i" class="help-tip-item">
@@ -74,11 +74,11 @@
                     <div v-if="shortcuts && shortcuts.length" class="help-shortcuts-box">
                         <div class="help-shortcuts-header">
                             <Keyboard :size="18" />
-                            <span>اختصارات لوحة المفاتيح</span>
+                            <span>{{ locale === 'ar' ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts' }}</span>
                         </div>
                         <div class="help-shortcuts-grid">
                             <div v-for="(sc, i) in shortcuts" :key="i" class="help-shortcut-item">
-                                <kbd class="help-kbd">{{ sc.key }}</kbd>
+                                <kbd class="help-kbd font-mono">{{ sc.key }}</kbd>
                                 <span class="help-shortcut-label">{{ sc.label }}</span>
                             </div>
                         </div>
@@ -90,7 +90,7 @@
                 <div class="help-footer">
                     <button class="help-footer-btn" @click="$emit('update:modelValue', false)">
                         <Check :size="16" />
-                        <span>فهمت، شكراً!</span>
+                        <span>{{ locale === 'ar' ? 'فهمت، شكراً!' : 'Got it, thanks!' }}</span>
                     </button>
                 </div>
 
@@ -100,14 +100,18 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { X, Lightbulb, Keyboard, Check } from 'lucide-vue-next';
+
+const { locale } = useI18n();
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
-    pageTitle: { type: String, default: 'دليل الاستخدام' },
-    pageSubtitle: { type: String, default: 'كل ما تحتاجه في مكان واحد' },
+    pageTitle: { type: String, default: '' },
+    pageSubtitle: { type: String, default: '' },
     pageIcon: { type: [Object, Function], default: null },
-    headerGradient: { type: String, default: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
+    headerGradient: { type: String, default: 'linear-gradient(135deg, #101828 0%, #178553 100%)' },
     sections: { type: Array, default: () => [] },
     tips: { type: Array, default: () => [] },
     shortcuts: { type: Array, default: () => [] },
@@ -115,9 +119,9 @@ const props = defineProps({
 
 defineEmits(['update:modelValue']);
 
-const headerStyle = {
+const headerStyle = computed(() => ({
     background: props.headerGradient,
-};
+}));
 </script>
 
 <style scoped>
@@ -301,7 +305,7 @@ const headerStyle = {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 2px 8px rgba(33, 200, 122, 0.35);
 }
 
 .help-step-content {

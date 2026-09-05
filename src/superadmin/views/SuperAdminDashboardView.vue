@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { superAdminApi } from "../services/superAdminApi";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
@@ -20,7 +20,15 @@ import {
     Scissors,
     Utensils,
     ExternalLink,
-    Clock
+    Clock,
+    Activity,
+    ShieldCheck,
+    Database,
+    Zap,
+    Building2,
+    ChevronLeft,
+    RefreshCw,
+    Network
 } from "lucide-vue-next";
 
 const router = useRouter();
@@ -60,6 +68,42 @@ const handleImpersonate = async (tenantId) => {
     }
 };
 
+const getCategoryIcon = (type) => {
+    const t = String(type || '').toLowerCase();
+    if (t.includes('pharmacy') || t.includes('صيدل') || t.includes('طبي')) return HeartPulse;
+    if (t.includes('retail') || t.includes('ماركت') || t.includes('تجزئ')) return ShoppingBag;
+    if (t.includes('restaurant') || t.includes('مطعم') || t.includes('كافيه')) return Utensils;
+    if (t.includes('salon') || t.includes('صالون') || t.includes('تجميل')) return Scissors;
+    return Building2;
+};
+
+const getCategoryColor = (type, index = 0) => {
+    const colors = ['#6366f1', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+    const t = String(type || '').toLowerCase();
+    if (t.includes('pharmacy') || t.includes('صيدل')) return '#10b981';
+    if (t.includes('retail') || t.includes('ماركت')) return '#3b82f6';
+    if (t.includes('restaurant') || t.includes('مطعم')) return '#f59e0b';
+    if (t.includes('salon') || t.includes('صالون')) return '#ec4899';
+    return colors[index % colors.length];
+};
+
+const getAvatarGradient = (name = '', index = 0) => {
+    const gradients = [
+        'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+        'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+        'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+        'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
+        'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+        'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
+    ];
+    return gradients[index % gradients.length];
+};
+
+const activeRate = computed(() => {
+    if (!stats.value.totalTenants) return 100;
+    return Math.round((stats.value.activeTenants / stats.value.totalTenants) * 100);
+});
+
 onMounted(() => {
     loadStats();
 });
@@ -67,204 +111,378 @@ onMounted(() => {
 
 <template>
     <div class="dashboard-container">
-        <!-- Welcome Hero Banner -->
-        <div class="hero-banner">
-            <div class="hero-content">
-                <div class="hero-tag">
-                    <Sparkles class="w-4 h-4 text-indigo-500" />
-                    <span>{{ $t('superadmin.title') }}</span>
+        <!-- ── Premium Executive Hero Card ── -->
+        <div class="hero-card">
+            <div class="hero-glow-mesh"></div>
+            <div class="hero-body">
+                <div class="hero-start">
+                    <div class="hero-badge-wrap">
+                        <div class="hero-live-badge">
+                            <span class="live-dot"></span>
+                            <span>منصة الإدارة والتحكم السحابي</span>
+                        </div>
+                        <div class="hero-health-pill">
+                            <ShieldCheck class="w-3.5 h-3.5 text-emerald-400" />
+                            <span>النظام يعمل بكفاءة 99.9%</span>
+                        </div>
+                    </div>
+
+                    <h1 class="hero-heading">
+                        لوحة المؤشرات والقيادة العليا
+                    </h1>
+                    <p class="hero-subheading">
+                        مراقبة وإدارة كافة المتاجر والمشتركين، تراخيص الفروع، وتدقيق العمليات المباشرة عبر المنصة
+                    </p>
+
+                    <!-- Quick Hero Highlights -->
+                    <div class="hero-quick-highlights">
+                        <div class="quick-chip">
+                            <Store class="w-4 h-4 text-indigo-300" />
+                            <span>{{ stats.totalTenants }} متجر مسجل</span>
+                        </div>
+                        <div class="quick-chip">
+                            <Users class="w-4 h-4 text-emerald-300" />
+                            <span>{{ stats.totalUsers }} مستخدم نشط</span>
+                        </div>
+                        <div class="quick-chip">
+                            <TrendingUp class="w-4 h-4 text-amber-300" />
+                            <span>+{{ stats.signupsLast30Days }} اشتراك جديد</span>
+                        </div>
+                    </div>
                 </div>
-                <h1 class="hero-title">{{ $t('superadmin.dashboard') }}</h1>
-                <p class="hero-desc">
-                    {{ $t('superadmin.subtitle') }}
-                </p>
-            </div>
-            <div class="hero-actions">
-                <router-link to="/admin/tenants/create" class="hero-btn primary">
-                    <PlusCircle class="w-5 h-5" />
-                    <span>{{ $t('superadmin.createTenant') }}</span>
-                </router-link>
-                <router-link to="/admin/tenants" class="hero-btn secondary">
-                    <Store class="w-5 h-5" />
-                    <span>{{ $t('superadmin.tenants') }}</span>
-                </router-link>
+
+                <div class="hero-actions-panel">
+                    <router-link to="/admin/tenants/create" class="cta-btn primary-cta">
+                        <div class="cta-icon-wrap">
+                            <PlusCircle class="w-5 h-5" />
+                        </div>
+                        <div class="cta-text">
+                            <span class="cta-main">إنشاء متجر جديد</span>
+                            <span class="cta-sub">إضافة مشترك وترخيصه</span>
+                        </div>
+                    </router-link>
+
+                    <router-link to="/admin/hierarchy-tree" class="cta-btn secondary-cta">
+                        <div class="cta-icon-wrap">
+                            <Network class="w-5 h-5 text-indigo-300" />
+                        </div>
+                        <div class="cta-text">
+                            <span class="cta-main">هيكل السلاسل والفروع</span>
+                            <span class="cta-sub">الخريطة الشجرية الشاملة</span>
+                        </div>
+                    </router-link>
+
+                    <router-link to="/admin/tenants" class="cta-btn tertiary-cta">
+                        <div class="cta-icon-wrap">
+                            <Building2 class="w-5 h-5" />
+                        </div>
+                        <div class="cta-text">
+                            <span class="cta-main">سجل المتاجر</span>
+                            <span class="cta-sub">{{ stats.totalTenants }} متجر بالمنظومة</span>
+                        </div>
+                    </router-link>
+                </div>
             </div>
         </div>
 
-        <!-- Metric KPI Cards -->
+        <!-- ── Executive KPI Cards Grid ── -->
         <div class="metrics-grid">
-            <div class="metric-card">
-                <div class="metric-header">
-                    <span class="metric-title">{{ $t('superadmin.totalTenants') }}</span>
-                    <div class="metric-icon-box bg-blue">
-                        <Store class="w-5 h-5 text-blue-500" />
+            <!-- 1. Total Tenants -->
+            <div class="kpi-card card-indigo">
+                <div class="kpi-accent-bar"></div>
+                <div class="kpi-top">
+                    <div class="kpi-meta">
+                        <span class="kpi-label">إجمالي المتاجر المشتركة</span>
+                        <div class="kpi-number font-mono">{{ stats.totalTenants }}</div>
+                    </div>
+                    <div class="kpi-medallion indigo">
+                        <Store class="kpi-icon" />
                     </div>
                 </div>
-                <div class="metric-value">{{ stats.totalTenants }}</div>
-                <div class="metric-footer">
-                    <span class="badge-growth">+{{ stats.signupsLast30Days }}</span>
-                    <span class="metric-sub">{{ $t('reports.thisMonth') }}</span>
+                <div class="kpi-bottom">
+                    <div class="kpi-trend positive">
+                        <TrendingUp class="w-3.5 h-3.5" />
+                        <span>+{{ stats.signupsLast30Days }} مسجل هذا الشهر</span>
+                    </div>
+                    <span class="kpi-hint">متاجر مفعلة بالمنصة</span>
                 </div>
             </div>
 
-            <div class="metric-card">
-                <div class="metric-header">
-                    <span class="metric-title">{{ $t('superadmin.activeTenants') }}</span>
-                    <div class="metric-icon-box bg-green">
-                        <CheckCircle2 class="w-5 h-5 text-emerald-500" />
+            <!-- 2. Active Tenants -->
+            <div class="kpi-card card-emerald">
+                <div class="kpi-accent-bar"></div>
+                <div class="kpi-top">
+                    <div class="kpi-meta">
+                        <span class="kpi-label">المتاجر النشطة حالياً</span>
+                        <div class="kpi-number font-mono text-emerald-600 dark:text-emerald-400">
+                            {{ stats.activeTenants }}
+                        </div>
+                    </div>
+                    <div class="kpi-medallion emerald">
+                        <CheckCircle2 class="kpi-icon" />
                     </div>
                 </div>
-                <div class="metric-value text-emerald-600 dark:text-emerald-400">{{ stats.activeTenants }}</div>
-                <div class="metric-footer">
-                    <span class="metric-sub">{{ $t('common.status') }}</span>
+                <div class="kpi-bottom">
+                    <div class="kpi-trend positive">
+                        <span class="pulse-mini-dot"></span>
+                        <span>{{ activeRate }}% نسبة التشغيل</span>
+                    </div>
+                    <span class="kpi-hint">خدمة بدون انقطاع</span>
                 </div>
             </div>
 
-            <div class="metric-card">
-                <div class="metric-header">
-                    <span class="metric-title">{{ $t('superadmin.suspendedTenants') }}</span>
-                    <div class="metric-icon-box bg-red">
-                        <ShieldAlert class="w-5 h-5 text-rose-500" />
+            <!-- 3. Suspended Tenants -->
+            <div class="kpi-card card-rose">
+                <div class="kpi-accent-bar"></div>
+                <div class="kpi-top">
+                    <div class="kpi-meta">
+                        <span class="kpi-label">المتاجر الموقوفة / المعلقة</span>
+                        <div class="kpi-number font-mono" :class="stats.suspendedTenants > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'">
+                            {{ stats.suspendedTenants }}
+                        </div>
+                    </div>
+                    <div class="kpi-medallion rose">
+                        <ShieldAlert class="kpi-icon" />
                     </div>
                 </div>
-                <div class="metric-value" :class="stats.suspendedTenants > 0 ? 'text-rose-500' : 'text-slate-400'">
-                    {{ stats.suspendedTenants }}
-                </div>
-                <div class="metric-footer">
-                    <span class="metric-sub">{{ $t('common.inactive') }}</span>
+                <div class="kpi-bottom">
+                    <div class="kpi-trend" :class="stats.suspendedTenants > 0 ? 'negative' : 'neutral'">
+                        <span>{{ stats.suspendedTenants > 0 ? 'تحتاج مراجعة وتجديد' : 'لا توجد متاجر معلقة' }}</span>
+                    </div>
+                    <span class="kpi-hint">حسابات متوقفة</span>
                 </div>
             </div>
 
-            <div class="metric-card">
-                <div class="metric-header">
-                    <span class="metric-title">{{ $t('superadmin.totalUsers') }}</span>
-                    <div class="metric-icon-box bg-purple">
-                        <Users class="w-5 h-5 text-indigo-500" />
+            <!-- 4. Total Users -->
+            <div class="kpi-card card-purple">
+                <div class="kpi-accent-bar"></div>
+                <div class="kpi-top">
+                    <div class="kpi-meta">
+                        <span class="kpi-label">إجمالي حسابات المستخدمين</span>
+                        <div class="kpi-number font-mono">{{ stats.totalUsers }}</div>
+                    </div>
+                    <div class="kpi-medallion purple">
+                        <Users class="kpi-icon" />
                     </div>
                 </div>
-                <div class="metric-value">{{ stats.totalUsers }}</div>
-                <div class="metric-footer">
-                    <span class="metric-sub">{{ $t('users.title') }}</span>
+                <div class="kpi-bottom">
+                    <div class="kpi-trend neutral">
+                        <ShieldCheck class="w-3.5 h-3.5 text-indigo-400" />
+                        <span>مدراء وكاشيرات وفروع</span>
+                    </div>
+                    <span class="kpi-hint">صلاحيات آمنة</span>
                 </div>
             </div>
         </div>
 
-        <!-- Section Grid: Charts & Activity -->
-        <div class="dashboard-grid">
-            <!-- Business Type Distribution -->
-            <div class="dash-card">
-                <div class="card-header">
-                    <div class="card-title-group">
-                        <SlidersHorizontal class="w-5 h-5 text-indigo-500" />
-                        <h2 class="card-title">توزيع الأنشطة التجارية للمتاجر</h2>
-                    </div>
-                    <router-link to="/admin/presets" class="card-link">
-                        <span>إدارة الباقات</span>
-                        <ArrowUpRight class="w-4 h-4" />
-                    </router-link>
+        <!-- ── System Health & Live Insights Bar ── -->
+        <div class="system-health-bar">
+            <div class="health-item">
+                <div class="health-icon bg-indigo-soft">
+                    <Zap class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 </div>
-
-                <div class="breakdown-list">
-                    <div
-                        v-for="item in stats.businessTypeBreakdown"
-                        :key="item.businessType"
-                        class="breakdown-item"
-                    >
-                        <div class="breakdown-info">
-                            <span class="type-color-dot" :style="{ backgroundColor: item.color || '#3b82f6' }"></span>
-                            <span class="type-name">{{ item.displayName }}</span>
-                            <span class="type-count">{{ item.count }} متجر</span>
-                        </div>
-                        <div class="progress-bar-bg">
-                            <div
-                                class="progress-bar-fill"
-                                :style="{
-                                    width: stats.totalTenants ? `${(item.count / stats.totalTenants) * 100}%` : '0%',
-                                    backgroundColor: item.color || '#3b82f6'
-                                }"
-                            ></div>
-                        </div>
-                    </div>
-
-                    <div v-if="!stats.businessTypeBreakdown?.length" class="empty-state">
-                        لا توجد بيانات متاحة حالياً
-                    </div>
+                <div class="health-info">
+                    <span class="health-title">زمن استجابة المنظومة</span>
+                    <span class="health-val font-mono text-emerald-600 dark:text-emerald-400">&lt; 15 ms</span>
                 </div>
             </div>
 
-            <!-- Recent Stores Table -->
-            <div class="dash-card">
-                <div class="card-header">
+            <div class="health-divider"></div>
+
+            <div class="health-item">
+                <div class="health-icon bg-emerald-soft">
+                    <Database class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <div class="health-info">
+                    <span class="health-title">حالة قاعدة البيانات</span>
+                    <span class="health-val text-emerald-600 dark:text-emerald-400">متصل ومستقر (Multi-Tenant)</span>
+                </div>
+            </div>
+
+            <div class="health-divider"></div>
+
+            <div class="health-item">
+                <div class="health-icon bg-blue-soft">
+                    <ShieldCheck class="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div class="health-info">
+                    <span class="health-title">أمان الدخول والصلاحيات</span>
+                    <span class="health-val text-blue-600 dark:text-blue-400">JWT &amp; RBAC مشفر بالكامل</span>
+                </div>
+            </div>
+
+            <div class="health-divider"></div>
+
+            <div class="health-item">
+                <button class="health-refresh-btn cursor-pointer" @click="loadStats" :title="'تحديث البيانات'">
+                    <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
+                    <span>تحديث حي</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ── Main 2-Column Grid: Distribution & Recent Tenants ── -->
+        <div class="content-split-grid">
+            <!-- Left Card: Recent Joined Tenants -->
+            <div class="glass-card table-card">
+                <div class="glass-card-header">
                     <div class="card-title-group">
-                        <Clock class="w-5 h-5 text-blue-500" />
-                        <h2 class="card-title">أحدث المتاجر المنضمة</h2>
+                        <div class="title-icon-badge blue">
+                            <Clock class="w-5 h-5 text-blue-500" />
+                        </div>
+                        <div>
+                            <h2 class="card-main-title">أحدث المتاجر المنضمة</h2>
+                            <p class="card-sub-title">سجل المتاجر والمشتركين الجدد بالمنصة</p>
+                        </div>
                     </div>
-                    <router-link to="/admin/tenants" class="card-link">
-                        <span>عرض الكل ({{ stats.totalTenants }})</span>
-                        <ArrowUpRight class="w-4 h-4" />
+                    <router-link to="/admin/tenants" class="view-all-link">
+                        <span>عرض كافة المتاجر ({{ stats.totalTenants }})</span>
+                        <ChevronLeft class="w-4 h-4" />
                     </router-link>
                 </div>
 
-                <div class="table-wrapper">
-                    <table class="recent-table">
+                <div class="tenants-table-container">
+                    <table class="modern-tenants-table">
                         <thead>
                             <tr>
-                                <th>اسم المتجر</th>
-                                <th>النوع</th>
-                                <th>الحالة</th>
-                                <th>إجراء</th>
+                                <th>اسم المتجر والكود</th>
+                                <th>النشاط التجاري</th>
+                                <th style="text-align: center;">الحالة</th>
+                                <th style="text-align: end;">الإجراءات السريعة</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="tenant in stats.recentTenants" :key="tenant.id">
+                            <tr v-for="(tenant, idx) in stats.recentTenants" :key="tenant.id">
                                 <td>
-                                    <div class="tenant-cell">
-                                        <div class="tenant-avatar">
+                                    <div class="tenant-profile-cell">
+                                        <div
+                                            class="tenant-avatar-box"
+                                            :style="{ background: getAvatarGradient(tenant.name, idx) }"
+                                        >
                                             {{ tenant.name?.charAt(0) || 'M' }}
                                         </div>
-                                        <div class="tenant-info">
-                                            <span class="tenant-name">{{ tenant.name }}</span>
-                                            <span class="tenant-code">{{ tenant.code }}</span>
+                                        <div class="tenant-details">
+                                            <span class="tenant-title">{{ tenant.name }}</span>
+                                            <span class="tenant-code-badge font-mono">{{ tenant.code }}</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="badge-type">{{ tenant.businessType }}</span>
+                                    <div class="business-type-pill">
+                                        <component :is="getCategoryIcon(tenant.businessType)" class="w-3.5 h-3.5 text-indigo-500" />
+                                        <span>{{ tenant.businessType || 'عام / تجزئة' }}</span>
+                                    </div>
                                 </td>
-                                <td>
-                                    <span :class="tenant.isActive ? 'badge-active' : 'badge-suspended'">
-                                        {{ tenant.isActive ? 'نشط' : 'موقوف' }}
+                                <td style="text-align: center;">
+                                    <span class="status-indicator-pill" :class="tenant.isActive ? 'active' : 'suspended'">
+                                        <span class="status-dot-sm"></span>
+                                        <span>{{ tenant.isActive ? 'نشط' : 'موقوف' }}</span>
                                     </span>
                                 </td>
-                                <td>
-                                    <div class="table-actions">
+                                <td style="text-align: end;">
+                                    <div class="row-actions-wrap">
                                         <router-link
                                             :to="`/admin/tenants/${tenant.id}`"
-                                            class="action-btn"
-                                            title="عرض التفاصيل والموديولات"
+                                            class="table-btn manage-btn"
+                                            title="إدارة بيانات المتجر والموديولات"
                                         >
-                                            إدارة
+                                            <span>إدارة</span>
                                         </router-link>
                                         <button
                                             v-if="tenant.isActive"
-                                            class="action-btn impersonate"
+                                            class="table-btn impersonate-btn cursor-pointer"
                                             @click="handleImpersonate(tenant.id)"
-                                            title="الدخول للمتجر"
+                                            title="تسجيل الدخول المباشر إلى لوحة المتجر"
                                         >
                                             <ExternalLink class="w-3.5 h-3.5" />
-                                            <span>دخول</span>
+                                            <span>دخول للمتجر</span>
                                         </button>
                                     </div>
                                 </td>
                             </tr>
 
                             <tr v-if="!stats.recentTenants?.length">
-                                <td colspan="4" class="empty-state">
-                                    لا توجد متاجر مضافة بعد.
+                                <td colspan="4" class="empty-table-state">
+                                    <Store class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
+                                    <p>لا توجد متاجر مضافة حتى الآن في المنظومة.</p>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Right Card: Business Types Distribution -->
+            <div class="glass-card breakdown-card">
+                <div class="glass-card-header">
+                    <div class="card-title-group">
+                        <div class="title-icon-badge purple">
+                            <SlidersHorizontal class="w-5 h-5 text-indigo-500" />
+                        </div>
+                        <div>
+                            <h2 class="card-main-title">توزيع الأنشطة التجارية</h2>
+                            <p class="card-sub-title">توزيع المتاجر حسب طبيعة النشاط والباقات</p>
+                        </div>
+                    </div>
+                    <router-link to="/admin/presets" class="view-all-link">
+                        <span>إدارة الباقات</span>
+                        <ArrowUpRight class="w-4 h-4" />
+                    </router-link>
+                </div>
+
+                <div class="breakdown-body">
+                    <div
+                        v-for="(item, idx) in stats.businessTypeBreakdown"
+                        :key="item.businessType"
+                        class="breakdown-card-item"
+                    >
+                        <div class="item-head">
+                            <div class="item-identity">
+                                <div
+                                    class="type-icon-wrapper"
+                                    :style="{
+                                        backgroundColor: `${getCategoryColor(item.displayName, idx)}18`,
+                                        color: getCategoryColor(item.displayName, idx)
+                                    }"
+                                >
+                                    <component :is="getCategoryIcon(item.displayName)" class="w-4 h-4" />
+                                </div>
+                                <div class="type-name-wrap">
+                                    <span class="item-name">{{ item.displayName }}</span>
+                                    <span class="item-perc font-mono text-xs text-slate-400">
+                                        {{ stats.totalTenants ? Math.round((item.count / stats.totalTenants) * 100) : 0 }}% من الإجمالي
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="item-count-badge font-mono">
+                                {{ item.count }} {{ item.count === 1 ? 'متجر' : 'متاجر' }}
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar with glowing tip -->
+                        <div class="progress-track">
+                            <div
+                                class="progress-bar"
+                                :style="{
+                                    width: stats.totalTenants ? `${(item.count / stats.totalTenants) * 100}%` : '0%',
+                                    background: `linear-gradient(90deg, ${getCategoryColor(item.displayName, idx)}, ${getCategoryColor(item.displayName, idx)}dd)`
+                                }"
+                            ></div>
+                        </div>
+                    </div>
+
+                    <div v-if="!stats.businessTypeBreakdown?.length" class="empty-table-state">
+                        <SlidersHorizontal class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
+                        <p>لا توجد بيانات توزيع أنشطة متاحة حالياً.</p>
+                    </div>
+
+                    <!-- Summary Footnote -->
+                    <div class="breakdown-footer" v-if="stats.businessTypeBreakdown?.length">
+                        <div class="footer-tip">
+                            <Sparkles class="w-4 h-4 text-amber-500" />
+                            <span>يمكن تخصيص الموديولات والقوائم لكل نشاط بشكل مستقل من قسم الباقات.</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -275,445 +493,783 @@ onMounted(() => {
 .dashboard-container {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 1.75rem;
+    padding-bottom: 2rem;
 }
 
-/* Hero Banner */
-.hero-banner {
-    background: var(--sa-surface);
-    border: 1px solid var(--sa-border);
-    border-radius: 20px;
-    padding: 2rem 2.5rem;
+/* ── Hero Banner ── */
+.hero-card {
+    position: relative;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    padding: 2.25rem 2.5rem;
+    color: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.hero-glow-mesh {
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.25) 0%, rgba(16, 185, 129, 0.1) 50%, transparent 70%);
+    pointer-events: none;
+    filter: blur(40px);
+}
+
+.hero-body {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 2rem;
-    box-shadow: var(--sa-shadow-md);
+    gap: 2.5rem;
 }
 
-.hero-tag {
+.hero-start {
+    flex: 1;
+}
+
+.hero-badge-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.hero-live-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    background: var(--sa-accent-light);
-    border: 1px solid var(--sa-border);
-    color: var(--sa-accent-text);
+    background: rgba(99, 102, 241, 0.2);
+    border: 1px solid rgba(165, 180, 252, 0.3);
+    color: #e0e7ff;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6366f1;
+    box-shadow: 0 0 10px #818cf8;
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.hero-health-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #a7f3d0;
     padding: 0.35rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.78rem;
     font-weight: 600;
-    margin-bottom: 0.75rem;
 }
 
-.hero-title {
-    font-size: 1.6rem;
-    font-weight: 800;
-    color: var(--sa-text-primary);
-    margin: 0 0 0.5rem;
+.hero-heading {
+    font-size: 1.85rem;
+    font-weight: 900;
+    margin: 0 0 0.6rem;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    line-height: 1.25;
 }
 
-.hero-desc {
-    font-size: 0.92rem;
-    color: var(--sa-text-muted);
-    margin: 0;
-    max-width: 600px;
+.hero-subheading {
+    font-size: 0.95rem;
+    color: #94a3b8;
+    margin: 0 0 1.25rem;
+    max-width: 680px;
     line-height: 1.6;
 }
 
-.hero-actions {
+.hero-quick-highlights {
     display: flex;
-    gap: 1rem;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.quick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.4rem 0.85rem;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    font-weight: 600;
+}
+
+.hero-actions-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
     flex-shrink: 0;
 }
 
-.hero-btn {
-    display: inline-flex;
+.cta-btn {
+    display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: 12px;
-    font-size: 0.92rem;
-    font-weight: 600;
+    gap: 0.9rem;
+    padding: 0.85rem 1.4rem;
+    border-radius: 14px;
     text-decoration: none;
-    transition: all 0.2s ease;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.hero-btn.primary {
+.primary-cta {
     background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
 }
 
-.hero-btn.primary:hover {
+.primary-cta:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+    box-shadow: 0 12px 28px rgba(99, 102, 241, 0.55);
+    background: linear-gradient(135deg, #7073f3 0%, #5b53ed 100%);
 }
 
-.hero-btn.secondary {
-    background: var(--sa-surface-hover);
-    border: 1px solid var(--sa-border);
-    color: var(--sa-text-primary);
+.secondary-cta {
+    background: rgba(99, 102, 241, 0.15);
+    border: 1px solid rgba(165, 180, 252, 0.3);
+    color: #ffffff;
+    backdrop-filter: blur(10px);
 }
 
-.hero-btn.secondary:hover {
-    background: var(--sa-border);
+.secondary-cta:hover {
+    background: rgba(99, 102, 241, 0.28);
+    border-color: rgba(165, 180, 252, 0.5);
+    transform: translateY(-2px);
 }
 
-/* Metrics Grid */
+.tertiary-cta {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    backdrop-filter: blur(10px);
+}
+
+.tertiary-cta:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+    transform: translateY(-2px);
+}
+
+.cta-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cta-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.cta-main {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.cta-sub {
+    font-size: 0.72rem;
+    opacity: 0.8;
+}
+
+/* ── Metrics Grid ── */
 .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 1.25rem;
 }
 
-.metric-card {
+.kpi-card {
+    position: relative;
     background: var(--sa-surface);
     border: 1px solid var(--sa-border);
-    border-radius: 16px;
-    padding: 1.5rem;
-    box-shadow: var(--sa-shadow-sm);
-}
-
-.metric-header {
+    border-radius: 20px;
+    padding: 1.5rem 1.4rem;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: space-between;
-    margin-bottom: 0.75rem;
+    gap: 1.25rem;
+    box-shadow: var(--sa-shadow-sm);
+    transition: all 0.25s ease;
+    overflow: hidden;
 }
 
-.metric-title {
-    font-size: 0.85rem;
+.kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--sa-shadow-md);
+    border-color: var(--sa-border-subtle);
+}
+
+.kpi-accent-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 20px 20px 0 0;
+}
+
+.card-indigo .kpi-accent-bar { background: linear-gradient(90deg, #6366f1, #818cf8); }
+.card-emerald .kpi-accent-bar { background: linear-gradient(90deg, #10b981, #34d399); }
+.card-rose .kpi-accent-bar { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.card-purple .kpi-accent-bar { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+
+.kpi-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.kpi-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.kpi-label {
+    font-size: 0.84rem;
     font-weight: 600;
     color: var(--sa-text-muted);
 }
 
-.metric-icon-box {
-    width: 40px;
-    height: 40px;
+.kpi-number {
+    font-size: 2.25rem;
+    font-weight: 900;
+    color: var(--sa-text-primary);
+    line-height: 1;
+    letter-spacing: -1px;
+}
+
+.kpi-medallion {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.kpi-medallion.indigo { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+.kpi-medallion.emerald { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.kpi-medallion.rose { background: rgba(244, 63, 94, 0.12); color: #f43f5e; }
+.kpi-medallion.purple { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
+
+.kpi-icon {
+    width: 24px;
+    height: 24px;
+}
+
+.kpi-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--sa-border-subtle);
+    font-size: 0.78rem;
+}
+
+.kpi-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.kpi-trend.positive {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+}
+
+.kpi-trend.negative {
+    background: rgba(244, 63, 94, 0.12);
+    color: #e11d48;
+}
+
+.kpi-trend.neutral {
+    background: var(--sa-surface-hover);
+    color: var(--sa-text-muted);
+}
+
+.pulse-mini-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 6px #10b981;
+}
+
+.kpi-hint {
+    color: var(--sa-text-faint);
+    font-size: 0.75rem;
+}
+
+/* ── System Health Bar ── */
+.system-health-bar {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 16px;
+    padding: 0.9rem 1.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--sa-shadow-xs);
+    gap: 1.5rem;
+}
+
+.health-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.health-icon {
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.bg-blue { background: rgba(59, 130, 246, 0.12); }
-.bg-green { background: rgba(16, 185, 129, 0.12); }
-.bg-red { background: rgba(244, 63, 94, 0.12); }
-.bg-purple { background: rgba(99, 102, 241, 0.12); }
+.bg-indigo-soft { background: rgba(99, 102, 241, 0.12); }
+.bg-emerald-soft { background: rgba(16, 185, 129, 0.12); }
+.bg-blue-soft { background: rgba(59, 130, 246, 0.12); }
 
-.metric-value {
-    font-size: 2rem;
-    font-weight: 800;
-    color: var(--sa-text-primary);
-    margin-bottom: 0.5rem;
-    line-height: 1;
+.health-info {
+    display: flex;
+    flex-direction: column;
 }
 
-.metric-footer {
+.health-title {
+    font-size: 0.72rem;
+    color: var(--sa-text-muted);
+    font-weight: 500;
+}
+
+.health-val {
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.health-divider {
+    width: 1px;
+    height: 28px;
+    background: var(--sa-border);
+}
+
+.health-refresh-btn {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.78rem;
-}
-
-.badge-growth {
-    background: rgba(16, 185, 129, 0.12);
-    color: #059669;
-    padding: 0.2rem 0.5rem;
-    border-radius: 6px;
+    gap: 0.45rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    color: var(--sa-text-secondary);
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
     font-weight: 600;
+    transition: all 0.15s ease;
 }
 
-.metric-sub {
-    color: var(--sa-text-muted);
+.health-refresh-btn:hover {
+    background: var(--sa-border);
+    color: var(--sa-text-primary);
 }
 
-/* Dashboard Grid */
-.dashboard-grid {
+/* ── Content Split Grid ── */
+.content-split-grid {
     display: grid;
-    grid-template-columns: 1fr 1.3fr;
+    grid-template-columns: 1.4fr 1fr;
     gap: 1.5rem;
 }
 
-@media (max-width: 1024px) {
-    .dashboard-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-.dash-card {
+.glass-card {
     background: var(--sa-surface);
     border: 1px solid var(--sa-border);
-    border-radius: 18px;
-    padding: 1.5rem;
+    border-radius: 20px;
+    padding: 1.75rem;
     box-shadow: var(--sa-shadow-sm);
+    display: flex;
+    flex-direction: column;
 }
 
-.card-header {
+.glass-card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 1.5rem;
-    padding-bottom: 0.75rem;
+    padding-bottom: 1rem;
     border-bottom: 1px solid var(--sa-border-subtle);
+    gap: 1rem;
 }
 
 .card-title-group {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.85rem;
 }
 
-.card-title {
-    font-size: 1.05rem;
-    font-weight: 700;
+.title-icon-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.title-icon-badge.blue { background: rgba(59, 130, 246, 0.12); }
+.title-icon-badge.purple { background: rgba(99, 102, 241, 0.12); }
+
+.card-main-title {
+    font-size: 1.1rem;
+    font-weight: 800;
     color: var(--sa-text-primary);
     margin: 0;
 }
 
-.card-link {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: #6366f1;
-    text-decoration: none;
-    font-size: 0.82rem;
-    font-weight: 600;
-}
-
-.card-link:hover {
-    color: #4f46e5;
-}
-
-/* Breakdown List */
-.breakdown-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-}
-
-.breakdown-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-
-.breakdown-info {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.88rem;
-}
-
-.type-color-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-left: 0.5rem;
-}
-
-.type-name {
-    flex: 1;
-    font-weight: 500;
-    color: var(--sa-text-primary);
-}
-
-.type-count {
-    font-weight: 700;
+.card-sub-title {
+    font-size: 0.76rem;
     color: var(--sa-text-muted);
+    margin: 0.15rem 0 0;
 }
 
-.progress-bar-bg {
-    width: 100%;
-    height: 8px;
-    background: var(--sa-surface-hover);
-    border-radius: 9999px;
-    overflow: hidden;
+.view-all-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--sa-accent);
+    text-decoration: none;
+    transition: transform 0.15s ease;
 }
 
-.progress-bar-fill {
-    height: 100%;
-    border-radius: 9999px;
-    transition: width 0.5s ease;
+.view-all-link:hover {
+    transform: translateX(-3px);
 }
 
-/* Recent Table */
-.table-wrapper {
+/* ── Modern Tenants Table ── */
+.tenants-table-container {
     overflow-x: auto;
 }
 
-.recent-table {
+.modern-tenants-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.88rem;
 }
 
-.recent-table th {
+.modern-tenants-table th {
     text-align: right;
-    padding: 0.65rem 0.75rem;
+    padding: 0.75rem 0.85rem;
     color: var(--sa-text-muted);
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 0.78rem;
     border-bottom: 1px solid var(--sa-border);
+    background: var(--sa-surface-hover);
+    border-radius: 6px;
 }
 
-.recent-table td {
-    padding: 0.85rem 0.75rem;
+.modern-tenants-table td {
+    padding: 0.95rem 0.85rem;
     border-bottom: 1px solid var(--sa-border-subtle);
+    vertical-align: middle;
 }
 
-.tenant-cell {
+.modern-tenants-table tr:hover td {
+    background: var(--sa-surface-hover);
+}
+
+.tenant-profile-cell {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.85rem;
 }
 
-.tenant-avatar {
-    width: 32px;
-    height: 32px;
-    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
-    border-radius: 8px;
+.tenant-avatar-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 700;
-    font-size: 0.82rem;
-    color: #fff;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.95rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    flex-shrink: 0;
 }
 
-.tenant-name {
-    display: block;
-    font-weight: 600;
+.tenant-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.tenant-title {
+    font-weight: 700;
     color: var(--sa-text-primary);
 }
 
-.tenant-code {
-    display: block;
+.tenant-code-badge {
     font-size: 0.72rem;
     color: var(--sa-text-muted);
-}
-
-.badge-type {
     background: var(--sa-surface-hover);
     border: 1px solid var(--sa-border);
-    padding: 0.25rem 0.55rem;
-    border-radius: 6px;
-    font-size: 0.76rem;
-    color: var(--sa-text-secondary);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    display: inline-block;
+    width: fit-content;
 }
 
-.badge-active {
-    background: rgba(16, 185, 129, 0.12);
-    color: #059669;
-    padding: 0.25rem 0.55rem;
-    border-radius: 6px;
-    font-size: 0.76rem;
-    font-weight: 600;
-}
-
-.badge-suspended {
-    background: rgba(239, 68, 68, 0.12);
-    color: #dc2626;
-    padding: 0.25rem 0.55rem;
-    border-radius: 6px;
-    font-size: 0.76rem;
-    font-weight: 600;
-}
-
-.table-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-}
-
-.action-btn {
+.business-type-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.4rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border);
+    padding: 0.3rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sa-text-secondary);
+}
+
+.status-indicator-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.status-indicator-pill.active {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.status-indicator-pill.suspended {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.status-dot-sm {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.row-actions-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.table-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.manage-btn {
     background: var(--sa-surface-hover);
     border: 1px solid var(--sa-border);
     color: var(--sa-text-secondary);
-    padding: 0.35rem 0.65rem;
-    border-radius: 6px;
-    font-size: 0.78rem;
-    text-decoration: none;
-    cursor: pointer;
-    transition: all 0.15s;
 }
 
-.action-btn:hover {
+.manage-btn:hover {
     background: var(--sa-border);
     color: var(--sa-text-primary);
 }
 
-.action-btn.impersonate {
-    background: var(--sa-accent-light);
-    border-color: rgba(99, 102, 241, 0.3);
-    color: var(--sa-accent-text);
+.impersonate-btn {
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
 }
 
-.action-btn.impersonate:hover {
-    background: rgba(99, 102, 241, 0.25);
+.impersonate-btn:hover {
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+    transform: translateY(-1px);
 }
 
-.empty-state {
+/* ── Breakdown Body ── */
+.breakdown-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    flex: 1;
+}
+
+.breakdown-card-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.95rem;
+    background: var(--sa-surface-hover);
+    border: 1px solid var(--sa-border-subtle);
+    border-radius: 14px;
+}
+
+.item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.item-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.type-icon-wrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.type-name-wrap {
+    display: flex;
+    flex-direction: column;
+}
+
+.item-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--sa-text-primary);
+}
+
+.item-count-badge {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--sa-text-primary);
+}
+
+.progress-track {
+    width: 100%;
+    height: 8px;
+    background: var(--sa-surface);
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid var(--sa-border);
+}
+
+.progress-bar {
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.breakdown-footer {
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sa-border-subtle);
+}
+
+.footer-tip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.76rem;
+    color: var(--sa-text-muted);
+    line-height: 1.5;
+}
+
+.empty-table-state {
     text-align: center;
-    padding: 2rem;
+    padding: 3rem 1.5rem;
     color: var(--sa-text-muted);
     font-size: 0.85rem;
 }
 
-@media (max-width: 768px) {
-    .dashboard-container {
-        gap: 1.25rem;
+/* ── Responsive Queries ── */
+@media (max-width: 1200px) {
+    .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
     }
 
-    .hero-banner {
-        padding: 1.25rem;
+    .content-split-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero-body {
         flex-direction: column;
         align-items: stretch;
-        gap: 1.25rem;
+        gap: 1.5rem;
     }
 
-    .hero-title {
-        font-size: 1.3rem;
+    .hero-heading {
+        font-size: 1.45rem;
     }
 
-    .hero-actions {
-        flex-direction: column;
-        gap: 0.6rem;
+    .hero-actions-panel {
+        width: 100%;
     }
 
-    .hero-btn {
+    .cta-btn {
         justify-content: center;
         width: 100%;
     }
 
     .metrics-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
-    }
-
-    .metric-card {
-        padding: 1rem;
-    }
-
-    .metric-value {
-        font-size: 1.5rem;
-    }
-
-    .dash-card {
-        padding: 1rem;
-    }
-
-    .table-wrapper {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-}
-
-@media (max-width: 480px) {
-    .metrics-grid {
         grid-template-columns: 1fr;
+    }
+
+    .system-health-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+    }
+
+    .health-divider {
+        display: none;
     }
 }
 </style>

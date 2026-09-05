@@ -1,9 +1,9 @@
 <script setup>
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, watch, onMounted } from "vue";
 import { useDark } from "@vueuse/core";
 import AppSubMenuSimple from "./AppSubMenuSimple.vue";
 import { useBaseStore } from "@/stores/base/baseStore";
-import { usePosStore } from "@/stores/pos/posStore";
+import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useSidebar } from "./useSidebar";
 import { Settings, ShoppingCart, X } from "lucide-vue-next";
 
@@ -21,28 +21,75 @@ const props = defineProps({
 const baseStore = useBaseStore();
 const posStore = usePosStore();
 
+onMounted(async () => {
+    if (localStorage.getItem("accessToken")) {
+        try {
+            await posStore.fetchTenantFeatures();
+        } catch (e) {
+            console.warn("Failed to fetch tenant features on sidebar mount:", e);
+        }
+    }
+});
+
 const model = computed(() => {
-    const rawRole = posStore.role || '';
+    const rawRole = posStore.role || posStore.user?.role || localStorage.getItem("posRole") || localStorage.getItem("role") || "";
     const role = rawRole.toLowerCase(); 
-    const authorizedPages = (posStore.pages || []).map(p => (p || '').toLowerCase());
+    const isPlatformSuperAdmin = role === "superadmin";
+    const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase().trim());
+
+    const isPharm = posStore.tenantFeatures?.businessType?.toLowerCase()?.includes("pharm") || 
+                    posStore.tenantFeatures?.BusinessType?.toLowerCase()?.includes("pharm") ||
+                    posStore.tenantFeatures?.businessType === "صيدلية" ||
+                    posStore.tenantFeatures?.BusinessType === "صيدلية" ||
+                    posStore.hasFeature("prescriptions");
 
     return baseStore.menuModel.map((group) => {
-        const filteredItems = (group.items || []).filter((item) => {
-            const itemPath = (item.to || '').toLowerCase();
+        const isPharmacyGroup = group.nameAr === "قسم الصيدلية والرعاية" || group.nameEn === "Pharmacy & Healthcare";
 
-            // 1. Tenant Module Check: If disabled for the store, hide regardless of role
-            if (item.module && !posStore.hasModule(item.module)) {
+        // If not a pharmacy store, hide the entire pharmacy section
+        if (!isPharm && isPharmacyGroup) {
+            return { ...group, items: [] };
+        }
+
+        const filteredItems = (group.items || []).filter((item) => {
+            const itemPath = (item.to || "").toLowerCase().trim();
+
+            // 1. Feature Flag & Tenant Module Check:
+            if (isPharmacyGroup && isPharm) {
+                // Keep all pharmacy tools available when store is configured as a Pharmacy
+            } else {
+                if (item.feature && !posStore.hasFeature(item.feature)) {
+                    return false;
+                }
+                if (item.module && !posStore.hasModule(item.module)) {
+                    return false;
+                }
+            }
+
+            // Platform SuperAdmin has access to all pages
+            if (isPlatformSuperAdmin) return true;
+
+            // 2. Strict Role-based Page Permission Check against backend authorizedPages
+            if (authorizedPages && authorizedPages.length > 0) {
+                if (authorizedPages.includes(itemPath)) return true;
+
+                // Special sub-path handling
+                if (itemPath === "/my-shift") {
+                    return authorizedPages.some(p => p.includes("/shifts") || p.includes("/pos") || p.includes("/my-shift"));
+                }
+                if ((itemPath.startsWith("/pharmacy") || itemPath === "/prescriptions") && authorizedPages.some(p => p.includes("/prescriptions") || p.includes("/pharmacy") || p.includes(itemPath))) {
+                    return true;
+                }
+                if (itemPath.startsWith("/hr") && authorizedPages.some(p => p.includes("/hr") || p.includes("/payroll") || p.includes(itemPath))) {
+                    return true;
+                }
+                if (itemPath.startsWith("/branches") && authorizedPages.some(p => p.includes("/branches") || p.includes("/settings") || p.includes(itemPath))) {
+                    return true;
+                }
                 return false;
             }
 
-            // 2. Admin / Manager can see all enabled modules for their store
-            if (role === 'admin' || role === 'manager') return true;
-            
-            // 3. Check if the item's path is in the authorized pages list for staff
-            if (itemPath === '/my-shift') {
-                return authorizedPages.some(p => p.includes('/shifts') || p.includes('/pos'));
-            }
-            return authorizedPages.includes(itemPath);
+            return true;
         });
 
         return {

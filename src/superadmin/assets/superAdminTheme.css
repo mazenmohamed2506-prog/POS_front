@@ -5,9 +5,15 @@
     --sa-surface: #ffffff;
     --sa-surface-card: #ffffff;
     --sa-surface-hover: #f1f5f9;
-    --sa-sidebar-bg: #ffffff;
-    --sa-sidebar-border: #e2e8f0;
-    --sa-header-bg: rgba(255, 255, 255, 0.95);
+    --sa-sidebar-bg: #0b0f19;
+    --sa-sidebar-border: #1e293b;
+    --sa-sidebar-text: #94a3b8;
+    --sa-sidebar-text-muted: #64748b;
+    --sa-sidebar-text-active: #ffffff;
+    --sa-sidebar-hover-bg: rgba(255, 255, 255, 0.07);
+    --sa-sidebar-active-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    --sa-sidebar-active-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+    --sa-header-bg: rgba(255, 255, 255, 0.92);
     --sa-border: #e2e8f0;
     --sa-border-subtle: #f1f5f9;
     --sa-text-primary: #0f172a;
@@ -17,43 +23,65 @@
     --sa-input-bg: #ffffff;
     --sa-input-border: #cbd5e1;
     --sa-accent: #6366f1;
-    --sa-accent-light: #e0e7ff;
-    --sa-accent-text: #4338ca;
-    --sa-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
-    --sa-shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
-    --sa-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.03);
+    --sa-accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    --sa-accent-light: rgba(99, 102, 241, 0.1);
+    --sa-accent-text: #4f46e5;
+    --sa-emerald: #10b981;
+    --sa-emerald-light: rgba(16, 185, 129, 0.1);
+    --sa-rose: #f43f5e;
+    --sa-rose-light: rgba(244, 63, 94, 0.1);
+    --sa-amber: #f59e0b;
+    --sa-amber-light: rgba(245, 158, 11, 0.1);
+    --sa-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --sa-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --sa-shadow-md: 0 6px 20px -3px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+    --sa-shadow-lg: 0 16px 36px -4px rgba(15, 23, 42, 0.12), 0 4px 14px -2px rgba(15, 23, 42, 0.05);
 }
 
-/* Dark Mode Tokens - High Contrast, Solid, Modern Palette */
+/* Dark Mode Tokens - High Contrast, Modern Executive Palette */
 html.dark,
 html.sa-dark,
 body.dark,
 body.sa-dark,
 .sa-dark {
-    --sa-bg: #090d16;
-    --sa-surface: #0f172a;
-    --sa-surface-card: #131c2e;
-    --sa-surface-hover: #1e293b;
-    --sa-sidebar-bg: #0b0f19;
-    --sa-sidebar-border: #1e293b;
-    --sa-header-bg: rgba(11, 15, 25, 0.95);
-    --sa-border: #1e293b;
-    --sa-border-subtle: #162032;
+    --sa-bg: #070b14;
+    --sa-surface: #0e1626;
+    --sa-surface-card: #131c31;
+    --sa-surface-hover: #18243e;
+    --sa-sidebar-bg: #070b14;
+    --sa-sidebar-border: #18243e;
+    --sa-sidebar-text: #94a3b8;
+    --sa-sidebar-text-muted: #64748b;
+    --sa-sidebar-text-active: #ffffff;
+    --sa-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sa-sidebar-active-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    --sa-sidebar-active-shadow: 0 4px 18px rgba(99, 102, 241, 0.5);
+    --sa-header-bg: rgba(14, 22, 38, 0.92);
+    --sa-border: #1e2d4a;
+    --sa-border-subtle: #141f35;
     --sa-text-primary: #f8fafc;
     --sa-text-secondary: #cbd5e1;
     --sa-text-muted: #94a3b8;
     --sa-text-faint: #64748b;
-    --sa-input-bg: #131c2e;
-    --sa-input-border: #334155;
-    --sa-accent: #6366f1;
+    --sa-input-bg: #0e1626;
+    --sa-input-border: #273859;
+    --sa-accent: #818cf8;
+    --sa-accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
     --sa-accent-light: rgba(99, 102, 241, 0.18);
     --sa-accent-text: #a5b4fc;
-    --sa-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-    --sa-shadow-md: 0 4px 20px rgba(0, 0, 0, 0.45);
-    --sa-shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.65);
+    --sa-emerald: #10b981;
+    --sa-emerald-light: rgba(16, 185, 129, 0.18);
+    --sa-rose: #f43f5e;
+    --sa-rose-light: rgba(244, 63, 94, 0.18);
+    --sa-amber: #fbbf24;
+    --sa-amber-light: rgba(251, 191, 36, 0.18);
+    --sa-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --sa-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.4);
+    --sa-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --sa-shadow-lg: 0 18px 45px rgba(0, 0, 0, 0.7);
 }
 
-/* Base Form Controls & Scrollbars in Dark Mode */
+/* Base Form Controls & Scrollbars */
 .sa-dark select,
 .sa-dark input,
 .sa-dark textarea {
@@ -61,6 +89,6 @@ body.sa-dark,
 }
 
 .sa-dark option {
-    background-color: #0f172a;
+    background-color: #0e1626;
     color: #f8fafc;
 }

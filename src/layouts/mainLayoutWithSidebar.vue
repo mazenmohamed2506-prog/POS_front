@@ -4,7 +4,7 @@
         <OfflineStatusBar />
 
         <!-- Impersonation Warning Banner -->
-        <div v-if="isImpersonated" class="impersonation-banner" dir="rtl">
+        <div v-if="isImpersonated" class="impersonation-banner">
             <div class="impersonation-content">
                 <span class="impersonation-badge">⚠️ وضع المدير العام</span>
                 <span class="impersonation-text">
@@ -75,7 +75,7 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background-color: var(--p-surface-100);
+    background-color: var(--p-surface-50);
 }
 
 .layout-body {

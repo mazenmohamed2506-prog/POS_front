@@ -2,6 +2,15 @@
 @import "tailwindcss-primeui";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Base Typography */
+:root,
+body,
+html {
+    font-family: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
 /* Cairo Font for Arabic */
 @font-face {
     font-family: "Cairo";
@@ -13,14 +22,40 @@
 
 /* Apply Cairo font for Arabic (RTL) - exclude icon fonts specifically to avoid overrides */
 [dir="rtl"],
-html[dir="rtl"] *:not(.pi):not(.pi *) {
-    font-family: "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+html[dir="rtl"],
+html[dir="rtl"] *:not(.pi):not(.pi *):not([class*="lucide"]) {
+    font-family: "Cairo", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Apply Inter & Plus Jakarta Sans for English (LTR) with premium letter-spacing & line-heights */
+[dir="ltr"],
+html[dir="ltr"],
+html[dir="ltr"] *:not(.pi):not(.pi *):not([class*="lucide"]) {
+    font-family: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+[dir="ltr"] h1,
+[dir="ltr"] h2,
+[dir="ltr"] h3,
+[dir="ltr"] h4,
+[dir="ltr"] h5,
+[dir="ltr"] h6,
+[dir="ltr"] .font-black,
+[dir="ltr"] .font-extrabold {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.022em;
+}
+
+[dir="ltr"] .font-mono {
+    font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    letter-spacing: -0.015em;
 }
 
 /* Preserve PrimeIcons font-family (ensure it survives global selectors) */
 .pi {
     font-family: "primeicons" !important;
 }
+
 
 /* Primary and Surface Palettes */
 /* :root {
@@ -51,127 +86,94 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
 } */
 
 :root {
-    --p-primary-0: #f5f3ff;
-    --p-primary-50: #f5f3ff;
-    --p-primary-100: #ede9fe;
-    --p-primary-200: #ddd6fe;
-    --p-primary-300: #c4b5fd;
-    --p-primary-400: #a78bfa;
-    --p-primary-500: #8b5cf6;
-    --p-primary-600: #7c3aed;
-    --p-primary-700: #6d28d9;
-    --p-primary-800: #5b21b6;
-    --p-primary-900: #4c1d95;
-    --p-primary-950: #2e1065;
-    --p-surface-0: #ffffff;
-    --p-surface-50: #fafafa;
-    --p-surface-100: #f4f4f5;
-    --p-surface-200: #e4e4e7;
-    --p-surface-300: #d4d4d8;
-    --p-surface-400: #a1a1aa;
-    --p-surface-500: #71717a;
-    --p-surface-600: #52525b;
-    --p-surface-700: #3f3f46;
-    --p-surface-800: #27272a;
-    --p-surface-900: #18181b;
-    --p-surface-950: #09090b;
-    --p-content-border-radius: 6px;
+    /* Brand Green (Primary Accent) Palette - ~10% */
+    --p-primary-0: #ddf8ea;
+    --p-primary-50: #f0fdf4;
+    --p-primary-100: #ddf8ea; /* Soft Green */
+    --p-primary-200: #bbf1d5;
+    --p-primary-300: #86e5b2;
+    --p-primary-400: #4bd48f;
+    --p-primary-500: #21c87a; /* Brand Green */
+    --p-primary-600: #19a865;
+    --p-primary-700: #178553;
+    --p-primary-800: #166944;
+    --p-primary-900: #14573a;
+    --p-primary-950: #0a3121;
+
+    /* Surface Palette (Light Base 70% & Dark Navy 20% & Secondary Gray) */
+    --p-surface-0: #ffffff;   /* White - Cards & Modals */
+    --p-surface-50: #f7f9fc;  /* Light Background - Page bg & containers */
+    --p-surface-100: #f0f3f8; /* Muted Container / hover */
+    --p-surface-200: #e4e7ec; /* Subtle Borders & Dividers */
+    --p-surface-300: #d0d5dd;
+    --p-surface-400: #98a2b3;
+    --p-surface-500: #667085; /* Secondary Gray - Subheadings & muted text */
+    --p-surface-600: #475467;
+    --p-surface-700: #344054;
+    --p-surface-800: #1d2939;
+    --p-surface-900: #101828; /* Primary Dark Navy - Text on light & dark structure */
+    --p-surface-950: #0c111d;
+    --p-content-border-radius: 8px;
 }
 
-/* Light */
-/* :root {
-    --p-primary-color: var(--p-primary-500);
-    --p-primary-contrast-color: var(--p-surface-0);
-    --p-primary-hover-color: var(--p-primary-600);
-    --p-primary-active-color: var(--p-primary-700);
-    --p-content-border-color: var(--p-surface-200);
-    --p-content-hover-background: var(--p-surface-100);
-    --p-content-hover-color: var(--p-surface-800);
-    --p-highlight-background: var(--p-primary-50);
-    --p-highlight-color: var(--p-primary-700);
-    --p-highlight-focus-background: var(--p-primary-100);
-    --p-highlight-focus-color: var(--p-primary-800);
-    --p-text-color: var(--p-surface-700);
-    --p-text-hover-color: var(--p-surface-800);
-    --p-text-muted-color: var(--p-surface-500);
-    --p-text-hover-muted-color: var(--p-surface-600);
-} */
-
+/* Light Theme Tokens */
 :root {
-    --p-primary-color: var(--p-primary-500);
-    --p-primary-contrast-color: var(--p-surface-0);
-    --p-primary-hover-color: var(--p-primary-600);
-    --p-primary-active-color: var(--p-primary-700);
-    --p-content-border-color: var(--p-surface-200);
-    --p-content-hover-background: var(--p-surface-100);
-    --p-content-hover-color: var(--p-surface-800);
-    --p-highlight-background: var(--p-primary-50);
-    --p-highlight-color: var(--p-primary-700);
-    --p-highlight-focus-background: var(--p-primary-100);
-    --p-highlight-focus-color: var(--p-primary-800);
-    --p-text-color: var(--p-surface-700);
-    --p-text-hover-color: var(--p-surface-800);
-    --p-text-muted-color: var(--p-surface-500);
-    --p-text-hover-muted-color: var(--p-surface-600);
-    /* calendar styles */
-    --p-card-background: var(--p-surface-200);
+    --p-primary-color: #21c87a;
+    --p-primary-contrast-color: #ffffff;
+    --p-primary-hover-color: #19a865;
+    --p-primary-active-color: #178553;
+    --p-content-border-color: #e4e7ec;
+    --p-content-hover-background: #f0f3f8;
+    --p-content-hover-color: #101828;
+    --p-highlight-background: #ddf8ea; /* Soft Green */
+    --p-highlight-color: #14573a;
+    --p-highlight-focus-background: #bbf1d5;
+    --p-highlight-focus-color: #14573a;
+    --p-text-color: #101828; /* Primary Dark Navy */
+    --p-text-hover-color: #101828;
+    --p-text-muted-color: #667085; /* Secondary Gray */
+    --p-text-hover-muted-color: #475467;
+    /* Calendar / Card styles */
+    --p-card-background: #ffffff;
 }
 
-/* :root[class="dark"] {
-    --p-primary-color: var(--p-primary-400);
-    --p-primary-contrast-color: var(--p-surface-900);
-    --p-primary-hover-color: var(--p-primary-300);
-    --p-primary-active-color: var(--p-primary-200);
-    --p-content-border-color: var(--p-surface-700);
-    --p-content-hover-background: var(--p-surface-800);
-    --p-content-hover-color: var(--p-surface-0);
-    --p-highlight-background: color-mix(
-        in srgb,
-        var(--p-primary-400),
-        transparent 84%
-    );
-    --p-highlight-color: rgba(255, 255, 255, 0.87);
-    --p-highlight-focus-background: color-mix(
-        in srgb,
-        var(--p-primary-400),
-        transparent 76%
-    );
-    --p-highlight-focus-color: rgba(255, 255, 255, 0.87);
-    --p-text-color: var(--p-surface-0);
-    --p-text-hover-color: var(--p-surface-0);
-    --p-text-muted-color: var(--p-surface-400);
-    --p-text-hover-muted-color: var(--p-surface-300);
-} */
-
+/* Dark Theme Tokens */
 :root[class="dark"] {
-
-    --p-primary-color: var(--p-primary-500);
-    --p-primary-contrast-color: var(--p-surface-0);
-    --p-primary-hover-color: var(--p-primary-400);
-    --p-primary-active-color: var(--p-primary-300);
-    --p-content-border-color: var(--p-surface-700);
-    --p-content-hover-background: var(--p-surface-800);
-    --p-content-hover-color: var(--p-surface-0);
-    --p-highlight-background: color-mix(in srgb, var(--p-primary-500), transparent 84%);
-    --p-highlight-color: rgba(255, 255, 255, 0.87);
-    --p-highlight-focus-background: color-mix(in srgb, var(--p-primary-500), transparent 76%);
-    --p-highlight-focus-color: rgba(255, 255, 255, 0.87);
-    --p-text-color: var(--p-surface-0);
-    --p-text-hover-color: var(--p-surface-0);
-    --p-text-muted-color: var(--p-surface-400);
-    --p-text-hover-muted-color: var(--p-surface-300);
-    /* calendar styles */
-    --p-card-background: var(--p-surface-700);
+    --p-primary-color: #21c87a;
+    --p-primary-contrast-color: #101828;
+    --p-primary-hover-color: #4bd48f;
+    --p-primary-active-color: #86e5b2;
+    --p-content-border-color: #1d2939;
+    --p-content-hover-background: #1d2939;
+    --p-content-hover-color: #ffffff;
+    --p-highlight-background: rgba(33, 200, 122, 0.16);
+    --p-highlight-color: #4bd48f;
+    --p-highlight-focus-background: rgba(33, 200, 122, 0.24);
+    --p-highlight-focus-color: #ffffff;
+    --p-text-color: #f7f9fc;
+    --p-text-hover-color: #ffffff;
+    --p-text-muted-color: #98a2b3;
+    --p-text-hover-muted-color: #d0d5dd;
+    /* Calendar / Card styles */
+    --p-card-background: #101828;
 }
 
 /* Required field asterisk */
 .required::after {
     content: " *";
     color: #ef4444;
-    /* text-red-500 */
 }
 
 @theme {
+    --color-primary-navy: #101828;
+    --color-bg-light: #f7f9fc;
+    --color-brand-green: #21c87a;
+    --color-brand-green-hover: #19a865;
+    --color-brand-green-active: #178553;
+    --color-soft-green: #ddf8ea;
+    --color-secondary-gray: #667085;
+    --color-border-subtle: #e4e7ec;
+
     --animate-fade-in-up: fade-in-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     --animate-scale-in: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     
@@ -200,15 +202,15 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
 
 /* Glassmorphism utilities */
 .glass {
-    background: rgba(255, 255, 255, 0.65);
+    background: rgba(255, 255, 255, 0.75);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    border: 1px solid rgba(228, 231, 236, 0.8);
 }
 
 .dark .glass {
-    background: rgba(24, 24, 27, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(16, 24, 40, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Vue Transition Classes */
@@ -248,7 +250,7 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     height: 36px;
     border-radius: 50%;
     border: 1.5px solid var(--p-surface-200);
-    background: var(--p-surface-50);
+    background: var(--p-surface-0);
     color: var(--p-surface-500);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -256,11 +258,11 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
 }
 
 .help-icon-btn:hover {
-    background: var(--p-primary-50);
+    background: var(--p-primary-100);
     border-color: var(--p-primary-300);
-    color: var(--p-primary-600);
+    color: var(--p-primary-700);
     transform: scale(1.08);
-    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.18);
+    box-shadow: 0 4px 12px rgba(33, 200, 122, 0.2);
 }
 
 .dark .help-icon-btn {
@@ -313,12 +315,12 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     border-color: var(--p-surface-800);
 }
 .report-kpi-card.highlight-card {
-    border-color: var(--p-primary-200);
-    background: linear-gradient(180deg, var(--p-surface-0) 0%, rgba(16, 185, 129, 0.03) 100%);
+    border-color: var(--p-primary-300);
+    background: linear-gradient(180deg, var(--p-surface-0) 0%, rgba(33, 200, 122, 0.04) 100%);
 }
 .dark .report-kpi-card.highlight-card {
-    border-color: rgba(16, 185, 129, 0.3);
-    background: linear-gradient(180deg, var(--p-surface-900) 0%, rgba(16, 185, 129, 0.05) 100%);
+    border-color: rgba(33, 200, 122, 0.3);
+    background: linear-gradient(180deg, var(--p-surface-900) 0%, rgba(33, 200, 122, 0.06) 100%);
 }
 
 .kpi-header {
@@ -339,7 +341,7 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     align-items: center;
     justify-content: center;
 }
-.kpi-icon-pill.green { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.kpi-icon-pill.green { background: #ddf8ea; color: #178553; }
 .kpi-icon-pill.blue { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
 .kpi-icon-pill.purple { background: rgba(124, 58, 237, 0.1); color: #7c3aed; }
 .kpi-icon-pill.amber { background: rgba(245, 158, 11, 0.1); color: #d97706; }
@@ -371,7 +373,7 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     align-items: center;
     justify-content: space-between;
     padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid var(--p-surface-150);
+    border-bottom: 1px solid var(--p-surface-200);
     background: var(--p-surface-50);
 }
 .dark .report-sheet-header {
@@ -401,9 +403,9 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     font-weight: 700;
 }
 .clean-status-tag.status-success {
-    background: #ecfdf5;
-    color: #047857;
-    border: 1px solid #a7f3d0;
+    background: #ddf8ea;
+    color: #14573a;
+    border: 1px solid #bbf1d5;
 }
 .clean-status-tag.status-warning {
     background: #fffbeb;
@@ -420,7 +422,7 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
     color: #c2410c;
     border: 1px solid #ffedd5;
 }
-.dark .clean-status-tag.status-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+.dark .clean-status-tag.status-success { background: rgba(33, 200, 122, 0.15); color: #4bd48f; border-color: rgba(33, 200, 122, 0.3); }
 .dark .clean-status-tag.status-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
 .dark .clean-status-tag.status-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
 
@@ -455,13 +457,13 @@ html[dir="rtl"] *:not(.pi):not(.pi *) {
 }
 .dark .footer-value { color: var(--p-surface-200); }
 .footer-stat.highlight .footer-label {
-    color: #059669;
+    color: #178553;
     font-weight: 700;
 }
 .footer-value-highlight {
     font-size: 1.1rem;
     font-weight: 850;
-    color: #059669;
+    color: #178553;
 }
 
 /* ─── Universal Business Document Print System ─── */
@@ -714,4 +716,106 @@ html, body {
         gap: 0.75rem !important;
     }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   Global Custom Scrollbars (Luxury, Sleek & Modern)
+   ══════════════════════════════════════════════════════════════════ */
+/* Firefox / Standard thin scrollbars */
+html,
+body,
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.dark html,
+.dark body,
+.dark * {
+    scrollbar-color: rgba(100, 116, 139, 0.55) transparent;
+}
+
+/* Chrome, Edge, Safari, Opera WebKit Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.4);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    transition: all 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.7);
+}
+
+::-webkit-scrollbar-thumb:active {
+    background: rgba(71, 85, 105, 0.9);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* Dark Mode WebKit Scrollbars */
+.dark ::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.45);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.75);
+}
+
+.dark ::-webkit-scrollbar-thumb:active {
+    background: rgba(203, 213, 225, 0.9);
+}
+
+/* Refined Sleek Scrollbar for Select Dropdowns & Popups */
+.p-select-list-container,
+.p-select-overlay,
+.p-select-list,
+.p-dropdown-items-wrapper,
+.p-autocomplete-panel,
+.p-multiselect-panel,
+.p-dialog-content,
+.p-drawer-content {
+    scrollbar-width: thin !important;
+}
+
+.p-select-list-container::-webkit-scrollbar,
+.p-select-overlay::-webkit-scrollbar,
+.p-select-list::-webkit-scrollbar,
+.p-dropdown-items-wrapper::-webkit-scrollbar,
+.p-autocomplete-panel::-webkit-scrollbar,
+.p-multiselect-panel::-webkit-scrollbar {
+    width: 4px !important;
+    height: 4px !important;
+}
+
+.p-select-list-container::-webkit-scrollbar-thumb,
+.p-select-overlay::-webkit-scrollbar-thumb,
+.p-select-list::-webkit-scrollbar-thumb,
+.p-dropdown-items-wrapper::-webkit-scrollbar-thumb,
+.p-autocomplete-panel::-webkit-scrollbar-thumb,
+.p-multiselect-panel::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45) !important;
+    border-radius: 9999px !important;
+}
+
+.dark .p-select-list-container::-webkit-scrollbar-thumb,
+.dark .p-select-overlay::-webkit-scrollbar-thumb,
+.dark .p-select-list::-webkit-scrollbar-thumb,
+.dark .p-dropdown-items-wrapper::-webkit-scrollbar-thumb,
+.dark .p-autocomplete-panel::-webkit-scrollbar-thumb,
+.dark .p-multiselect-panel::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.55) !important;
+}
+
 

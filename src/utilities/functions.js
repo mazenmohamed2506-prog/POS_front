@@ -175,25 +175,69 @@ export const getProductImageUrl = (path) => {
 };
 
 /**
+ * Helper to clean and translate technical errors into human-friendly messages.
+ */
+export const sanitizeErrorString = (str) => {
+    if (!str || typeof str !== "string") return "";
+    let clean = str.trim();
+
+    // Clean JSON parser / .NET deserialization errors
+    if (clean.includes("The JSON value could not be converted") || clean.includes("BytePositionInLine") || clean.includes("Path: $.")) {
+        return "تنسيق البيانات المدخلة غير صحيح أو غير متوافق مع النظام";
+    }
+    if (clean.includes("The dto field is required") || clean.includes("One or more validation errors occurred")) {
+        return "يرجى التأكد من استكمال كافة الحقول والبيانات المطلوبة";
+    }
+    if (clean.includes("EXPIRED_BATCH")) {
+        return "تاريخ صلاحية الدفعة منتهي، لا يمكن إتمام العملية";
+    }
+    if (clean.toLowerCase().includes("insufficient stock")) {
+        return "الرصيد المتاح بالمخزن غير كافٍ لتنفيذ هذا الإجراء";
+    }
+
+    // Remove leading/trailing technical noise
+    clean = clean.replace(/^[.\s:]+/, "").replace(/[.\s:]+$/, "");
+    return clean;
+};
+
+/**
  * Helper to extract a user-friendly error message from an API error response or Error object.
  */
-export const getApiErrorMessage = (err, fallbackMessage = "حدث خطأ غير متوقع") => {
+export const getApiErrorMessage = (err, fallbackMessage = "حدث خطأ أثناء تنفيذ العملية") => {
     if (!err) return fallbackMessage;
-    if (typeof err === "string") return err;
+    if (typeof err === "string") return sanitizeErrorString(err) || fallbackMessage;
+    
     if (err.response?.data) {
         const data = err.response.data;
-        if (typeof data === "string") return data;
-        if (data.detail) return data.detail;
-        if (data.message) return data.message;
-        if (data.title) return data.title;
+        if (typeof data === "string") {
+            const sanitized = sanitizeErrorString(data);
+            return sanitized || fallbackMessage;
+        }
+        if (data.detail) {
+            const sanitized = sanitizeErrorString(data.detail);
+            if (sanitized) return sanitized;
+        }
+        if (data.message) {
+            const sanitized = sanitizeErrorString(data.message);
+            if (sanitized) return sanitized;
+        }
         if (data.errors && typeof data.errors === "object") {
-            const firstKey = Object.keys(data.errors)[0];
-            if (firstKey && Array.isArray(data.errors[firstKey]) && data.errors[firstKey].length > 0) {
-                return data.errors[firstKey][0];
+            const messages = Object.values(data.errors).flat().map(sanitizeErrorString).filter(Boolean);
+            if (messages.length > 0) {
+                return messages.join(" • ");
             }
         }
+        if (data.title && !data.title.includes("One or more validation errors")) {
+            const sanitized = sanitizeErrorString(data.title);
+            if (sanitized) return sanitized;
+        }
     }
-    return err.message || fallbackMessage;
+    
+    if (err.message && err.message !== "Network Error" && !err.message.includes("status code")) {
+        return sanitizeErrorString(err.message) || fallbackMessage;
+    }
+    
+    return fallbackMessage;
 };
 
 /**

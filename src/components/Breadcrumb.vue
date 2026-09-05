@@ -67,12 +67,12 @@ const breadcrumbs = computed(() => {
 }
 
 .breadcrumb-link {
-    color: #6b7280;
+    color: #667085;
     cursor: pointer;
 }
 
 .dark .breadcrumb-link {
-    color: #d1d5db;
+    color: #98a2b3;
 }
 
 .breadcrumb-link:hover {
@@ -86,12 +86,12 @@ const breadcrumbs = computed(() => {
 .breadcrumb-separator {
     height: 1rem;
     width: 1rem;
-    color: #9ca3af;
+    color: #d0d5dd;
     margin: 0 0.25rem;
 }
 
 .dark .breadcrumb-separator {
-    color: #6b7280;
+    color: #667085;
 }
 
 [dir="rtl"] .breadcrumb-separator {

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { superAdminApi } from "../services/superAdminApi";
-import { usePosStore } from "@/stores/pos/posStore";
+import { usePosStore } from "@/modules/pos/stores/posStore";
 
 export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
     const token = ref(localStorage.getItem("superAdminToken") || "");
@@ -40,10 +40,10 @@ export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
         localStorage.removeItem("superAdminUser");
     };
 
-    const impersonateTenant = async (tenantId, router) => {
+    const impersonateTenant = async (tenantId, router, branchId = null, targetRoute = "/dashboard") => {
         loading.value = true;
         try {
-            const res = await superAdminApi.impersonate(tenantId);
+            const res = await superAdminApi.impersonate(tenantId, branchId);
             const data = res.data;
 
             // Set tenant session in tenant storage
@@ -57,6 +57,13 @@ export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
             posStore.tenantFeatures = data.features || null;
             posStore.isAuthenticated = true;
 
+            if (data.activeBranchId) {
+                posStore.activeBranchId = data.activeBranchId;
+                posStore.activeBranchName = data.activeBranchName || "";
+                localStorage.setItem("activeBranchId", data.activeBranchId.toString());
+                localStorage.setItem("activeBranchName", data.activeBranchName || "");
+            }
+
             localStorage.setItem("accessToken", data.token);
             localStorage.setItem("role", data.role || "Admin");
             localStorage.setItem("userName", data.username);
@@ -68,9 +75,9 @@ export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
             sessionStorage.setItem("impersonatedTenantName", data.tenantName || "Store");
             sessionStorage.setItem("impersonatedTenantId", data.tenantId);
 
-            // Navigate into tenant dashboard
+            // Navigate into tenant route
             if (router) {
-                router.push("/dashboard");
+                router.push(targetRoute);
             }
 
             return data;

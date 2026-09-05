@@ -108,6 +108,7 @@ declare global {
   const removePendingSale: typeof import('./src/utilities/offlineDb.js').removePendingSale
   const resetStuckSyncingSales: typeof import('./src/utilities/offlineDb.js').resetStuckSyncingSales
   const resolveComponent: typeof import('vue').resolveComponent
+  const sanitizeErrorString: typeof import('./src/utilities/functions.js').sanitizeErrorString
   const saveOfflineShiftClose: typeof import('./src/utilities/offlineDb.js').saveOfflineShiftClose
   const saveOfflineShiftOpen: typeof import('./src/utilities/offlineDb.js').saveOfflineShiftOpen
   const shallowReactive: typeof import('vue').shallowReactive
@@ -123,6 +124,7 @@ declare global {
   const useABTestStore: typeof import('./src/stores/abTestStore.js').useABTestStore
   const useAttrs: typeof import('vue').useAttrs
   const useBaseStore: typeof import('./src/stores/baseStore.js').useBaseStore
+  const useBusinessContext: typeof import('./src/composables/useBusinessContext.js').useBusinessContext
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useEquipmentTransportStore: typeof import('./src/stores/EquipmentTransportStore.js').useEquipmentTransportStore

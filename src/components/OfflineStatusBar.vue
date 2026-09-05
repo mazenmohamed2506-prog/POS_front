@@ -44,7 +44,7 @@
 <script setup>
 import { computed } from "vue";
 import { useNetworkStatus } from "@/composables/useNetworkStatus";
-import { useOfflineSyncStore } from "@/stores/pos/offlineSyncStore";
+import { useOfflineSyncStore } from "@/modules/pos/stores/offlineSyncStore";
 import { WifiOff, RefreshCw, CloudUpload, Package } from "lucide-vue-next";
 
 const { isOnline } = useNetworkStatus();

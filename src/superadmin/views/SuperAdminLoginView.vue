@@ -170,13 +170,13 @@ const handleLogin = async () => {
 .glow-1 {
     top: 10%;
     left: 20%;
-    background: #818cf8;
+    background: #21c87a;
 }
 
 .glow-2 {
     bottom: 10%;
     right: 20%;
-    background: #60a5fa;
+    background: #ddf8ea;
 }
 
 :global(.sa-dark) .glow-orb {
@@ -184,31 +184,31 @@ const handleLogin = async () => {
 }
 
 :global(.sa-dark) .glow-1 {
-    background: #6366f1;
+    background: #21c87a;
 }
 
 :global(.sa-dark) .glow-2 {
-    background: #3b82f6;
+    background: #178553;
 }
 
 /* Login Card */
 .login-card {
     width: 100%;
     max-width: 440px;
-    background: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(20px);
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e4e7ec;
     border-radius: 20px;
     padding: 2.5rem 2rem;
-    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.1), 0 0 25px rgba(99, 102, 241, 0.1);
+    box-shadow: 0 20px 40px -15px rgba(16, 24, 40, 0.1), 0 0 25px rgba(33, 200, 122, 0.1);
     position: relative;
     z-index: 10;
 }
 
 :global(.sa-dark) .login-card {
-    background: rgba(15, 23, 42, 0.8);
+    background: rgba(16, 24, 40, 0.9);
     border-color: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 30px rgba(99, 102, 241, 0.15);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 30px rgba(33, 200, 122, 0.15);
 }
 
 .login-header {
@@ -219,13 +219,13 @@ const handleLogin = async () => {
 .logo-box {
     width: 58px;
     height: 58px;
-    background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+    background: linear-gradient(135deg, #101828 0%, #178553 100%);
     border-radius: 16px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
-    box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
+    color: #21c87a;
+    box-shadow: 0 8px 20px rgba(33, 200, 122, 0.3);
     margin-bottom: 1rem;
 }
 
@@ -376,23 +376,23 @@ const handleLogin = async () => {
 }
 
 .password-toggle-btn:hover {
-    color: #6366f1;
+    color: #21c87a;
 }
 
 :global(.sa-dark) .form-input {
-    background: rgba(30, 41, 59, 0.6);
+    background: rgba(16, 24, 40, 0.6);
     border-color: rgba(255, 255, 255, 0.1);
     color: #f8fafc;
 }
 
 .form-input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+    border-color: #21c87a;
+    box-shadow: 0 0 0 3px rgba(33, 200, 122, 0.2);
 }
 
 .submit-btn {
     margin-top: 0.5rem;
-    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    background: #21c87a;
     border: none;
     color: #fff;
     padding: 0.85rem;
@@ -400,13 +400,14 @@ const handleLogin = async () => {
     font-size: 0.95rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 4px 14px rgba(33, 200, 122, 0.35);
     transition: all 0.2s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
+    background: #19a865;
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 6px 20px rgba(33, 200, 122, 0.45);
 }
 
 .submit-btn:disabled {

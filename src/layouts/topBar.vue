@@ -45,10 +45,12 @@
                 type="button"
                 class="pwa-topbar-btn"
                 @click="openPrompt"
-                title="تثبيت التطبيق على هذا الجهاز (PWA)"
+                :title="$i18n.locale === 'ar' ? 'تثبيت التطبيق على هذا الجهاز (PWA)' : 'Install App on this device (PWA)'"
             >
-                <Download class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span class="hidden sm:inline text-xs font-bold text-emerald-700 dark:text-emerald-300">تثبيت التطبيق</span>
+                <Download class="w-4 h-4 text-[#178553] dark:text-[#4bd48f]" />
+                <span class="hidden sm:inline text-xs font-bold text-[#14573a] dark:text-[#86e5b2]">
+                    {{ $i18n.locale === 'ar' ? 'تثبيت التطبيق' : 'Install App' }}
+                </span>
             </button>
 
             <!-- Language Selector -->
@@ -445,8 +447,8 @@ onUnmounted(() => {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: rgba(16, 185, 129, 0.1);
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: #ddf8ea;
+    border: 1px solid #bbf1d5;
     padding: 0.35rem 0.75rem;
     border-radius: 0.6rem;
     cursor: pointer;
@@ -454,13 +456,13 @@ onUnmounted(() => {
 }
 
 .pwa-topbar-btn:hover {
-    background: rgba(16, 185, 129, 0.2);
-    border-color: rgba(16, 185, 129, 0.5);
+    background: #bbf1d5;
+    border-color: #86e5b2;
     transform: translateY(-1px);
 }
 
 .dark .pwa-topbar-btn {
-    background: rgba(16, 185, 129, 0.15);
-    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(33, 200, 122, 0.15);
+    border-color: rgba(33, 200, 122, 0.4);
 }
 </style>

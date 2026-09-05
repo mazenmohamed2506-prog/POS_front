@@ -30,11 +30,11 @@ import ThemeSwitch from "../components/themeSwitch.vue";
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    background: #f0f4ff;
+    background: #f7f9fc;
 }
 
 :global(.dark) .login-layout-root {
-    background: #0f172a;
+    background: #101828;
 }
 
 /* ── Ambient blobs ── */
@@ -43,18 +43,18 @@ import ThemeSwitch from "../components/themeSwitch.vue";
     border-radius: 9999px;
     filter: blur(80px);
     pointer-events: none;
-    opacity: 0.45;
+    opacity: 0.35;
     animation: drift 18s ease-in-out infinite;
 }
 
 :global(.dark) .blob {
-    opacity: 0.28;
+    opacity: 0.2;
 }
 
 .blob-2 {
     width: 420px;
     height: 420px;
-    background: radial-gradient(circle, #c7d2fe 0%, #818cf8 60%, transparent 100%);
+    background: radial-gradient(circle, #ddf8ea 0%, #21c87a 60%, transparent 100%);
     bottom: -120px;
     right: -100px;
     animation-duration: 24s;
@@ -64,12 +64,12 @@ import ThemeSwitch from "../components/themeSwitch.vue";
 .blob-3 {
     width: 300px;
     height: 300px;
-    background: radial-gradient(circle, #bae6fd 0%, #38bdf8 60%, transparent 100%);
+    background: radial-gradient(circle, #bbf1d5 0%, #19a865 60%, transparent 100%);
     bottom: 20%;
     left: 30%;
     animation-duration: 16s;
     animation-delay: -10s;
-    opacity: 0.25;
+    opacity: 0.2;
 }
 
 @keyframes drift {

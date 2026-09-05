@@ -4,33 +4,36 @@
         unstyled
         :pt="theme"
         showClear
+        filterPlaceholder="ابحث هنا..."
         :ptOptions="{
             mergeProps: ptViewMerge,
         }"
     >
         <template #dropdownicon>
-            <ChevronDownIcon />
+            <ChevronDownIcon class="transition-transform duration-200" />
         </template>
         <template #loadingicon>
-            <SpinnerIcon class="animate-spin" />
+            <SpinnerIcon class="animate-spin text-primary-500" />
         </template>
         <template #filtericon>
             <SearchIcon class="text-surface-400" />
         </template>
         <template #clearicon="{ clearCallback }">
             <TimesIcon
-                @click="clearCallback"
-                class="text-surface-400 absolute top-1/2 -mt-2 end-10"
+                @click.stop="clearCallback"
+                class="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 transition-colors absolute top-1/2 -mt-2 end-9 cursor-pointer"
             />
         </template>
         <template #empty>
-            <div class="text-surface-500 dark:text-surface-400">
-                لا توجد نتائج
+            <div class="py-4 text-center text-xs font-bold text-surface-400 dark:text-surface-500 flex flex-col items-center gap-1.5">
+                <SearchIcon class="w-5 h-5 text-surface-300 dark:text-surface-600" />
+                <span>لا توجد خيارات متاحة</span>
             </div>
         </template>
         <template #emptyfilter>
-            <div class="text-surface-500 dark:text-surface-400">
-                لا توجد نتائج
+            <div class="py-4 text-center text-xs font-bold text-surface-400 dark:text-surface-500 flex flex-col items-center gap-1.5">
+                <SearchIcon class="w-5 h-5 text-surface-300 dark:text-surface-600" />
+                <span>لا توجد نتائج مطابقة للبحث</span>
             </div>
         </template>
         <template v-for="(_, slotName) in $slots" #[slotName]="slotProps">
@@ -55,69 +58,70 @@ defineOptions({
 });
 
 const theme = ref<SelectPassThroughOptions>({
-    root: `inline-flex cursor-pointer relative select-none rounded-md p-fluid:flex
-        bg-surface-0 dark:bg-surface-950
-        border border-surface-300 hover:border-surface-400 dark:border-surface-700 dark:hover:border-surface-600
-        p-focus:border-primary
-        p-filled:bg-surface-50 dark:p-filled:bg-surface-800
-        p-invalid:border-red-400 dark:p-invalid:border-red-300
-        p-disabled:bg-surface-200 p-disabled:text-surface-500 dark:p-disabled:bg-surface-700 dark:p-disabled:text-surface-400 p-disabled:pointer-events-none
-        shadow-[0_1px_2px_0_rgba(18,18,23,0.05)]
-        transition-colors duration-200 rounded-lg`,
-    label: `block whitespace-nowrap overflow-hidden flex-auto w-[1%]
-        py-2 px-3 overflow-ellipsis
-        p-clearable:pe-7 p-empty:overflow-hidden p-empty:opacity-0 p-editable:cursor-default
-        text-surface-700 dark:text-surface-0 bg-transparent border-none outline-none
-        p-placeholder:text-surface-500 dark:p-placeholder:text-surface-400
-        p-disabled:text-surface-500 dark:p-disabled:text-surface-400
-        p-small:text-sm p-small:px-[0.625rem] p-small:py-[0.375rem]
-        p-large:text-lg p-large:px-[0.875rem] p-large:py-[0.625rem]`,
-    dropdown: `flex items-center justify-center shrink-0 bg-transparent
-        text-surface-400 w-10 rounded-e-md`,
-    overlay: `absolute top-0 left-0 rounded-md p-portal-self:min-w-full
+    root: `inline-flex items-center cursor-pointer relative select-none rounded-xl p-fluid:flex
         bg-surface-0 dark:bg-surface-900
-        border border-surface-200 dark:border-surface-700
-        text-surface-700 dark:text-surface-0
-        shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-2px_rgba(0,0,0,0.1)]`,
-    header: `pt-2 pb-1 px-4`,
+        border border-surface-200 hover:border-primary-400 dark:border-surface-700 dark:hover:border-primary-500
+        p-focus:border-primary-500 p-focus:ring-2 p-focus:ring-primary-500/20
+        p-filled:bg-surface-50 dark:p-filled:bg-surface-850
+        p-invalid:border-rose-500 dark:p-invalid:border-rose-400
+        p-disabled:bg-surface-100 p-disabled:text-surface-400 dark:p-disabled:bg-surface-800 dark:p-disabled:text-surface-500 p-disabled:pointer-events-none
+        shadow-xs hover:shadow-sm
+        transition-all duration-200`,
+    label: `block whitespace-nowrap overflow-hidden flex-auto w-[1%]
+        py-2 px-3.5 overflow-ellipsis font-semibold text-xs md:text-sm
+        p-clearable:pe-8 p-empty:overflow-hidden p-empty:opacity-0 p-editable:cursor-default
+        text-surface-800 dark:text-surface-100 bg-transparent border-none outline-none
+        p-placeholder:text-surface-400 dark:p-placeholder:text-surface-500
+        p-disabled:text-surface-400 dark:p-disabled:text-surface-500
+        p-small:text-xs p-small:px-2.5 p-small:py-1.5
+        p-large:text-base p-large:px-4 p-large:py-3`,
+    dropdown: `flex items-center justify-center shrink-0 bg-transparent
+        text-surface-400 hover:text-surface-600 dark:text-surface-500 dark:hover:text-surface-300 w-9 rounded-e-xl transition-colors`,
+    overlay: `absolute top-0 left-0 rounded-2xl p-portal-self:min-w-full z-[9999]
+        bg-surface-0/98 dark:bg-surface-900/98 backdrop-blur-2xl
+        border border-surface-200 dark:border-surface-750
+        text-surface-800 dark:text-surface-100
+        shadow-2xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden`,
+    header: `p-2 border-b border-surface-100 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-950/70`,
     pcFilterContainer: {
-        root: `relative`,
+        root: `relative w-full flex items-center`,
     },
     pcFilter: {
-        root: `w-full appearance-none rounded-md outline-hidden
-            bg-surface-0 dark:bg-surface-950
-            text-surface-700 dark:text-surface-0
-            placeholder:text-surface-500 dark:placeholder:text-surface-400
-            border border-surface-300 dark:border-surface-700
-            enabled:hover:border-surface-400 dark:enabled:hover:border-surface-600
-            enabled:focus:border-primary
-            disabled:bg-surface-200 disabled:text-surface-500
-            dark:disabled:bg-surface-700 dark:disabled:text-surface-400
-            ps-3 pe-10 py-2 p-fluid:w-full
-            transition-colors duration-200 shadow-[0_1px_2px_0_rgba(18,18,23,0.05)]`,
+        root: `w-full appearance-none rounded-xl outline-none
+            bg-surface-0 dark:bg-surface-900
+            text-surface-800 dark:text-surface-100 text-xs md:text-sm font-medium
+            placeholder:text-surface-400 dark:placeholder:text-surface-500
+            border border-surface-200 dark:border-surface-700
+            enabled:hover:border-primary-400 dark:enabled:hover:border-primary-500
+            enabled:focus:border-primary-500 enabled:focus:ring-2 enabled:focus:ring-primary-500/20
+            disabled:bg-surface-100 disabled:text-surface-400
+            dark:disabled:bg-surface-800 dark:disabled:text-surface-500
+            ps-8 pe-3 py-2 p-fluid:w-full
+            transition-all duration-200`,
     },
     pcFilterIconContainer: {
-        root: `absolute top-1/2 -mt-2 leading-none end-3 z-1`,
+        root: `absolute top-1/2 -translate-y-1/2 leading-none start-2.5 z-1 text-surface-400 pointer-events-none`,
     },
-    listContainer: `overflow-auto`,
-    list: `m-0 p-1 list-none gap-[2px] flex flex-col`,
-    optionGroup: `m-0 px-3 py-2 bg-transparent text-surface-500 dark:text-surface-400 font-semibold`,
+    listContainer: `overflow-auto max-h-[16rem] p-1.5`,
+    list: `m-0 p-0 list-none gap-0.5 flex flex-col`,
+    optionGroup: `m-0 px-3 py-2 bg-transparent text-surface-500 dark:text-surface-400 text-xs font-bold uppercase tracking-wider`,
     optionGroupLabel: ``,
-    option: `cursor-pointer font-normal whitespace-nowrap relative overflow-hidden flex items-center
-        px-3 py-2 border-none text-surface-700 dark:text-surface-0 bg-transparent rounded-sm
-        p-focus:bg-surface-100 dark:p-focus:bg-surface-800 p-focus:text-surface-800 dark:p-focus:text-surface-0
-        p-selected:bg-highlight p-focus:p-selected:bg-highlight-emphasis
-        transition-colors duration-200`,
+    option: `cursor-pointer font-semibold whitespace-nowrap relative overflow-hidden flex items-center
+        px-3.5 py-2 border-none text-surface-700 dark:text-surface-200 bg-transparent rounded-xl text-xs md:text-sm
+        p-focus:bg-surface-100 dark:p-focus:bg-surface-800 p-focus:text-surface-900 dark:p-focus:text-surface-0
+        p-selected:bg-primary-50 dark:p-selected:bg-primary-950/50 p-selected:text-primary-700 dark:p-selected:text-primary-300 p-selected:font-bold
+        p-focus:p-selected:bg-primary-100 dark:p-focus:p-selected:bg-primary-900/60
+        transition-all duration-150`,
     optionLabel: ``,
-    optionCheckIcon: `relative -ms-[0.375rem] me-[0.375rem] text-surface-700 dark:text-surface-0`,
+    optionCheckIcon: `relative -ms-[0.375rem] me-[0.375rem] text-primary-600 dark:text-primary-400`,
     optionBlankIcon: ``,
-    emptyMessage: `px-3 py-2`,
+    emptyMessage: `p-4 text-center text-xs font-bold text-surface-400 dark:text-surface-500`,
     virtualScroller: ``,
     transition: {
-        enterFromClass: "opacity-0 scale-y-75",
+        enterFromClass: "opacity-0 scale-y-90",
         enterActiveClass:
-            "transition duration-120 ease-[cubic-bezier(0,0,0.2,1)]",
-        leaveActiveClass: "transition-opacity duration-100 ease-linear",
+            "transition duration-150 ease-out",
+        leaveActiveClass: "transition-opacity duration-100 ease-in",
         leaveToClass: "opacity-0",
     },
 });

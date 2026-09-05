@@ -57,6 +57,7 @@ const availableModules = [
     { key: "appointments", name: "المواعيد والخدمات" },
     { key: "receivables", name: "العملاء والذمم" },
     { key: "shifts", name: "متابعة الورديات" },
+    { key: "delivery", name: "إدارة التوصيل والدليفري" },
     { key: "payroll", name: "المرتبات والموظفين" },
     { key: "expenses", name: "المصروفات" },
     { key: "reports", name: "التقارير المالية" },

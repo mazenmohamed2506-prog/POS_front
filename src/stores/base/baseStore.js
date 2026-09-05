@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { LayoutDashboard, Package, Warehouse, Receipt, ShoppingCart, RotateCcw, ClipboardList, Clock, Settings, Users, Truck, ClipboardCheck, AlertTriangle, Wallet, Briefcase, Landmark, PieChart, Bell, Crown } from "lucide-vue-next";
+import { LayoutDashboard, Package, Warehouse, Receipt, ShoppingCart, RotateCcw, ClipboardList, Clock, Settings, Users, User, Calendar, Truck, ClipboardCheck, AlertTriangle, Wallet, Briefcase, Landmark, PieChart, Bell, Crown, FileText, HeartPulse, ShieldAlert, AlertOctagon, BookOpen, Pill, Building2, Layers, Coins, TrendingUp, DollarSign, UserCheck, GitBranch, Network, Bike, Radio, Navigation, MapPin } from "lucide-vue-next";
 
 export const useBaseStore = defineStore("base", () => {
     // ── State ──
@@ -15,8 +15,55 @@ export const useBaseStore = defineStore("base", () => {
     // ── Sidebar Menu Model ──
     const menuModel = ref([
         {
+            nameAr: "قسم الصيدلية والرعاية",
+            nameEn: "Pharmacy & Healthcare",
+            items: [
+                {
+                    nameAr: "دليل الأدوية والأسعار",
+                    nameEn: "Drug Directory",
+                    icon: Pill,
+                    to: "/pharmacy/directory",
+                    module: "prescriptions",
+                    feature: "hasPrescriptions",
+                },
+                {
+                    nameAr: "الروشتات والوصفات الطبية",
+                    nameEn: "Prescriptions",
+                    icon: FileText,
+                    to: "/prescriptions",
+                    module: "prescriptions",
+                    feature: "hasPrescriptions",
+                },
+                {
+                    nameAr: "الملفات الطبية للمرضى",
+                    nameEn: "Patient Profiles",
+                    icon: HeartPulse,
+                    to: "/pharmacy/patients",
+                    module: "patientProfiles",
+                    feature: "hasPatientProfiles",
+                },
+                {
+                    nameAr: "سجل أدوية الجدول والرقابة",
+                    nameEn: "Controlled Substances",
+                    icon: ShieldAlert,
+                    to: "/pharmacy/controlled-substances",
+                    module: "controlledSubstances",
+                    feature: "hasControlledSubstances",
+                },
+                {
+                    nameAr: "سحب الأدوية والتشغيلات",
+                    nameEn: "Drug Recalls",
+                    icon: AlertOctagon,
+                    to: "/pharmacy/recalls",
+                    module: "drugRecalls",
+                    feature: "hasDrugRecalls",
+                },
+            ],
+        },
+        {
             nameAr: "عمليات البيع والمخازن",
             nameEn: "Sales & Inventory",
+            navKey: "salesGroup",
             items: [
                 {
                     nameAr: "لوحة التحكم",
@@ -38,6 +85,7 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Package,
                     to: "/products",
                     module: "products",
+                    navKey: "products",
                 },
                 {
                     nameAr: "المخزون",
@@ -45,6 +93,7 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Warehouse,
                     to: "/inventory",
                     module: "inventory",
+                    navKey: "inventory",
                 },
                 {
                     nameAr: "المشتريات",
@@ -52,6 +101,15 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Receipt,
                     to: "/purchases",
                     module: "purchases",
+                    navKey: "purchases",
+                },
+                {
+                    nameAr: "كشكول النواقص",
+                    nameEn: "Want Book / Shortages",
+                    icon: BookOpen,
+                    to: "/shortages",
+                    module: "inventory",
+                    navKey: "shortages",
                 },
                 {
                     nameAr: "الموردون",
@@ -59,6 +117,15 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Truck,
                     to: "/suppliers",
                     module: "suppliers",
+                    navKey: "suppliers",
+                },
+                {
+                    nameAr: "مرتجعات الموردين",
+                    nameEn: "Vendor Returns",
+                    icon: RotateCcw,
+                    to: "/supplier-returns",
+                    module: "purchases",
+                    navKey: "supplierReturns",
                 },
                 {
                     nameAr: "المرتجعات",
@@ -66,6 +133,7 @@ export const useBaseStore = defineStore("base", () => {
                     icon: RotateCcw,
                     to: "/returns",
                     module: "returns",
+                    navKey: "returns",
                 },
                 {
                     nameAr: "الطلبات",
@@ -80,6 +148,7 @@ export const useBaseStore = defineStore("base", () => {
                     icon: ClipboardCheck,
                     to: "/stock-count",
                     module: "stock-count",
+                    navKey: "stockCount",
                 },
                 {
                     nameAr: "التلفيات",
@@ -87,6 +156,7 @@ export const useBaseStore = defineStore("base", () => {
                     icon: AlertTriangle,
                     to: "/damages",
                     module: "damages",
+                    navKey: "damages",
                 },
                 {
                     nameAr: "العملاء (ذمم مدينة)",
@@ -94,6 +164,98 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Landmark,
                     to: "/receivables",
                     module: "receivables",
+                },
+            ],
+        },
+        {
+            nameAr: "قسم التوصيل والدليفري والأسطول",
+            nameEn: "Delivery & Fleet Operations",
+            navKey: "deliveryGroup",
+            items: [
+                {
+                    nameAr: "إدارة عمليات التوصيل والأسطول",
+                    nameEn: "Delivery & Fleet Management",
+                    icon: Bike,
+                    to: "/delivery",
+                    module: "delivery",
+                },
+                {
+                    nameAr: "بوابة وتطبيق الكابتن",
+                    nameEn: "Driver Mobile Portal",
+                    icon: Navigation,
+                    to: "/driver-portal",
+                    module: "delivery",
+                },
+            ],
+        },
+        {
+            nameAr: "الموارد البشرية والموظفين",
+            nameEn: "Human Resources & Staff",
+            navKey: "hrGroup",
+            items: [
+                {
+                    nameAr: "لوحة تحكم الموارد البشرية",
+                    nameEn: "HR Dashboard",
+                    icon: Building2,
+                    to: "/hr",
+                    module: "hr",
+                    navKey: "hrDashboard",
+                },
+                {
+                    nameAr: "سجل ودليل الموظفين",
+                    nameEn: "Employees Directory",
+                    icon: Users,
+                    to: "/hr/employees",
+                    module: "hr",
+                    navKey: "hrEmployees",
+                },
+                {
+                    nameAr: "مسير وقسائم الرواتب",
+                    nameEn: "Salary Slips",
+                    icon: Layers,
+                    to: "/hr/payslips",
+                    module: "hr",
+                    navKey: "hrPayslips",
+                },
+                {
+                    nameAr: "السلف والخصومات والمكافآت",
+                    nameEn: "Advances & Bonuses",
+                    icon: Coins,
+                    to: "/hr/adjustments",
+                    module: "hr",
+                    navKey: "hrAdjustments",
+                },
+                {
+                    nameAr: "سجل المدفوعات والتقارير",
+                    nameEn: "Payments History",
+                    icon: TrendingUp,
+                    to: "/hr/payments",
+                    module: "hr",
+                    navKey: "hrPayments",
+                },
+                {
+                    nameAr: "الحضور والانصراف والمناوبات",
+                    nameEn: "Time & Attendance",
+                    icon: Clock,
+                    to: "/hr/attendance",
+                    module: "hr",
+                    navKey: "hrAttendance",
+                },
+                {
+                    nameAr: "الإجازات والعقود والوثائق",
+                    nameEn: "Leaves & Contracts",
+                    icon: Calendar,
+                    to: "/hr/leaves",
+                    module: "hr",
+                    navKey: "hrLeaves",
+                },
+                {
+                    nameAr: "بوابة الموظف الذاتية (ESS)",
+                    nameEn: "Employee Self Service",
+                    icon: User,
+                    to: "/hr/portal",
+                    module: "hr",
+                    navKey: "hrPortal",
                 },
             ],
         },
@@ -123,6 +285,20 @@ export const useBaseStore = defineStore("base", () => {
                     module: "users",
                 },
                 {
+                    nameAr: "لوحة تحكم الفروع",
+                    nameEn: "Branches Dashboard",
+                    icon: Network,
+                    to: "/branches/dashboard",
+                    module: "settings",
+                },
+                {
+                    nameAr: "الفروع والمستودعات",
+                    nameEn: "Branches & Warehouses",
+                    icon: GitBranch,
+                    to: "/branches",
+                    module: "settings",
+                },
+                {
                     nameAr: "الإعدادات",
                     nameEn: "Settings",
                     icon: Settings,
@@ -142,13 +318,6 @@ export const useBaseStore = defineStore("base", () => {
                     icon: Wallet,
                     to: "/expenses",
                     module: "expenses",
-                },
-                {
-                    nameAr: "المرتبات",
-                    nameEn: "Payroll",
-                    icon: Briefcase,
-                    to: "/payroll",
-                    module: "payroll",
                 },
                 {
                     nameAr: "التقارير المالية",

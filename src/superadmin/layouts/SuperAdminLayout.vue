@@ -25,7 +25,8 @@ import {
     Moon,
     Download,
     Menu,
-    X
+    X,
+    Network
 } from "lucide-vue-next";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 
@@ -34,7 +35,7 @@ const { isInstalled, openPrompt } = usePwaInstall();
 const router = useRouter();
 const route = useRoute();
 const authStore = useSuperAdminAuthStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const isDarkMode = ref(localStorage.getItem("superAdminTheme") === "dark");
 const isMobileSidebarOpen = ref(false);
@@ -66,6 +67,7 @@ onMounted(() => {
 const navigation = computed(() => [
     { name: t("superadmin.dashboard"), path: "/admin/dashboard", icon: LayoutDashboard },
     { name: t("superadmin.tenants"), path: "/admin/tenants", icon: Store },
+    { name: locale.value === 'ar' ? 'هيكل السلاسل والفروع' : 'Chains & Branches Hierarchy', path: "/admin/hierarchy-tree", icon: Network },
     { name: t("superadmin.createTenant"), path: "/admin/tenants/create", icon: PlusCircle },
     { name: t("superadmin.users"), path: "/admin/users", icon: KeyRound },
     { name: t("superadmin.presets"), path: "/admin/presets", icon: SlidersHorizontal },
@@ -260,22 +262,23 @@ const handleLogout = () => {
 .sidebar-brand {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.85rem;
     padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--sa-border-subtle);
+    border-bottom: 1px solid var(--sa-sidebar-border);
     margin-bottom: 1.25rem;
 }
 
 .brand-badge {
-    width: 42px;
-    height: 42px;
-    background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+    flex-shrink: 0;
 }
 
 .brand-icon {
@@ -290,14 +293,14 @@ const handleLogout = () => {
 
 .brand-title {
     font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--sa-text-primary);
+    font-weight: 800;
+    color: #ffffff;
     letter-spacing: -0.2px;
 }
 
 .brand-sub {
     font-size: 0.72rem;
-    color: var(--sa-text-muted);
+    color: var(--sa-sidebar-text-muted);
     font-weight: 500;
 }
 
@@ -305,17 +308,14 @@ const handleLogout = () => {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: rgba(16, 185, 129, 0.1);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    padding: 0.4rem 0.75rem;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    padding: 0.4rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.75rem;
-    color: #059669;
-    margin-bottom: 1.5rem;
-}
-
-.sa-dark .status-pill {
     color: #34d399;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
 }
 
 .status-dot {
@@ -330,7 +330,7 @@ const handleLogout = () => {
 .sidebar-nav {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.45rem;
     flex: 1;
 }
 
@@ -340,7 +340,7 @@ const handleLogout = () => {
     gap: 0.85rem;
     padding: 0.75rem 1rem;
     border-radius: 10px;
-    color: var(--sa-text-secondary);
+    color: var(--sa-sidebar-text);
     text-decoration: none;
     font-size: 0.92rem;
     font-weight: 500;
@@ -348,15 +348,15 @@ const handleLogout = () => {
 }
 
 .nav-item:hover {
-    background: var(--sa-surface-hover);
-    color: var(--sa-text-primary);
+    background: var(--sa-sidebar-hover-bg);
+    color: #ffffff;
 }
 
-.nav-item.is-active {
-    background: var(--sa-accent-light);
-    color: var(--sa-accent-text);
-    font-weight: 600;
-    border-right: 3px solid var(--sa-accent);
+.nav-item.active {
+    background: var(--sa-sidebar-active-bg);
+    color: var(--sa-sidebar-text-active);
+    font-weight: 700;
+    box-shadow: var(--sa-sidebar-active-shadow);
 }
 
 .nav-icon {
@@ -369,16 +369,32 @@ const handleLogout = () => {
     flex: 1;
 }
 
-.nav-arrow {
+.nav-chevron {
     width: 15px;
     height: 15px;
-    opacity: 0;
-    transition: opacity 0.2s ease;
+    opacity: 0.4;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.nav-item:hover .nav-arrow,
-.nav-item.is-active .nav-arrow {
-    opacity: 0.8;
+.nav-item:hover .nav-chevron,
+.nav-item.active .nav-chevron {
+    opacity: 1;
+    transform: translateX(-3px);
+}
+
+.nav-divider {
+    height: 1px;
+    background: var(--sa-sidebar-border);
+    margin: 0.75rem 0;
+}
+
+.return-link {
+    color: #38bdf8;
+}
+
+.return-link:hover {
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.1);
 }
 
 /* Footer */
@@ -387,7 +403,7 @@ const handleLogout = () => {
     align-items: center;
     justify-content: space-between;
     padding-top: 1rem;
-    border-top: 1px solid var(--sa-border-subtle);
+    border-top: 1px solid var(--sa-sidebar-border);
 }
 
 .user-card {
@@ -399,7 +415,7 @@ const handleLogout = () => {
 .user-avatar {
     width: 36px;
     height: 36px;
-    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     border-radius: 10px;
     display: flex;
     align-items: center;
@@ -407,6 +423,7 @@ const handleLogout = () => {
     font-weight: 700;
     font-size: 0.9rem;
     color: #fff;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 
 .user-info {
@@ -417,32 +434,33 @@ const handleLogout = () => {
 .user-name {
     font-size: 0.88rem;
     font-weight: 600;
-    color: var(--sa-text-primary);
+    color: #ffffff;
 }
 
 .user-role {
     font-size: 0.72rem;
-    color: var(--sa-accent);
+    color: var(--sa-sidebar-text-muted);
     font-weight: 500;
 }
 
 .logout-btn {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    background: rgba(239, 68, 68, 0.08);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    color: #dc2626;
-    padding: 0.45rem 0.75rem;
-    border-radius: 8px;
-    font-size: 0.8rem;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #f87171;
+    border-radius: 10px;
     cursor: pointer;
     transition: all 0.2s;
 }
 
 .logout-btn:hover {
-    background: rgba(239, 68, 68, 0.15);
-    color: #b91c1c;
+    background: rgba(239, 68, 68, 0.25);
+    color: #fca5a5;
+    transform: scale(1.05);
 }
 
 .btn-icon {

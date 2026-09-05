@@ -24,8 +24,8 @@
                             :class="[
                                 'px-3 py-2 text-sm rounded-lg font-medium transition-colors',
                                 page === currentPage
-                                    ? 'bg-primary-900 dark:bg-primary-50 dark:text-primary-900 text-white shadow-sm'
-                                    : 'text-surface-700 dark:text-surface-300 bg-surface-50 dark:bg-surface-800 border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-700',
+                                    ? 'bg-primary text-white shadow-sm font-bold'
+                                    : 'text-surface-700 dark:text-surface-300 bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:bg-surface-100 dark:hover:bg-surface-700',
                             ]"
                         >
                             {{ page }}

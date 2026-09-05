@@ -27,6 +27,25 @@ db.version(2).stores({
     offlineShift: "id, status, isPendingSync",
 });
 
+db.version(3).stores({
+    pendingSales: "uuid, branchId, createdAt, status",
+    pendingInventoryChanges: "uuid, createdAt",
+    cachedProducts: "id, branchId, categoryId, name",
+    cachedInventory: "id, branchId, productId",
+    cachedCategories: "id, name",
+    offlineShift: "id, branchId, status, isPendingSync",
+});
+
+// ─── Serialization Helper for IndexedDB ───────────────────────
+function toPlain(obj) {
+    if (!obj) return obj;
+    try {
+        return JSON.parse(JSON.stringify(obj));
+    } catch {
+        return obj;
+    }
+}
+
 // ─── Pending Sales ─────────────────────────────────────────────
 
 /**
@@ -35,12 +54,15 @@ db.version(2).stores({
  * @param {string} params.uuid          - UUID (generated via generateUUID())
  * @param {Object} params.payload       - The CreateOrderDto-shaped payload
  * @param {Array}  params.cartSnapshot  - Cart items snapshot for UI display
+ * @param {number} [params.branchId]    - Active Branch ID when sale was recorded
  */
-export async function addPendingSale({ uuid, payload, cartSnapshot }) {
+export async function addPendingSale({ uuid, payload, cartSnapshot, branchId = null }) {
+    const effectiveBranchId = branchId || payload?.branchId || null;
     await db.pendingSales.put({
         uuid,
-        payload,
-        cartSnapshot,
+        branchId: effectiveBranchId,
+        payload: toPlain(payload),
+        cartSnapshot: toPlain(cartSnapshot),
         createdAt: Date.now(),
         status: "pending",      // pending | syncing | failed
         errorMessage: null,
@@ -49,12 +71,18 @@ export async function addPendingSale({ uuid, payload, cartSnapshot }) {
 }
 
 /** Get all pending sales ordered by creation time (oldest first). */
-export async function getPendingSales() {
+export async function getPendingSales(branchId = null) {
+    if (branchId) {
+        return db.pendingSales.where("branchId").equals(branchId).sortBy("createdAt");
+    }
     return db.pendingSales.orderBy("createdAt").toArray();
 }
 
 /** Get the count of pending (un-synced) sales. */
-export async function getPendingSalesCount() {
+export async function getPendingSalesCount(branchId = null) {
+    if (branchId) {
+        return db.pendingSales.where("branchId").equals(branchId).count();
+    }
     return db.pendingSales.count();
 }
 
@@ -98,7 +126,7 @@ export async function resetStuckSyncingSales() {
 export async function addPendingInventoryChange({ uuid, changes }) {
     await db.pendingInventoryChanges.put({
         uuid,
-        changes,
+        changes: toPlain(changes),
         createdAt: Date.now(),
     });
 }
@@ -115,20 +143,33 @@ export async function getPendingInventoryChanges() {
 
 // ─── Cached Products & Categories ──────────────────────────────
 
-/** Cache all products into IndexedDB. */
-export async function cacheProducts(productsList) {
+/** Cache all products for a specific branch into IndexedDB. */
+export async function cacheProducts(productsList, branchId = null) {
     if (!Array.isArray(productsList) || productsList.length === 0) return;
     try {
-        await db.cachedProducts.clear();
-        await db.cachedProducts.bulkPut(productsList);
+        const plainList = toPlain(productsList);
+        const enriched = plainList.map(p => ({
+            ...p,
+            branchId: branchId || p.branchId || null
+        }));
+        if (branchId) {
+            await db.cachedProducts.where("branchId").equals(branchId).delete();
+        } else {
+            await db.cachedProducts.clear();
+        }
+        await db.cachedProducts.bulkPut(enriched);
     } catch (e) {
         console.warn("[offlineDb] Failed to cache products:", e);
     }
 }
 
-/** Retrieve all cached products. */
-export async function getCachedProducts() {
+/** Retrieve cached products for a specific branch. */
+export async function getCachedProducts(branchId = null) {
     try {
+        if (branchId) {
+            const branchSpecific = await db.cachedProducts.where("branchId").equals(branchId).toArray();
+            if (branchSpecific.length > 0) return branchSpecific;
+        }
         return await db.cachedProducts.toArray();
     } catch (e) {
         console.warn("[offlineDb] Failed to get cached products:", e);
@@ -140,8 +181,9 @@ export async function getCachedProducts() {
 export async function cacheCategories(categoriesList) {
     if (!Array.isArray(categoriesList) || categoriesList.length === 0) return;
     try {
+        const plainList = toPlain(categoriesList);
         await db.cachedCategories.clear();
-        await db.cachedCategories.bulkPut(categoriesList);
+        await db.cachedCategories.bulkPut(plainList);
     } catch (e) {
         console.warn("[offlineDb] Failed to cache categories:", e);
     }
@@ -159,20 +201,33 @@ export async function getCachedCategories() {
 
 // ─── Cached Inventory & Live Stock Deduction ───────────────────
 
-/** Cache all inventory items into IndexedDB. */
-export async function cacheInventory(inventoryList) {
+/** Cache inventory items for a specific branch into IndexedDB. */
+export async function cacheInventory(inventoryList, branchId = null) {
     if (!Array.isArray(inventoryList) || inventoryList.length === 0) return;
     try {
-        await db.cachedInventory.clear();
-        await db.cachedInventory.bulkPut(inventoryList);
+        const plainList = toPlain(inventoryList);
+        const enriched = plainList.map(inv => ({
+            ...inv,
+            branchId: branchId || inv.branchId || null
+        }));
+        if (branchId) {
+            await db.cachedInventory.where("branchId").equals(branchId).delete();
+        } else {
+            await db.cachedInventory.clear();
+        }
+        await db.cachedInventory.bulkPut(enriched);
     } catch (e) {
         console.warn("[offlineDb] Failed to cache inventory:", e);
     }
 }
 
-/** Retrieve all cached inventory items. */
-export async function getCachedInventory() {
+/** Retrieve cached inventory items for a specific branch. */
+export async function getCachedInventory(branchId = null) {
     try {
+        if (branchId) {
+            const branchSpecific = await db.cachedInventory.where("branchId").equals(branchId).toArray();
+            if (branchSpecific.length > 0) return branchSpecific;
+        }
         return await db.cachedInventory.toArray();
     } catch (e) {
         console.warn("[offlineDb] Failed to get cached inventory:", e);
@@ -181,20 +236,30 @@ export async function getCachedInventory() {
 }
 
 /**
- * Deduct stock locally from cached inventory in IndexedDB.
- * Matches by productId.
+ * Deduct stock locally from cached inventory in IndexedDB with strict anti-negative guard.
+ * Matches by productId and optional branchId.
  */
-export async function deductCachedInventoryStock(productId, baseQty) {
+export async function deductCachedInventoryStock(productId, baseQty, branchId = null) {
     try {
-        const items = await db.cachedInventory.where("productId").equals(productId).toArray();
+        let items = [];
+        if (branchId) {
+            items = await db.cachedInventory.where({ branchId, productId }).toArray();
+        }
+        if (!items || items.length === 0) {
+            items = await db.cachedInventory.where("productId").equals(productId).toArray();
+        }
+
         if (items && items.length > 0) {
             let remainingQtyToDeduct = baseQty;
             for (const item of items) {
                 if (remainingQtyToDeduct <= 0) break;
-                const currentShelf = item.shelfStock || 0;
-                const deduct = Math.min(currentShelf, remainingQtyToDeduct);
+                const currentShelf = item.shelfStock || item.quantity || 0;
+                const deduct = Math.min(Math.max(0, currentShelf), remainingQtyToDeduct);
                 item.shelfStock = Math.max(0, currentShelf - deduct);
                 item.totalQuantity = Math.max(0, (item.totalQuantity || 0) - deduct);
+                if (item.quantity !== undefined) {
+                    item.quantity = Math.max(0, item.quantity - deduct);
+                }
                 remainingQtyToDeduct -= deduct;
                 await db.cachedInventory.put(item);
             }
@@ -213,9 +278,10 @@ export async function cacheCurrentShift(shift) {
             await db.offlineShift.delete("current");
             return;
         }
+        const plainShift = JSON.parse(JSON.stringify(shift));
         await db.offlineShift.put({
             id: "current",
-            shiftData: shift,
+            shiftData: plainShift,
             updatedAt: Date.now(),
         });
     } catch (e) {

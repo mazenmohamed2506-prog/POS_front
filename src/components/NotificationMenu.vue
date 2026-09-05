@@ -143,7 +143,7 @@
 import { ref, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import Popover from "@/volt/Popover.vue";
-import { useNotificationStore } from "@/stores/pos/notificationStore";
+import { useNotificationStore } from "@/modules/settings/stores/notificationStore";
 import {
     Bell,
     BellOff,

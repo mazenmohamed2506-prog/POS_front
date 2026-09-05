@@ -8,43 +8,44 @@
    CSS VARIABLES
    ============================================ */
 :root {
-    /* Core CSS Variables (from PrimeVue) */
-    --sidebar-primary-color: var(--p-primary-color);
-    --sidebar-primary-color-text: var(--p-primary-contrast-color);
-    --sidebar-text-color: var(--p-text-color);
-    --sidebar-text-color-secondary: var(--p-text-muted-color);
-    --sidebar-surface-border: var(--p-content-border-color);
-    --sidebar-surface-card: var(--p-content-background);
-    --sidebar-surface-hover: var(--p-content-hover-background);
-    --sidebar-surface-overlay: var(--p-overlay-popover-background);
-    --sidebar-transition-duration: var(--p-transition-duration);
-    --sidebar-maskbg: var(--p-mask-background);
-    --sidebar-border-radius: var(--p-content-border-radius);
+    /* Core CSS Variables */
+    --sidebar-primary-color: #21c87a;
+    --sidebar-primary-color-text: #ffffff;
+    --sidebar-text-color: #f7f9fc;
+    --sidebar-text-color-secondary: #98a2b3;
+    --sidebar-surface-border: #1d2939;
+    --sidebar-surface-card: #101828;
+    --sidebar-surface-hover: rgba(255, 255, 255, 0.07);
+    --sidebar-surface-overlay: #101828;
+    --sidebar-transition-duration: 0.2s;
+    --sidebar-maskbg: rgba(16, 24, 40, 0.6);
+    --sidebar-border-radius: 8px;
     --sidebar-layout-transition: 0.2s;
-    --sidebar-focus-ring-shadow: var(--p-focus-ring-shadow);
+    --sidebar-focus-ring-shadow: 0 0 0 2px rgba(33, 200, 122, 0.4);
     
-    /* Light theme defaults */
-    --sidebar-surface-ground: var(--p-surface-100);
-    --sidebar-shadow: none;
-    --sidebar-border: 1px solid transparent;
+    /* Structure & Depth 20% Theme: Dark Navy #101828 */
+    --sidebar-surface-ground: #101828;
+    --sidebar-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    --sidebar-border: 1px solid #1d2939;
     
-    /* Menu theme variables (default - colorScheme) */
-    --sidebar-logo-color: var(--sidebar-primary-color);
-    --sidebar-menu-bg: var(--p-surface-0);
-    --sidebar-root-menuitem-text-color: var(--sidebar-primary-color);
-    --sidebar-menuitem-text-color: var(--sidebar-text-color);
-    --sidebar-menuitem-icon-color: var(--sidebar-primary-color);
-    --sidebar-menuitem-hover-bg-color: var(--sidebar-surface-hover);
+    /* Menu theme variables */
+    --sidebar-logo-color: #21c87a;
+    --sidebar-menu-bg: #101828;
+    --sidebar-root-menuitem-text-color: #667085;
+    --sidebar-menuitem-text-color: #f7f9fc;
+    --sidebar-menuitem-icon-color: #98a2b3;
+    --sidebar-menuitem-hover-bg-color: rgba(255, 255, 255, 0.08);
 }
 
 /* Dark mode variables */
 .dark :root,
 :root.dark,
 html.dark {
-    --sidebar-surface-ground: var(--p-surface-950);
+    --sidebar-surface-ground: #0c111d;
     --sidebar-shadow: none;
-    --sidebar-border: 1px solid var(--sidebar-surface-border);
-    --sidebar-menu-bg: var(--p-surface-900);
+    --sidebar-border: 1px solid #1d2939;
+    --sidebar-menu-bg: #0c111d;
+    --sidebar-surface-border: #1d2939;
 }
 
 /* ============================================
@@ -364,10 +365,25 @@ html.dark {
 
 .app-sidebar .layout-menu ul a.active-route {
     font-weight: 700;
+    color: #21c87a !important;
+    background-color: rgba(33, 200, 122, 0.12) !important;
+    border-radius: 6px;
+}
+
+.app-sidebar .layout-menu ul a.active-route .layout-menuitem-icon,
+.app-sidebar .layout-menu ul a.active-route .layout-menuitem-icon svg {
+    color: #21c87a !important;
 }
 
 .app-sidebar .layout-menu ul a:hover {
     background-color: var(--sidebar-menuitem-hover-bg-color);
+    color: #ffffff;
+    border-radius: 6px;
+}
+
+.app-sidebar .layout-menu ul a:hover .layout-menuitem-icon,
+.app-sidebar .layout-menu ul a:hover .layout-menuitem-icon svg {
+    color: #21c87a;
 }
 
 /* Nested submenus */
@@ -604,8 +620,18 @@ html.dark {
 /* ============================================
    SCROLLBAR STYLING
    ============================================ */
+.app-sidebar .layout-menu-container {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 0.3s ease;
+}
+
+.app-sidebar .layout-menu-container:hover {
+    scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
 .app-sidebar .layout-menu-container::-webkit-scrollbar {
-    width: 6px;
+    width: 4px;
 }
 
 .app-sidebar .layout-menu-container::-webkit-scrollbar-track {
@@ -613,11 +639,37 @@ html.dark {
 }
 
 .app-sidebar .layout-menu-container::-webkit-scrollbar-thumb {
-    background-color: var(--p-surface-300);
-    border-radius: 3px;
+    background-color: transparent;
+    border-radius: 4px;
+    transition: background-color 0.3s ease;
 }
 
-.dark .app-sidebar .layout-menu-container::-webkit-scrollbar-thumb {
-    background-color: var(--p-surface-600);
+.app-sidebar .layout-menu-container:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.12);
 }
+
+.app-sidebar .layout-menu-container:hover::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ============================================
+   MENU ITEM BADGE STYLING
+   ============================================ */
+.layout-menuitem-badge {
+    margin-inline-start: auto;
+    background: #10b981;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.app-sidebar:not(.sidebar-expanded):not(.sidebar-anchored):not(.mobile-open) .layout-menuitem-badge {
+    display: none;
+}
+
 

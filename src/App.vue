@@ -3,7 +3,7 @@ import { onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useToastStore } from "@/stores/base/toastStore";
 import { useBaseStore } from "@/stores/base/baseStore";
-import { useOfflineSyncStore } from "@/stores/pos/offlineSyncStore";
+import { useOfflineSyncStore } from "@/modules/pos/stores/offlineSyncStore";
 import Toast from "@/volt/Toast.vue";
 import ConnectionLostOverlay from "@/components/ConnectionLostOverlay.vue";
 import GlobalConfirmDialog from "@/components/GlobalConfirmDialog.vue";

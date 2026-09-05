@@ -82,11 +82,8 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(
-    async (config) => {
-        let token = await ensureFreshToken();
-        if (!token) {
-            token = localStorage.getItem("accessToken");
-        }
+    (config) => {
+        const token = localStorage.getItem("accessToken");
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
@@ -142,12 +139,15 @@ apiClient.interceptors.response.use(
             }
         }
 
+        const disableToast = config?.headers?.disableToast || config?.disableToast;
         const toastStore = useToastStore();
 
         if (status === 300) {
             const data = error?.response?.data;
             const msg = data?.detail || data?.message || data?.returnMessage || (isAr ? "تنبيه متعلق بقواعد العمل في النظام" : "Business rule notice");
-            toastStore.addWarningToast(`${isAr ? 'السبب' : 'Reason'}: ${msg}`, isAr ? "تنبيه عملي" : "Notice");
+            if (!disableToast) {
+                toastStore.addWarningToast(msg, isAr ? "تنبيه عملي" : "Notice");
+            }
             return Promise.reject(error);
         }
 
@@ -187,38 +187,53 @@ apiClient.interceptors.response.use(
             console.warn("Unauthorized access – redirecting to login");
             window.location.hash = "/login";
         } else if (status === 403) {
-            toastStore.addErrorToast(
-                isAr ? "السبب: ليس لديك الصلاحيات الكافية لتنفيذ هذا الإجراء." : "Reason: You do not have sufficient permissions to perform this action.",
-                isAr ? "غير مصرح بالعملية" : "Forbidden"
-            );
-        } else if (status === 404) {
-            toastStore.addErrorToast(
-                isAr ? "السبب: السجل أو الصفحة المطلوبة غير موجودة بالخادم." : "Reason: The requested record or page was not found on the server.",
-                isAr ? "العنصر غير موجود" : "Not Found"
-            );
-        } else if (status === 400) {
-            const data = error?.response?.data;
-            let reasonStr = isAr ? "خطأ في البيانات المدخلة" : "Input data validation error";
-            if (data) {
-                if (data.errors) {
-                    const messages = Object.values(data.errors).flat();
-                    reasonStr = messages.join(' \n ') || (isAr ? 'يرجى مراجعة الحقول والبيانات المدخلة' : 'Please check input fields');
-                } else if (data.detail) {
-                    reasonStr = data.detail;
-                } else if (data.message) {
-                    reasonStr = data.message;
-                } else if (typeof data === 'string') {
-                    reasonStr = data;
-                }
+            if (!disableToast) {
+                toastStore.addErrorToast(
+                    isAr ? "ليس لديك الصلاحيات الكافية لتنفيذ هذا الإجراء" : "You do not have sufficient permissions to perform this action.",
+                    isAr ? "غير مصرح بالعملية" : "Forbidden"
+                );
             }
-            toastStore.addErrorToast(`${isAr ? 'السبب' : 'Reason'}: ${reasonStr}`, isAr ? "خطأ في مدخلات البيانات" : "Validation Error");
+        } else if (status === 404) {
+            if (!disableToast) {
+                toastStore.addErrorToast(
+                    isAr ? "السجل أو البيانات المطلوبة غير موجودة بالخادم" : "The requested record was not found on the server.",
+                    isAr ? "العنصر غير موجود" : "Not Found"
+                );
+            }
+        } else if (status === 400) {
+            if (!disableToast) {
+                const data = error?.response?.data;
+                let reasonStr = isAr ? "يرجى مراجعة الحقول والبيانات المدخلة" : "Input data validation error";
+                if (data) {
+                    if (data.errors && typeof data.errors === 'object') {
+                        const messages = Object.values(data.errors).flat().filter(Boolean);
+                        if (messages.length > 0) {
+                            const cleaned = messages[0].replace(/^[.\s:]+/, "").replace(/[.\s:]+$/, "");
+                            if (cleaned.includes("The JSON value could not be converted") || cleaned.includes("BytePositionInLine")) {
+                                reasonStr = isAr ? "تنسيق البيانات المدخلة غير صحيح" : "Invalid data format";
+                            } else {
+                                reasonStr = cleaned;
+                            }
+                        }
+                    } else if (data.detail) {
+                        reasonStr = data.detail;
+                    } else if (data.message) {
+                        reasonStr = data.message;
+                    } else if (typeof data === 'string') {
+                        reasonStr = data;
+                    }
+                }
+                toastStore.addErrorToast(reasonStr, isAr ? "تنبيه في البيانات" : "Validation Error");
+            }
         } else {
-            const reasonStr = error?.response?.data?.detail 
-                || error?.response?.data?.message 
-                || (error.message === "Network Error" 
-                    ? (isAr ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "Network error, please ensure server is running") 
-                    : (isAr ? "حدث خطأ غير متوقع بالخادم أثناء الإجراء" : "An unexpected server error occurred"));
-            toastStore.addErrorToast(`${isAr ? 'السبب' : 'Reason'}: ${reasonStr}`, isAr ? "خطأ في الاتصال / الخادم" : "Server Error");
+            if (!disableToast) {
+                const reasonStr = error?.response?.data?.detail 
+                    || error?.response?.data?.message 
+                    || (error.message === "Network Error" 
+                        ? (isAr ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "Network error, please ensure server is running") 
+                        : (isAr ? "حدث خطأ غير متوقع أثناء معالجة الطلب" : "An unexpected server error occurred"));
+                toastStore.addErrorToast(reasonStr, isAr ? "خطأ في الاتصال" : "Server Error");
+            }
         }
         return Promise.reject(error);
     }
