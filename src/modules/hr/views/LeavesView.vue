@@ -799,7 +799,6 @@ const formatDate = (dateStr) => {
             :value="hrStore.settlements"
             class="p-datatable-sm"
             stripedRows
-            responsiveLayout="scroll"
         >
             <template #empty>
                 <div class="p-8 text-center text-surface-400">
@@ -807,57 +806,38 @@ const formatDate = (dateStr) => {
                     <p>{{ locale === 'ar' ? 'لا توجد تسويات نهاية خدمة مسجلة' : 'No settlements found' }}</p>
                 </div>
             </template>
-            <Column field="employeeName" :header="locale === 'ar' ? 'الموظف' : 'Employee'" sortable style="min-width: 150px">
+            <Column field="employeeName" :header="locale === 'ar' ? 'الموظف والتفاصيل' : 'Employee & Details'" sortable style="width: 30%">
                 <template #body="{ data }">
-                    <div class="flex flex-col">
+                    <div class="flex flex-col gap-0.5">
                         <span class="font-bold text-surface-900 dark:text-surface-100">{{ data.employeeName }}</span>
                         <span class="text-[11px] text-surface-400 font-mono">{{ data.position || '—' }}</span>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <Tag :value="data.reason" severity="info" class="text-[10px]" />
+                            <span class="text-[11px] text-surface-500 font-mono">{{ formatDate(data.terminationDate) }} · {{ data.yearsOfService }} {{ locale === 'ar' ? 'س' : 'y' }}</span>
+                        </div>
                     </div>
                 </template>
             </Column>
-            <Column field="terminationDate" :header="locale === 'ar' ? 'تاريخ الإنهاء' : 'Termination Date'" sortable style="min-width: 110px">
+            <Column field="gratuityAmount" :header="locale === 'ar' ? 'تفاصيل الاستحقاقات' : 'Entitlement Breakdown'" style="width: 30%">
                 <template #body="{ data }">
-                    <span class="font-mono">{{ formatDate(data.terminationDate) }}</span>
+                    <div class="flex flex-col gap-0.5 text-xs font-mono">
+                        <span class="text-emerald-600">+{{ formatCurrency(data.gratuityAmount) }} <span class="text-surface-400 text-[10px]">({{ locale === 'ar' ? 'مكافأة' : 'gratuity' }})</span></span>
+                        <span class="text-emerald-600">+{{ formatCurrency(data.unusedLeaveCompensation) }} <span class="text-surface-400 text-[10px]">({{ data.unusedLeaveDays }}{{ locale === 'ar' ? 'ي إجازات' : 'd leave' }})</span></span>
+                        <span class="text-red-500">-{{ formatCurrency(data.pendingAdvancesDeduction) }} <span class="text-surface-400 text-[10px]">({{ locale === 'ar' ? 'سلف' : 'advances' }})</span></span>
+                    </div>
                 </template>
             </Column>
-            <Column field="reason" :header="locale === 'ar' ? 'السبب' : 'Reason'" style="min-width: 100px">
-                <template #body="{ data }">
-                    <Tag :value="data.reason" severity="info" class="text-xs" />
-                </template>
-            </Column>
-            <Column field="yearsOfService" :header="locale === 'ar' ? 'سنوات الخدمة' : 'Years'" style="min-width: 90px">
-                <template #body="{ data }">
-                    <span class="font-mono font-bold">{{ data.yearsOfService }} س</span>
-                </template>
-            </Column>
-            <Column field="gratuityAmount" :header="locale === 'ar' ? 'المكافأة' : 'Gratuity'" style="min-width: 110px">
-                <template #body="{ data }">
-                    <span class="font-mono text-emerald-600">+{{ formatCurrency(data.gratuityAmount) }}</span>
-                </template>
-            </Column>
-            <Column field="unusedLeaveCompensation" :header="locale === 'ar' ? 'بدل الإجازات' : 'Leaves Comp'" style="min-width: 110px">
-                <template #body="{ data }">
-                    <span class="font-mono text-emerald-600">+{{ formatCurrency(data.unusedLeaveCompensation) }} ({{ data.unusedLeaveDays }}ي)</span>
-                </template>
-            </Column>
-            <Column field="pendingAdvancesDeduction" :header="locale === 'ar' ? 'متبقي السلف (-)' : 'Advances (-)'" style="min-width: 110px">
-                <template #body="{ data }">
-                    <span class="font-mono text-red-500">-{{ formatCurrency(data.pendingAdvancesDeduction) }}</span>
-                </template>
-            </Column>
-            <Column field="netSettlementAmount" :header="locale === 'ar' ? 'صافي التسوية' : 'Net Settlement'" sortable style="min-width: 120px">
+            <Column field="netSettlementAmount" :header="locale === 'ar' ? 'صافي التسوية' : 'Net Settlement'" sortable style="width: 20%">
                 <template #body="{ data }">
                     <span class="font-mono font-bold text-blue-600 dark:text-blue-400 text-sm">{{ formatCurrency(data.netSettlementAmount) }}</span>
                 </template>
             </Column>
-            <Column field="assetsReturned" :header="locale === 'ar' ? 'تسليم العهد' : 'Assets Returned'" style="min-width: 110px; text-align: center">
+            <Column field="status" :header="locale === 'ar' ? 'الحالة' : 'Status'" style="width: 20%; text-align: center">
                 <template #body="{ data }">
-                    <Tag :value="data.assetsReturned ? (locale === 'ar' ? 'تم استلام العهد' : 'Returned') : (locale === 'ar' ? 'معلقة' : 'Pending')" :severity="data.assetsReturned ? 'success' : 'warn'" class="text-[10px]" />
-                </template>
-            </Column>
-            <Column field="status" :header="locale === 'ar' ? 'حالة الصرف' : 'Status'" style="min-width: 100px; text-align: center">
-                <template #body="{ data }">
-                    <Tag :value="data.status === 'Paid' ? (locale === 'ar' ? 'مصروفة وقيد مسجل' : 'Paid & Posted') : data.status" severity="success" class="text-xs" />
+                    <div class="flex flex-col items-center gap-1">
+                        <Tag :value="data.status === 'Paid' ? (locale === 'ar' ? 'مصروفة' : 'Paid') : data.status" severity="success" class="text-[10px]" />
+                        <Tag :value="data.assetsReturned ? (locale === 'ar' ? 'عهد مستلمة' : 'Returned') : (locale === 'ar' ? 'عهد معلقة' : 'Pending')" :severity="data.assetsReturned ? 'success' : 'warn'" class="text-[10px]" />
+                    </div>
                 </template>
             </Column>
         </DataTable>

@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, nextTick, onMounted } from "vue";
+import { ref, computed, nextTick, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
+import { validateDateRange } from "@/utilities/functions";
 import {
     FileBarChart, Printer, Download, HelpCircle, Calendar, DollarSign,
     TrendingUp, TrendingDown, RefreshCw, Search, Layers, ShoppingBag
@@ -23,7 +24,30 @@ const monthlyReportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
+watch(() => [monthlyReportForm.value.startDate, monthlyReportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            monthlyReportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            monthlyReportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 const generatePnlReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchProfitLossReport({
         startDate: reportForm.value.startDate,
         endDate: reportForm.value.endDate
@@ -31,6 +55,9 @@ const generatePnlReport = () => {
 };
 
 const generateMonthlyReport = () => {
+    if (!validateDateRange(monthlyReportForm.value.startDate, monthlyReportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchMonthlyFinancialReport({
         startDate: monthlyReportForm.value.startDate,
         endDate: monthlyReportForm.value.endDate
@@ -509,10 +536,9 @@ const helpTips = computed(() => {
                                 :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
                                 class="clean-report-datatable"
                             >
-                                <Column field="category" :header="locale === 'ar' ? 'الفئة المالية' : 'Financial Category'" sortable style="min-width: 160px">
+                                <Column field="category" :header="locale === 'ar' ? 'الفئة المالية' : 'Financial Category'" sortable style="width: 20%">
                                     <template #body="{ data }">
                                         <span class="report-category-pill">
                                             {{ data.category || data.monthName || (locale === 'ar' ? 'بند عام' : 'General') }}
@@ -520,7 +546,7 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="item" :header="locale === 'ar' ? 'البيان / البند' : 'Statement Item'" sortable style="min-width: 220px">
+                                <Column field="item" :header="locale === 'ar' ? 'البيان / البند' : 'Statement Item'" sortable style="width: 35%">
                                     <template #body="{ data }">
                                         <span class="text-sm font-semibold text-surface-900 dark:text-surface-100">
                                             {{ data.item || '-' }}
@@ -528,7 +554,7 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="value" :header="locale === 'ar' ? 'القيمة المالية' : 'Amount'" sortable style="min-width: 150px; text-align: end">
+                                <Column field="value" :header="locale === 'ar' ? 'القيمة المالية' : 'Amount'" sortable style="width: 25%; text-align: end">
                                     <template #body="{ data }">
                                         <span v-if="data.type === 'income'" class="font-bold text-emerald-600 text-sm font-mono">
                                             {{ formatCurrency(data.value) }}
@@ -548,7 +574,7 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="notes" :header="locale === 'ar' ? 'الملاحظات' : 'Notes'" style="min-width: 180px">
+                                <Column field="notes" :header="locale === 'ar' ? 'الملاحظات' : 'Notes'" style="width: 20%">
                                     <template #body="{ data }">
                                         <span class="text-xs text-surface-500 dark:text-surface-400">
                                             {{ data.notes || '—' }}

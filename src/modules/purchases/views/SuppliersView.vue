@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, nextTick } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { exportToExcel, readExcelToJson } from "@/utilities/fileProcessor";
 import { useSupplierStore } from "@/modules/purchases/stores/supplierStore";
@@ -7,6 +7,7 @@ import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { isValidEmail, isValidEgyptianPhone } from "@/utilities/validations";
+import { validateDateRange } from "@/utilities/functions";
 import {
     Truck, Plus, Pencil, Trash2, Search, HelpCircle, Eye, DollarSign,
     Wallet, CreditCard, Receipt, FileText, List, Printer, Download, RefreshCw, Phone, Users,
@@ -148,7 +149,20 @@ const reportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchAccountsPayableReport({
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -694,14 +708,16 @@ const exportData = () => {
                                 :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
                                 class="clean-report-datatable"
                             >
-                                <Column field="supplierName" :header="locale === 'ar' ? 'المورد' : 'Supplier'" sortable style="min-width: 200px">
+                                <Column field="supplierName" :header="locale === 'ar' ? 'المورد' : 'Supplier'" sortable style="width: 30%">
                                     <template #body="{ data }">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">
                                                 {{ data.supplierName || data.name || (locale === 'ar' ? 'مورد غير مسمى' : 'Unnamed Supplier') }}
+                                            </span>
+                                            <span class="text-[11px] text-surface-400 font-mono" v-if="data.phone">
+                                                {{ data.phone }}
                                             </span>
                                             <span class="text-[11px] text-surface-400 font-mono" v-if="data.purchaseNo">
                                                 {{ data.purchaseNo }}
@@ -710,16 +726,7 @@ const exportData = () => {
                                     </template>
                                 </Column>
 
-                                <Column field="phone" :header="$t('suppliers.phone')" style="min-width: 130px">
-                                    <template #body="{ data }">
-                                        <span class="font-mono text-xs text-surface-600 dark:text-surface-400" v-if="data.phone">
-                                            {{ data.phone }}
-                                        </span>
-                                        <span v-else class="text-xs text-surface-400">—</span>
-                                    </template>
-                                </Column>
-
-                                <Column field="purchaseTotal" :header="locale === 'ar' ? 'إجمالي الفاتورة' : 'Invoice Total'" sortable style="min-width: 130px; text-align: end" v-if="filteredReportItems.some(i => i.purchaseTotal)">
+                                <Column field="purchaseTotal" :header="locale === 'ar' ? 'إجمالي الفاتورة' : 'Invoice Total'" sortable style="width: 23%; text-align: end" v-if="filteredReportItems.some(i => i.purchaseTotal)">
                                     <template #body="{ data }">
                                         <span class="text-sm font-medium text-surface-700 dark:text-surface-300 font-mono">
                                             {{ formatCurrency(data.purchaseTotal || 0) }}
@@ -727,7 +734,7 @@ const exportData = () => {
                                     </template>
                                 </Column>
 
-                                <Column field="paid" :header="locale === 'ar' ? 'المدفوع' : 'Paid'" sortable style="min-width: 120px; text-align: end" v-if="filteredReportItems.some(i => i.paid)">
+                                <Column field="paid" :header="locale === 'ar' ? 'المدفوع' : 'Paid'" sortable style="width: 22%; text-align: end" v-if="filteredReportItems.some(i => i.paid)">
                                     <template #body="{ data }">
                                         <span class="text-sm font-medium text-emerald-600 dark:text-emerald-400 font-mono">
                                             {{ formatCurrency(data.paid || 0) }}
@@ -735,7 +742,7 @@ const exportData = () => {
                                     </template>
                                 </Column>
 
-                                <Column field="remaining" :header="locale === 'ar' ? 'المبلغ المستحق' : 'Amount Due'" sortable style="min-width: 150px; text-align: end">
+                                <Column field="remaining" :header="locale === 'ar' ? 'المبلغ المستحق' : 'Amount Due'" sortable style="width: 25%; text-align: end">
                                     <template #body="{ data }">
                                         <span class="font-bold text-amber-600 dark:text-amber-400 text-sm font-mono">
                                             {{ formatCurrency(data.remaining ?? data.balance ?? data.totalDue ?? data.amount ?? 0) }}
@@ -912,7 +919,7 @@ const exportData = () => {
                         </TabList>
                         <TabPanels class="custom-tab-panels">
                             <TabPanel value="purchases">
-                                <DataTable :value="selectedSupplierDetails.purchases" paginator :rows="4" responsiveLayout="scroll" size="small" stripedRows>
+                                <DataTable :value="selectedSupplierDetails.purchases" paginator :rows="4" size="small" stripedRows>
                                     <Column field="purchaseNo" :header="locale === 'ar' ? 'رقم الفاتورة' : 'Invoice #' ">
                                         <template #body="{data}">
                                             <span class="inv-number-text font-mono font-bold">{{ data.purchaseNo }}</span>
@@ -948,7 +955,7 @@ const exportData = () => {
                                 </DataTable>
                             </TabPanel>
                             <TabPanel value="payments">
-                                <DataTable :value="selectedSupplierDetails.paymentHistory" paginator :rows="4" responsiveLayout="scroll" size="small" stripedRows>
+                                <DataTable :value="selectedSupplierDetails.paymentHistory" paginator :rows="4" size="small" stripedRows>
                                     <Column field="paymentDate" :header="locale === 'ar' ? 'التاريخ' : 'Date'">
                                         <template #body="{data}"><span class="font-mono">{{ formatDate(data.paymentDate) }}</span></template>
                                     </Column>

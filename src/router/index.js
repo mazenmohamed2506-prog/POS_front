@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import { usePosStore } from "@/modules/pos/stores/posStore";
+import { isTokenValid } from "@/utilities/functions";
 
 const router = createRouter({
     history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -32,7 +33,11 @@ const router = createRouter({
                     path: "",
                     name: "Landing",
                     redirect: () => {
+                        const token = localStorage.getItem("accessToken");
                         const posStore = usePosStore();
+                        if (!isTokenValid(token) || !posStore.user) {
+                            return "/login";
+                        }
                         return posStore.role === "Cashier" ? "/pos" : "/dashboard";
                     },
                 },
@@ -368,17 +373,20 @@ router.beforeEach(async (to, from, next) => {
     // ═════════════════════════════════════════════════════
     if (to.path.startsWith("/admin")) {
         const superAdminToken = localStorage.getItem("superAdminToken");
+        const isSuperTokenLive = isTokenValid(superAdminToken);
         const isSuperAdminLogin = to.path === "/admin/login";
 
         if (isSuperAdminLogin) {
-            if (superAdminToken) {
+            if (isSuperTokenLive) {
                 const target = to.query.redirect || "/admin/tenants/create";
                 return next(target);
             }
             return next();
         }
 
-        if (!superAdminToken) {
+        if (!isSuperTokenLive) {
+            localStorage.removeItem("superAdminToken");
+            localStorage.removeItem("superAdminUser");
             return next({ path: "/admin/login", query: { redirect: to.fullPath } });
         }
 
@@ -388,9 +396,16 @@ router.beforeEach(async (to, from, next) => {
     // ═════════════════════════════════════════════════════
     // 2. Tenant Store App Guard (Standard POS system)
     // ═════════════════════════════════════════════════════
-    const hasToken = !!localStorage.getItem("accessToken");
+    const token = localStorage.getItem("accessToken");
     const posStore = usePosStore();
-    const isAuthenticated = posStore.isAuthenticated && hasToken;
+    const isTokenLive = isTokenValid(token);
+
+    if (!isTokenLive && (token || posStore.user)) {
+        // Token has expired or is invalid! Clear all stale session data cleanly
+        posStore.logout();
+    }
+
+    const isAuthenticated = isTokenLive && !!posStore.user;
 
     // Public routes
     if (to.name === "login" || to.name === "NotFound") {
@@ -402,8 +417,8 @@ router.beforeEach(async (to, from, next) => {
     }
 
     // Require authentication
-    if (!hasToken || !isAuthenticated) {
-        return next({ name: "login" });
+    if (!isAuthenticated) {
+        return next({ name: "login", query: to.fullPath && to.fullPath !== "/" ? { redirect: to.fullPath } : undefined });
     }
 
     // Feature Flag Guard: Block routes whose feature is disabled for the store

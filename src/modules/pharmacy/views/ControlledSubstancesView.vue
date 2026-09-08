@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePharmacyStore } from "@/modules/pharmacy/stores/pharmacyStore";
 import { useProductStore } from "@/modules/catalog/stores/productStore";
+import { validateDateRange } from "@/utilities/functions";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { exportToExcel } from "@/utilities/fileProcessor";
@@ -90,6 +91,20 @@ const setReportPreset = (preset) => {
     reportTo.value = toStr;
 };
 
+watch([dateFrom, dateTo], ([from, to], [ofrom, oto]) => {
+    if (from && to && !validateDateRange(from, to)) {
+        if (from !== ofrom) dateFrom.value = ofrom || "";
+        else if (to !== oto) dateTo.value = oto || "";
+    }
+});
+
+watch([reportFrom, reportTo], ([from, to], [ofrom, oto]) => {
+    if (from && to && !validateDateRange(from, to)) {
+        if (from !== ofrom) reportFrom.value = ofrom || "";
+        else if (to !== oto) reportTo.value = oto || "";
+    }
+});
+
 const isManagerOrAdmin = computed(() => {
     const role = posStore.user?.role?.toLowerCase() || "";
     return role.includes("admin") || role.includes("manager") || role.includes("super") || role.includes("pharmacist");
@@ -110,6 +125,9 @@ onMounted(async () => {
 });
 
 const loadLogs = () => {
+    if (dateFrom.value && dateTo.value && !validateDateRange(dateFrom.value, dateTo.value)) {
+        return;
+    }
     pharmacyStore.fetchControlledLogs({
         from: dateFrom.value || null,
         to: dateTo.value || null,

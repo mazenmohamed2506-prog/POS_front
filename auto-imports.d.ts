@@ -28,6 +28,7 @@ declare global {
   const configure: typeof import('vee-validate').configure
   const createApp: typeof import('vue').createApp
   const customRef: typeof import('vue').customRef
+  const decodeJwtPayload: typeof import('./src/utilities/functions.js').decodeJwtPayload
   const deductCachedInventoryStock: typeof import('./src/utilities/offlineDb.js').deductCachedInventoryStock
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
@@ -70,6 +71,7 @@ declare global {
   const isReadonly: typeof import('vue').isReadonly
   const isRef: typeof import('vue').isRef
   const isShallow: typeof import('vue').isShallow
+  const isTokenValid: typeof import('./src/utilities/functions.js').isTokenValid
   const isValidEgyptianPhone: typeof import('./src/utilities/validations.js').isValidEgyptianPhone
   const isValidEmail: typeof import('./src/utilities/validations.js').isValidEmail
   const markRaw: typeof import('vue').markRaw
@@ -106,6 +108,7 @@ declare global {
   const registerOnlineCallback: typeof import('./src/composables/useNetworkStatus.js').registerOnlineCallback
   const removePendingInventoryChange: typeof import('./src/utilities/offlineDb.js').removePendingInventoryChange
   const removePendingSale: typeof import('./src/utilities/offlineDb.js').removePendingSale
+  const resetBusinessContext: typeof import('./src/composables/useBusinessContext.js').resetBusinessContext
   const resetStuckSyncingSales: typeof import('./src/utilities/offlineDb.js').resetStuckSyncingSales
   const resolveComponent: typeof import('vue').resolveComponent
   const sanitizeErrorString: typeof import('./src/utilities/functions.js').sanitizeErrorString
@@ -168,6 +171,7 @@ declare global {
   const validateBoolean: typeof import('./src/utilities/validations.js').validateBoolean
   const validateCode: typeof import('./src/utilities/validations.js').validateCode
   const validateDate: typeof import('./src/utilities/validations.js').validateDate
+  const validateDateRange: typeof import('./src/utilities/functions.js').validateDateRange
   const validateEmail: typeof import('./src/utilities/validations.js').validateEmail
   const validateId: typeof import('./src/utilities/validations.js').validateId
   const validateMobile: typeof import('./src/utilities/validations.js').validateMobile

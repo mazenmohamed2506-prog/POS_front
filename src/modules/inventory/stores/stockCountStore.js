@@ -61,12 +61,14 @@ export const useStockCountStore = defineStore("stockCount", () => {
         }
     }
 
-    async function updateSessionItems(id, itemsPayload) {
+    async function updateSessionItems(id, itemsPayload, showToast = true) {
         isLoading.value = true;
         error.value = null;
         try {
             await apiPut(`/StockCounts/session/${id}/items`, itemsPayload, false);
-            toastStore.addSuccessToast("تم تحديث أصناف الجرد بنجاح");
+            if (showToast) {
+                toastStore.addSuccessToast("تم تحديث أصناف الجرد بنجاح");
+            }
             await fetchSessionById(id);
         } catch (err) {
             console.error("Failed to update session items:", err);

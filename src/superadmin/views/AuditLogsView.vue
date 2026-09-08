@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { superAdminApi } from "../services/superAdminApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { validateDateRange } from "@/utilities/functions";
 import {
     FileText,
     Search,
@@ -170,7 +171,12 @@ watch(searchQuery, () => {
     }, 400);
 });
 
-watch([selectedAction, selectedTenantId, dateFrom, dateTo], () => {
+watch([selectedAction, selectedTenantId, dateFrom, dateTo], ([act, tid, from, to], [oact, otid, ofrom, oto]) => {
+    if (from && to && !validateDateRange(from, to)) {
+        if (from !== ofrom) dateFrom.value = ofrom || "";
+        else if (to !== oto) dateTo.value = oto || "";
+        return;
+    }
     page.value = 1;
     loadLogs();
 });

@@ -75,6 +75,11 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
     background-color: var(--p-surface-50);
 }
 
@@ -83,6 +88,10 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     flex-direction: row;
     flex: 1;
     min-height: 0;
+    min-width: 0;
+    width: 100%;
+    max-width: 100vw;
+    overflow: hidden;
 }
 
 .dark .main-layout {
@@ -131,7 +140,6 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     background: #0f172a;
 }
 
-
 .sidebar-wrapper {
     flex-shrink: 0;
     padding: 0;
@@ -141,7 +149,7 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     .sidebar-wrapper {
         position: fixed;
         top: 0;
-        left: 0;
+        inset-inline-start: 0;
         z-index: 1000;
         width: 0;
         height: 0;
@@ -155,13 +163,21 @@ const isMobile = computed(() => windowWidth.value <= 1024 || ['Android', 'iOS'].
     gap: 0rem;
     flex: 1;
     min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    overflow-x: hidden;
 }
 
 .content-scroll {
     flex: 1;
-    overflow: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
     padding-left: 0.5rem;
     padding-right: 0.5rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
 </style>
 

@@ -4,6 +4,7 @@ import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import LanguageSwitch from "@/components/LanguageSwitch.vue";
+import AppLogo from "@/components/common/AppLogo.vue";
 import "../assets/superAdminTheme.css";
 import {
     LayoutDashboard,
@@ -96,7 +97,7 @@ const handleLogout = () => {
         <aside class="admin-sidebar" :class="{ 'is-open': isMobileSidebarOpen }">
             <div class="sidebar-brand">
                 <div class="brand-badge">
-                    <Shield class="brand-icon" />
+                    <AppLogo variant="mark" :size="26" theme="dark" />
                 </div>
                 <div class="brand-meta">
                     <span class="brand-title">{{ $t('superadmin.title') }}</span>
@@ -271,13 +272,13 @@ const handleLogout = () => {
 .brand-badge {
     width: 44px;
     height: 44px;
-    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    background: linear-gradient(135deg, #101828 0%, #1e293b 100%);
+    border: 1px solid rgba(33, 200, 122, 0.3);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
-    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 4px 16px rgba(33, 200, 122, 0.2);
     flex-shrink: 0;
 }
 

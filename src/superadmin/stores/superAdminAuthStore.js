@@ -2,13 +2,15 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { superAdminApi } from "../services/superAdminApi";
 import { usePosStore } from "@/modules/pos/stores/posStore";
+import { isTokenValid } from "@/utilities/functions";
+import { resetBusinessContext } from "@/composables/useBusinessContext";
 
 export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
     const token = ref(localStorage.getItem("superAdminToken") || "");
     const user = ref(JSON.parse(localStorage.getItem("superAdminUser") || "null"));
     const loading = ref(false);
 
-    const isAuthenticated = computed(() => !!token.value && !!user.value);
+    const isAuthenticated = computed(() => isTokenValid(token.value) && !!user.value);
 
     const login = async (username, password) => {
         loading.value = true;

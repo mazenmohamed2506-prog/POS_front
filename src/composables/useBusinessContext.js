@@ -595,6 +595,10 @@ const sampleExcelMaps = {
 
 let contextInstance = null;
 
+export function resetBusinessContext() {
+    contextInstance = null;
+}
+
 export function useBusinessContext() {
     if (contextInstance) return contextInstance;
 
@@ -603,13 +607,56 @@ export function useBusinessContext() {
     const currentLocale = computed(() => i18n.global.locale.value || "ar");
 
     const businessType = computed(() => {
-        const raw = (posStore.tenantFeatures?.businessType || posStore.tenantFeatures?.BusinessType || "").toLowerCase().trim();
-        if (raw === "pharmacy" || raw === "صيدلية" || raw.includes("صيدل") || posStore.hasFeature("prescriptions")) {
-            return "pharmacy";
+        const raw = (
+            posStore.tenantFeatures?.businessType ||
+            posStore.tenantFeatures?.BusinessType ||
+            posStore.businessType ||
+            ""
+        ).toLowerCase().trim();
+
+        // 1. Explicit retail / supermarket indicators always take priority
+        if (
+            raw.includes("supermarket") ||
+            raw.includes("ماركت") ||
+            raw.includes("بقالة") ||
+            raw.includes("تجزئة") ||
+            raw === "retail"
+        ) {
+            return "retail";
         }
-        if (raw === "furniture" || raw === "أثاث" || raw === "اثاث" || raw.includes("أثاث") || raw.includes("اثاث")) {
+
+        // 2. Explicit furniture indicators
+        if (
+            raw === "furniture" ||
+            raw === "أثاث" ||
+            raw === "اثاث" ||
+            raw.includes("أثاث") ||
+            raw.includes("اثاث")
+        ) {
             return "furniture";
         }
+
+        // 3. Explicit restaurant indicators
+        if (
+            raw === "restaurant" ||
+            raw === "مطعم" ||
+            raw.includes("مطعم") ||
+            raw.includes("كافيه") ||
+            posStore.hasFeature("tablesManagement")
+        ) {
+            return "restaurant";
+        }
+
+        // 4. Pharmacy indicators
+        if (
+            raw === "pharmacy" ||
+            raw === "صيدلية" ||
+            raw.includes("صيدل") ||
+            posStore.hasFeature("prescriptions")
+        ) {
+            return "pharmacy";
+        }
+
         return "retail";
     });
 

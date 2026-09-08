@@ -1,7 +1,8 @@
 <script setup>
-import { ref, onMounted, computed, nextTick } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useStockCountStore } from "@/modules/inventory/stores/stockCountStore";
+import { validateDateRange } from "@/utilities/functions";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
 import {
@@ -11,6 +12,7 @@ import {
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 import { useToastStore } from "@/stores/base/toastStore";
+import { useConfirmStore } from "@/stores/base/confirmStore";
 import { useBusinessContext } from "@/composables/useBusinessContext";
 
 const { stockCountLabels, isPharmacy } = useBusinessContext();
@@ -18,6 +20,7 @@ const { stockCountLabels, isPharmacy } = useBusinessContext();
 const stockCountStore = useStockCountStore();
 const posStore = usePosStore();
 const toastStore = useToastStore();
+const confirmStore = useConfirmStore();
 const reportStore = useReportStore();
 
 const canManageStock = computed(() => {
@@ -38,7 +41,20 @@ const reportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchStockCountsReport({
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -260,7 +276,7 @@ const copyExpectedToCounted = () => {
 };
 
 const deleteSession = (id) => {
-    useConfirmStore().confirmDelete({
+    confirmStore.confirmDelete({
         title: "حذف جلسة الجرد",
         message: "هل أنت متأكد من حذف جلسة الجرد هذه؟ لا يمكن التراجع عن هذه الخطوة.",
         confirmText: "نعم، حذف الجلسة",
@@ -314,7 +330,7 @@ const exportSessionCsv = () => {
     link.click();
 };
 
-const saveProgress = async () => {
+const saveProgress = async (showToast = true) => {
     if (!stockCountStore.currentSession) return;
     try {
         const items = Object.keys(countedItemsMap.value).map(productId => {
@@ -335,7 +351,7 @@ const saveProgress = async () => {
                 countedQuantity: countedItemsMap.value[pId]
             };
         });
-        await stockCountStore.updateSessionItems(stockCountStore.currentSession.id, items);
+        await stockCountStore.updateSessionItems(stockCountStore.currentSession.id, items, showToast);
     } catch {
         // Handled
     }
@@ -343,16 +359,15 @@ const saveProgress = async () => {
 
 const completeSession = () => {
     if (!stockCountStore.currentSession) return;
-    useConfirmStore().open({
+    confirmStore.open({
         title: "إنهاء جلسة الجرد",
         message: "هل أنت متأكد من إنهاء جلسة الجرد وتطبيق الفروقات على المخزون؟ لا يمكن التراجع عن هذه الخطوة.",
         confirmText: "نعم، إنهاء وتطبيق الفروقات",
         isActivate: true,
         onConfirm: async () => {
             try {
-                await saveProgress(); // save current values first
+                await saveProgress(false); // save current values first silently
                 await stockCountStore.completeSession(stockCountStore.currentSession.id);
-                toastStore.addSuccessToast("تم إنهاء الجرد وتحديث المخزون بنجاح");
             } catch {
                 // Handled
             }
@@ -616,9 +631,8 @@ const helpTips = computed(() => {
                                     :rows="isPrintingReport ? 999999 : 10"
                                     stripedRows
                                     removableSort
-                                    responsiveLayout="scroll"
                                 >
-                                    <Column field="name" :header="locale === 'ar' ? 'عنوان الجلسة' : 'Session Title'" sortable style="min-width: 200px">
+                                    <Column field="name" :header="locale === 'ar' ? 'عنوان الجلسة' : 'Session Title'" sortable style="width: 30%">
                                         <template #body="{ data }">
                                             <div class="flex items-center gap-2">
                                                 <ClipboardList :size="16" class="text-surface-400" />
@@ -629,13 +643,13 @@ const helpTips = computed(() => {
                                         </template>
                                     </Column>
 
-                                    <Column field="countDate" :header="locale === 'ar' ? 'تاريخ الجلسة' : 'Session Date'" sortable style="min-width: 140px">
+                                    <Column field="countDate" :header="locale === 'ar' ? 'تاريخ الجلسة' : 'Session Date'" sortable style="width: 25%">
                                         <template #body="{ data }">
                                             <span class="font-mono">{{ data.countDate ? formatDate(data.countDate) : '—' }}</span>
                                         </template>
                                     </Column>
 
-                                    <Column field="status" :header="$t('common.status')" sortable style="min-width: 140px">
+                                    <Column field="status" :header="$t('common.status')" sortable style="width: 20%">
                                         <template #body="{ data }">
                                             <span
                                                 class="px-2.5 py-1 rounded-full text-xs font-bold border"
@@ -648,7 +662,7 @@ const helpTips = computed(() => {
                                         </template>
                                     </Column>
 
-                                    <Column field="notes" :header="$t('common.notes')" style="min-width: 220px">
+                                    <Column field="notes" :header="$t('common.notes')" style="width: 25%">
                                         <template #body="{ data }">
                                             <span class="text-xs text-surface-500">{{ data.notes || '—' }}</span>
                                         </template>

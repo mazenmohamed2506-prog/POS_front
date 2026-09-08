@@ -2428,6 +2428,12 @@ onMounted(async () => {
                     </div>
                 </div>
 
+                <!-- Guidance Note for Stock Routing -->
+                <div class="px-3 py-2 rounded-lg bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2 mb-2">
+                    <Info :size="14" class="flex-shrink-0 text-amber-600" />
+                    <span>{{ locale === 'ar' ? 'حدد الكميات المسترجعة. بعد تأكيد المرتجع، يمكنك توجيه البضاعة (للرف للبيع الفوري، أو المستودع، أو التالف) من شاشة المرتجعات.' : 'Specify refund qty per item. After confirming, you can route stock to Shelf, Warehouse, or Damaged via the Returns screen.' }}</span>
+                </div>
+
                 <div class="return-dialog-items">
                     <div
                         v-for="(item, idx) in returnItems"
@@ -5241,7 +5247,7 @@ onMounted(async () => {
 
 .pos-floating-cart-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     inset-inline-start: 1rem;
     inset-inline-end: 1rem;
     display: flex;
@@ -5318,6 +5324,9 @@ onMounted(async () => {
     .pos-container {
         flex-direction: column;
         height: calc(100vh - 3.25rem);
+        height: calc(100dvh - 3.25rem);
+        max-width: 100vw;
+        overflow-x: hidden;
     }
 
     .pos-container .mobile-hidden {

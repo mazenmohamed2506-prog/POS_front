@@ -11,7 +11,7 @@ import {
     Receipt, Plus, Trash2, Eye, Search, HelpCircle,
     ShoppingBag, Hash, Calendar, Package,
     Layers, CheckCircle2, DollarSign, Truck,
-    ClipboardList, CreditCard, RefreshCw, Copy, Check, Pill, Sparkles, Building2, Wallet, Printer
+    ClipboardList, CreditCard, RefreshCw, Copy, Check, Pill, Sparkles, Building2, Wallet, Printer, RotateCcw
 } from "lucide-vue-next";
 import HelpDrawer from "@/components/HelpDrawer.vue";
 import { useBusinessContext } from "@/composables/useBusinessContext";
@@ -353,6 +353,61 @@ const openNewPurchase = () => {
 };
 
 const savePurchase = async () => {
+    const isAr = locale.value === 'ar';
+
+    // 1. Validate Supplier
+    if (!purchaseForm.value.supplierId) {
+        toastStore.addErrorToast(isAr ? "يرجى اختيار المورد أولاً" : "Please select a supplier");
+        return;
+    }
+
+    // 2. Validate Items
+    if (!purchaseForm.value.items || purchaseForm.value.items.length === 0) {
+        toastStore.addErrorToast(isAr ? "يجب إضافة صنف واحد على الأقل في الفاتورة" : "At least one purchase item is required");
+        return;
+    }
+
+    for (let i = 0; i < purchaseForm.value.items.length; i++) {
+        const item = purchaseForm.value.items[i];
+        const itemNum = i + 1;
+        if (!item.productId) {
+            toastStore.addErrorToast(isAr ? `يرجى تحديد المنتج للصنف #${itemNum}` : `Please select a product for item #${itemNum}`);
+            return;
+        }
+        if (!item.qty || Number(item.qty) <= 0) {
+            toastStore.addErrorToast(isAr ? `يرجى إدخال كمية صحيحة أكبر من الصفر للصنف #${itemNum}` : `Quantity must be greater than zero for item #${itemNum}`);
+            return;
+        }
+        if (item.cost === undefined || item.cost === null || Number(item.cost) <= 0) {
+            toastStore.addErrorToast(isAr ? `يرجى إدخال سعر شراء صحيح أكبر من الصفر للصنف #${itemNum}` : `Cost price must be greater than zero for item #${itemNum}`);
+            return;
+        }
+    }
+
+    // 3. Validate Total
+    if (purchaseTotal.value <= 0) {
+        toastStore.addErrorToast(isAr ? "إجمالي الفاتورة يجب أن يكون أكبر من الصفر" : "Invoice total must be greater than zero");
+        return;
+    }
+
+    // 4. Determine paid amount accurately
+    let paid = 0;
+    if (purchaseForm.value.paymentStatus === 'PAID') {
+        paid = purchaseTotal.value;
+    } else if (purchaseForm.value.paymentStatus === 'PARTIALLY_PAID') {
+        paid = Number(purchaseForm.value.paidAmount) || 0;
+        if (paid <= 0) {
+            toastStore.addErrorToast(isAr ? "يرجى إدخال المبلغ المدفوع جزئياً" : "Please enter the partially paid amount");
+            return;
+        }
+        if (paid >= purchaseTotal.value) {
+            toastStore.addErrorToast(isAr ? "المبلغ المدفوع جزئياً يجب أن يكون أقل من إجمالي الفاتورة (أو اختر حالة الدفع: مدفوع)" : "Partially paid amount must be less than total");
+            return;
+        }
+    } else {
+        paid = 0;
+    }
+
     // format items to match API schema
     const itemsPayload = purchaseForm.value.items.map(item => {
         let expDate = null;
@@ -380,18 +435,30 @@ const savePurchase = async () => {
         supplierId: purchaseForm.value.supplierId,
         totalAmount: purchaseTotal.value,
         paymentStatus: purchaseForm.value.paymentStatus,
-        paidAmount: purchaseForm.value.paidAmount,
+        paidAmount: paid,
         paymentMethod: purchaseForm.value.paymentMethod,
         items: itemsPayload
     };
 
-    await purchaseStore.addPurchase(payload);
-    showPurchaseDialog.value = false;
+    try {
+        await purchaseStore.addPurchase(payload);
+        showPurchaseDialog.value = false;
+    } catch (err) {
+        // Error toast already displayed cleanly in purchaseStore
+    }
 };
 
-const viewDetails = (purchase) => {
+const viewDetails = async (purchase) => {
     selectedPurchase.value = purchase;
     showDetailDialog.value = true;
+    try {
+        const full = await purchaseStore.getPurchaseById(purchase.id);
+        if (full) {
+            selectedPurchase.value = full;
+        }
+    } catch (e) {
+        // keep current
+    }
 };
 
 // ─── Record Payment for Purchase Invoice ───
@@ -495,6 +562,80 @@ const getPaymentStatusConfig = (status) => {
     if (status === 'PARTIALLY_PAID') return { label: t('purchases.partial'), class: 'status-warning' };
     if (status === 'UNPAID') return { label: t('purchases.unpaid'), class: 'status-danger' };
     return { label: status || '—', class: 'status-info' };
+};
+
+const getPurchasePaymentStatusConfig = (purchase) => {
+    if (!purchase) return { label: '—', class: 'status-info' };
+    if (purchase.receivingStatus === 'Rejected') {
+        if (purchase.paidAmount > 0 || purchase.status === 'RejectedPendingRefund') {
+            return {
+                label: locale.value === 'ar' ? `مرفوضة (استرداد ${formatCurrency(purchase.paidAmount)})` : `Rejected (Refund Due: ${formatCurrency(purchase.paidAmount)})`,
+                class: 'status-warning'
+            };
+        }
+        return {
+            label: locale.value === 'ar' ? 'مرفوضة (ملغاة)' : 'Rejected (Cancelled)',
+            class: 'status-danger'
+        };
+    }
+    return getPaymentStatusConfig(purchase.paymentStatus);
+};
+
+// ── Refund Dialog State & Action ──
+const showRefundDialog = ref(false);
+const refundInvoice = ref(null);
+const refundForm = ref({
+    amount: 0,
+    paymentMethod: "Cash",
+    notes: ""
+});
+const isRefunding = ref(false);
+
+const openRefundDialog = (purchase) => {
+    refundInvoice.value = purchase;
+    refundForm.value = {
+        amount: purchase.paidAmount || 0,
+        paymentMethod: "Cash",
+        refundDate: new Date().toISOString().split("T")[0],
+        notes: ""
+    };
+    showRefundDialog.value = true;
+};
+
+const submitRefund = async () => {
+    if (!refundInvoice.value) return;
+    if (!refundForm.value.amount || refundForm.value.amount <= 0) {
+        toastStore.addErrorToast(locale.value === 'ar' ? 'يرجى إدخال مبلغ استرداد صحيح أكبر من الصفر' : 'Please enter a valid refund amount');
+        return;
+    }
+    if (refundForm.value.amount > refundInvoice.value.paidAmount) {
+        toastStore.addErrorToast(locale.value === 'ar' ? `مبلغ الاسترداد لا يمكن أن يتجاوز المدفوع (${formatCurrency(refundInvoice.value.paidAmount)})` : 'Refund amount cannot exceed paid amount');
+        return;
+    }
+
+    isRefunding.value = true;
+    try {
+        await purchaseStore.refundPurchase(refundInvoice.value.id, {
+            amount: refundForm.value.amount,
+            paymentMethod: refundForm.value.paymentMethod,
+            refundDate: refundForm.value.refundDate ? new Date(refundForm.value.refundDate).toISOString() : null,
+            notes: refundForm.value.notes
+        });
+
+        showRefundDialog.value = false;
+        await purchaseStore.fetchPurchases();
+
+        if (showDetailDialog.value && selectedPurchase.value?.id === refundInvoice.value.id) {
+            const updated = await purchaseStore.getPurchaseById(refundInvoice.value.id);
+            if (updated) {
+                selectedPurchase.value = updated;
+            }
+        }
+    } catch (err) {
+        // handled in store
+    } finally {
+        isRefunding.value = false;
+    }
 };
 
 // ── Purchases Help Guide Content ──
@@ -631,7 +772,7 @@ const purchasesHelpTips = computed(() => {
                 removableSort
                 class="purchases-table"
             >
-                <Column field="purchaseNo" :header="$t('purchases.invoiceNumber')" sortable style="width: 20%">
+                <Column field="purchaseNo" :header="$t('purchases.invoiceNumber')" sortable style="width: 16%">
                     <template #body="{ data }">
                         <div class="inv-number-cell">
                             <div class="inv-number-icon">
@@ -641,7 +782,7 @@ const purchasesHelpTips = computed(() => {
                         </div>
                     </template>
                 </Column>
-                <Column field="supplier" :header="$t('purchases.supplierAndDate')" sortable style="width: 28%">
+                <Column field="supplier" :header="$t('purchases.supplierAndDate')" sortable style="width: 22%">
                     <template #body="{ data }">
                         <div class="flex flex-col">
                             <div class="supplier-cell">
@@ -652,54 +793,72 @@ const purchasesHelpTips = computed(() => {
                         </div>
                     </template>
                 </Column>
-                <Column field="total" :header="$t('purchases.totalAndPaid')" sortable style="width: 24%">
+                <Column field="total" :header="$t('purchases.totalAndPaid')" sortable style="width: 20%">
                     <template #body="{ data }">
                         <div class="flex flex-col">
-                            <span class="total-cell font-mono font-bold">{{ formatCurrency(data.total) }}</span>
+                            <span class="total-cell font-mono font-bold" :class="{ 'line-through opacity-60': data.receivingStatus === 'Rejected' }">{{ formatCurrency(data.total) }}</span>
                             <div class="flex items-center gap-1.5 text-[11px] mt-0.5">
-                                <span class="text-emerald-600 dark:text-emerald-400 font-mono">{{ $t('purchases.paid') }}: {{ formatCurrency(data.paidAmount) }}</span>
-                                <span v-if="data.remainingAmount > 0" class="text-rose-500 font-bold font-mono">{{ $t('purchases.remaining') }}: {{ formatCurrency(data.remainingAmount) }}</span>
+                                <span v-if="data.receivingStatus === 'Rejected' && data.paidAmount > 0" class="text-amber-600 dark:text-amber-400 font-bold font-mono">
+                                    {{ locale === 'ar' ? 'مطلوب استرداد:' : 'Refund Due:' }} {{ formatCurrency(data.paidAmount) }}
+                                </span>
+                                <span v-else-if="data.receivingStatus === 'Rejected'" class="text-surface-400 font-mono text-[10px]">
+                                    {{ locale === 'ar' ? 'ملغاة (0 متبقي)' : 'Cancelled (0 Due)' }}
+                                </span>
+                                <template v-else>
+                                    <span class="text-emerald-600 dark:text-emerald-400 font-mono">{{ $t('purchases.paid') }}: {{ formatCurrency(data.paidAmount) }}</span>
+                                    <span v-if="data.remainingAmount > 0" class="text-rose-500 font-bold font-mono">{{ $t('purchases.remaining') }}: {{ formatCurrency(data.remainingAmount) }}</span>
+                                </template>
                             </div>
                         </div>
                     </template>
                 </Column>
-                <Column field="paymentStatus" :header="$t('purchases.paymentStatus')" style="width: 14%">
+                <Column field="paymentStatus" :header="$t('purchases.paymentStatus')" style="width: 13%">
                     <template #body="{ data }">
-                        <span class="status-chip" :class="getPaymentStatusConfig(data.paymentStatus).class">
-                            {{ getPaymentStatusConfig(data.paymentStatus).label }}
+                        <span class="status-chip" :class="getPurchasePaymentStatusConfig(data).class">
+                            {{ getPurchasePaymentStatusConfig(data).label }}
                         </span>
                     </template>
                 </Column>
-                <Column field="receivingStatus" :header="locale === 'ar' ? 'استلام المخزن' : 'Receiving'" style="width: 16%">
+                <Column field="receivingStatus" :header="locale === 'ar' ? 'استلام المخزن' : 'Receiving'" style="width: 13%">
                     <template #body="{ data }">
                         <span class="status-chip" :class="getReceivingStatusConfig(data.receivingStatus).class">
                             {{ getReceivingStatusConfig(data.receivingStatus).shortLabel }}
                         </span>
                     </template>
                 </Column>
-                <Column :header="$t('common.actions')" style="width: 18%; text-align: center">
+                <Column :header="$t('common.actions')" style="min-width: 230px; width: 16%; text-align: center">
                     <template #body="{ data }">
-                        <div class="flex items-center justify-center gap-1.5">
+                        <div class="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                                 v-if="data.receivingStatus !== 'Received'"
-                                class="act-btn act-receive cursor-pointer"
+                                class="act-btn cursor-pointer"
+                                :class="data.receivingStatus === 'Rejected' ? 'act-rereceive' : 'act-receive'"
                                 @click="openConfirmReceiving(data)"
-                                :title="locale === 'ar' ? 'تأكيد استلام البضاعة بالمخزن' : 'Confirm Warehouse Receipt'"
+                                :title="data.receivingStatus === 'Rejected' ? (locale === 'ar' ? 'استلام بعد الرفض (إعادة الفحص والقبول)' : 'Receive After Rejection') : (locale === 'ar' ? 'تأكيد استلام البضاعة بالمخزن' : 'Confirm Warehouse Receipt')"
                             >
-                                <CheckCircle2 :size="13" />
-                                <span class="text-[11px] font-bold">{{ locale === 'ar' ? 'استلام' : 'Receive' }}</span>
+                                <CheckCircle2 :size="13" class="flex-shrink-0" />
+                                <span class="text-[11px] font-bold whitespace-nowrap">{{ data.receivingStatus === 'Rejected' ? (locale === 'ar' ? 'استلام بعد الرفض' : 'Re-Receive') : (locale === 'ar' ? 'استلام' : 'Receive') }}</span>
                             </button>
                             <button
-                                v-if="data.paymentStatus !== 'PAID' && (data.remainingAmount > 0 || (data.total - (data.paidAmount || 0)) > 0)"
+                                v-if="data.receivingStatus !== 'Rejected' && data.paymentStatus !== 'PAID' && (data.remainingAmount > 0 || (data.total - (data.paidAmount || 0)) > 0)"
                                 class="act-btn act-pay cursor-pointer"
                                 @click="openPaymentDialog(data)"
                                 :title="$t('purchases.pay')"
                             >
-                                <CreditCard :size="13" />
-                                <span class="text-[11px] font-bold">{{ $t('purchases.pay') }}</span>
+                                <CreditCard :size="13" class="flex-shrink-0" />
+                                <span class="text-[11px] font-bold whitespace-nowrap">{{ $t('purchases.pay') }}</span>
+                            </button>
+                            <button
+                                v-if="data.receivingStatus === 'Rejected' && (data.paidAmount > 0 || data.status === 'RejectedPendingRefund')"
+                                class="act-btn act-refund cursor-pointer"
+                                @click="openRefundDialog(data)"
+                                :title="locale === 'ar' ? 'تسجيل استرداد الدفعة من المورد' : 'Record Supplier Refund'"
+                            >
+                                <RotateCcw :size="13" class="flex-shrink-0" />
+                                <span class="text-[11px] font-bold whitespace-nowrap">{{ locale === 'ar' ? 'استرداد' : 'Refund' }}</span>
                             </button>
                             <button class="act-btn act-view cursor-pointer" @click="viewDetails(data)" :title="$t('common.details')">
-                                <Eye :size="15" />
+                                <Eye :size="15" class="flex-shrink-0" />
                             </button>
                         </div>
                     </template>
@@ -749,8 +908,8 @@ const purchasesHelpTips = computed(() => {
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 flex-wrap" style="margin-inline-start: auto;">
-                            <span class="status-chip" :class="getPaymentStatusConfig(selectedPurchase.paymentStatus).class">
-                                {{ getPaymentStatusConfig(selectedPurchase.paymentStatus).label }}
+                            <span class="status-chip" :class="getPurchasePaymentStatusConfig(selectedPurchase).class">
+                                {{ getPurchasePaymentStatusConfig(selectedPurchase).label }}
                             </span>
                             <span class="status-chip" :class="getReceivingStatusConfig(selectedPurchase.receivingStatus).class">
                                 {{ getReceivingStatusConfig(selectedPurchase.receivingStatus).label }}
@@ -785,6 +944,19 @@ const purchasesHelpTips = computed(() => {
                         <span class="font-mono font-black text-sm text-emerald-900 dark:text-emerald-100">{{ formatCurrency(selectedPurchase.paidAmount) }}</span>
                     </div>
                     <div
+                        v-if="selectedPurchase.receivingStatus === 'Rejected'"
+                        class="p-3 rounded-xl border flex flex-col gap-0.5"
+                        :class="selectedPurchase.paidAmount > 0 ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60' : 'bg-surface-50 dark:bg-surface-850 border-surface-200 dark:border-surface-750'"
+                    >
+                        <span class="text-[11px] font-semibold" :class="selectedPurchase.paidAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-500'">
+                            {{ selectedPurchase.paidAmount > 0 ? (locale === 'ar' ? 'مطلوب استرداده' : 'Refund Pending') : (locale === 'ar' ? 'المديونية (ملغاة)' : 'Liability (Void)') }}
+                        </span>
+                        <span class="font-mono font-black text-sm" :class="selectedPurchase.paidAmount > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-surface-600 dark:text-surface-400'">
+                            {{ formatCurrency(selectedPurchase.paidAmount > 0 ? selectedPurchase.paidAmount : 0) }}
+                        </span>
+                    </div>
+                    <div
+                        v-else
                         class="p-3 rounded-xl border flex flex-col gap-0.5"
                         :class="((selectedPurchase.remainingAmount > 0) || ((selectedPurchase.total - (selectedPurchase.paidAmount || 0)) > 0)) ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/60' : 'bg-surface-50 dark:bg-surface-850 border-surface-200 dark:border-surface-750'"
                     >
@@ -793,6 +965,26 @@ const purchasesHelpTips = computed(() => {
                             {{ formatCurrency(selectedPurchase.remainingAmount !== undefined ? selectedPurchase.remainingAmount : (selectedPurchase.total - (selectedPurchase.paidAmount || 0))) }}
                         </span>
                     </div>
+                </div>
+
+                <!-- Rejected with Pending Refund Banner -->
+                <div v-if="selectedPurchase.receivingStatus === 'Rejected' && selectedPurchase.paidAmount > 0" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <RotateCcw :size="20" class="text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                        <div>
+                            <div class="font-bold text-xs">{{ locale === 'ar' ? 'دفعة معلقة تتطلب الاسترداد من المورد' : 'Refund Pending from Supplier' }}</div>
+                            <div class="text-[11px] opacity-90">{{ locale === 'ar' ? `تم سداد مبلغ ${formatCurrency(selectedPurchase.paidAmount)} مسبقاً عن هذه الشحنة المرفوضة بالمخزن.` : `A payment of ${formatCurrency(selectedPurchase.paidAmount)} was made for this rejected shipment.` }}</div>
+                        </div>
+                    </div>
+                    <Button
+                        :label="locale === 'ar' ? 'استرداد الآن' : 'Refund Now'"
+                        severity="warning"
+                        size="small"
+                        class="flex-shrink-0"
+                        @click="openRefundDialog(selectedPurchase)"
+                    >
+                        <template #icon><RotateCcw :size="13" class="me-1" /></template>
+                    </Button>
                 </div>
 
                 <!-- Receiving & Inspection Remarks Banner (If Available) -->
@@ -873,25 +1065,93 @@ const purchasesHelpTips = computed(() => {
                     <Package :size="36" class="text-surface-300 dark:text-surface-600" />
                     <span>{{ locale === 'ar' ? 'لا تتوفر تفاصيل أصناف لهذه الفاتورة' : 'No line items available for this invoice' }}</span>
                 </div>
+
+                <!-- Payments & Refunds Audit Log Section (All Dates & Installments) -->
+                <div v-if="selectedPurchase.paymentHistory && selectedPurchase.paymentHistory.length > 0" class="payment-history-wrap mt-3">
+                    <div class="detail-section-title mb-2 flex items-center justify-between">
+                        <div class="flex items-center gap-1.5 font-bold text-xs">
+                            <Receipt :size="15" class="text-primary-500" />
+                            <span>{{ locale === 'ar' ? 'سجل حركات السداد والاسترداد المالي' : 'Financial Payments & Refunds Log' }}</span>
+                            <span class="items-count-badge font-mono">({{ selectedPurchase.paymentHistory.length }})</span>
+                        </div>
+                        <div class="text-[11px] font-mono flex items-center gap-2">
+                            <span class="text-emerald-600 font-bold">
+                                {{ locale === 'ar' ? 'إجمالي المدفوع:' : 'Paid:' }} 
+                                {{ formatCurrency(selectedPurchase.paymentHistory.filter(p => p.amount > 0).reduce((s, p) => s + p.amount, 0)) }}
+                            </span>
+                            <span v-if="selectedPurchase.paymentHistory.some(p => p.amount < 0)" class="text-amber-600 font-bold">
+                                • {{ locale === 'ar' ? 'المسترد:' : 'Refunded:' }} 
+                                {{ formatCurrency(Math.abs(selectedPurchase.paymentHistory.filter(p => p.amount < 0).reduce((s, p) => s + p.amount, 0))) }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-surface-200 dark:border-surface-750 overflow-hidden divide-y divide-surface-100 dark:divide-surface-800 bg-surface-0 dark:bg-surface-850">
+                        <div
+                            v-for="payment in selectedPurchase.paymentHistory"
+                            :key="payment.id"
+                            class="p-2.5 flex items-center justify-between gap-3 text-xs"
+                            :class="payment.amount < 0 ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <div
+                                    class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                                    :class="payment.amount < 0 ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400' : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400'"
+                                >
+                                    <component :is="payment.amount < 0 ? RotateCcw : CreditCard" :size="14" />
+                                </div>
+                                <div class="flex flex-col">
+                                    <div class="flex items-center gap-1.5 font-bold">
+                                        <span :class="payment.amount < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-surface-800 dark:text-surface-200'">
+                                            {{ payment.amount < 0 ? (locale === 'ar' ? 'استرداد دفعة من المورد' : 'Refund from Supplier') : (locale === 'ar' ? 'دفعة مسددة للمورد' : 'Payment to Supplier') }}
+                                        </span>
+                                        <span class="text-[10px] px-1.5 py-0.2 rounded bg-surface-100 dark:bg-surface-800 text-surface-500 font-normal">
+                                            {{ payment.paymentMethod === 'Cash' ? (locale === 'ar' ? 'نقدي' : 'Cash') : (payment.paymentMethod === 'BankTransfer' ? (locale === 'ar' ? 'تحويل بنكي' : 'Bank') : (payment.paymentMethod === 'SupplierCredit' ? (locale === 'ar' ? 'رصيد دائن' : 'Credit') : payment.paymentMethod)) }}
+                                        </span>
+                                    </div>
+                                    <span class="text-[11px] text-surface-400 font-mono mt-0.5">
+                                        {{ formatDate(payment.date) }} <span v-if="payment.createdBy">• {{ locale === 'ar' ? 'المسؤول:' : 'By:' }} {{ payment.createdBy }}</span>
+                                    </span>
+                                    <span v-if="payment.notes" class="text-[10px] text-surface-500 italic mt-0.5">
+                                        "{{ payment.notes }}"
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end flex-shrink-0 font-mono font-bold">
+                                <span :class="payment.amount < 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'">
+                                    {{ payment.amount < 0 ? '+' : '' }}{{ formatCurrency(Math.abs(payment.amount)) }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <template #footer>
                 <div class="dialog-footer-custom">
                     <Button
                         v-if="selectedPurchase && selectedPurchase.receivingStatus !== 'Received'"
-                        :label="locale === 'ar' ? 'تأكيد استلام الشحنة بالمخزن' : 'Confirm Warehouse Receipt'"
-                        severity="help"
+                        :label="selectedPurchase.receivingStatus === 'Rejected' ? (locale === 'ar' ? 'استلام الشحنة (بعد الرفض السابق)' : 'Receive Shipment (After Rejection)') : (locale === 'ar' ? 'تأكيد استلام الشحنة بالمخزن' : 'Confirm Warehouse Receipt')"
+                        :severity="selectedPurchase.receivingStatus === 'Rejected' ? 'info' : 'help'"
                         @click="openConfirmReceiving(selectedPurchase)"
                     >
                         <template #icon><CheckCircle2 :size="15" class="me-1.5" /></template>
                     </Button>
                     <Button
-                        v-if="selectedPurchase && selectedPurchase.paymentStatus !== 'PAID' && (selectedPurchase.remainingAmount > 0 || (selectedPurchase.total - (selectedPurchase.paidAmount || 0)) > 0)"
+                        v-if="selectedPurchase && selectedPurchase.receivingStatus !== 'Rejected' && selectedPurchase.paymentStatus !== 'PAID' && (selectedPurchase.remainingAmount > 0 || (selectedPurchase.total - (selectedPurchase.paidAmount || 0)) > 0)"
                         :label="locale === 'ar' ? 'تسجيل سداد فوري للمتبقي' : 'Pay Remaining Balance'"
                         severity="success"
                         @click="openPaymentDialog(selectedPurchase)"
                     >
                         <template #icon><Wallet :size="15" class="me-1.5" /></template>
+                    </Button>
+                    <Button
+                        v-if="selectedPurchase && selectedPurchase.receivingStatus === 'Rejected' && (selectedPurchase.paidAmount > 0 || selectedPurchase.status === 'RejectedPendingRefund')"
+                        :label="locale === 'ar' ? 'تسجيل استرداد الدفعة من المورد' : 'Record Supplier Refund'"
+                        severity="warning"
+                        @click="openRefundDialog(selectedPurchase)"
+                    >
+                        <template #icon><RotateCcw :size="15" class="me-1.5" /></template>
                     </Button>
                     <div class="flex items-center gap-2 ms-auto">
                         <Button
@@ -1296,6 +1556,117 @@ const purchasesHelpTips = computed(() => {
             </template>
         </Dialog>
 
+        <!-- ═══ Record Supplier Refund Dialog ═══ -->
+        <Dialog
+            v-model:visible="showRefundDialog"
+            :header="locale === 'ar' ? 'استرداد دفعة شحنة مرفوضة من المورد' : 'Record Supplier Refund for Rejected Shipment'"
+            :style="{ width: '540px' }"
+            modal
+            dismissableMask
+        >
+            <div class="dialog-body" v-if="refundInvoice">
+                <!-- Info Banner -->
+                <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5 mb-1">
+                    <RotateCcw :size="18" class="flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                    <div>
+                        <div class="font-bold mb-0.5">{{ locale === 'ar' ? 'استرداد المبلغ المسدد عن الشحنة المرفوضة' : 'Refund for Rejected Shipment' }}</div>
+                        <div>{{ locale === 'ar' ? 'تم رفض استلام هذه الشحنة بالمخزن، ويمكنك هنا تسجيل استرداد المبلغ الذي دُفع مسبقاً للمورد نقداً أو بنكياً أو كرصيد.' : 'This shipment was rejected. Record the refund of previously paid amount via cash, bank transfer, or supplier credit balance.' }}</div>
+                    </div>
+                </div>
+
+                <!-- Summary Card -->
+                <div class="p-4 rounded-xl border border-surface-200 dark:border-surface-750 bg-surface-50 dark:bg-surface-850 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-surface-500 font-semibold">{{ locale === 'ar' ? 'رقم الفاتورة المرفوضة:' : 'Invoice #:' }}</span>
+                        <span class="font-bold text-surface-800 dark:text-surface-100 font-mono">{{ refundInvoice.purchaseNo }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-surface-500 font-semibold">{{ locale === 'ar' ? 'اسم المورد:' : 'Supplier Name:' }}</span>
+                        <span class="font-bold text-surface-800 dark:text-surface-100">{{ refundInvoice.supplier }}</span>
+                    </div>
+                    <div v-if="refundInvoice.rejectionReason" class="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200 dark:border-rose-800">
+                        <strong>{{ locale === 'ar' ? 'سبب رفض الشحنة:' : 'Rejection Reason:' }}</strong> {{ refundInvoice.rejectionReason }}
+                    </div>
+                    <div class="border-t border-dashed border-surface-200 dark:border-surface-700 my-1"></div>
+                    <div class="flex items-center justify-between text-base text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-100 dark:border-emerald-900/40">
+                        <span>{{ locale === 'ar' ? 'المبلغ القابل للاسترداد:' : 'Refundable Amount:' }}</span>
+                        <span class="font-mono">{{ formatCurrency(refundInvoice.paidAmount) }}</span>
+                    </div>
+                </div>
+
+                <!-- Form Fields -->
+                <div class="flex flex-col gap-3.5 mt-2">
+                    <div class="form-field">
+                        <div class="flex items-center justify-between">
+                            <label class="required">{{ locale === 'ar' ? 'مبلغ الاسترداد' : 'Refund Amount' }}</label>
+                            <button
+                                type="button"
+                                class="text-xs text-primary hover:underline cursor-pointer bg-transparent border-0 font-bold"
+                                @click="refundForm.amount = refundInvoice.paidAmount"
+                            >
+                                {{ locale === 'ar' ? 'استرداد كامل المبلغ' : 'Refund Full Amount' }}
+                            </button>
+                        </div>
+                        <div class="relative w-full">
+                            <InputNumber
+                                v-model="refundForm.amount"
+                                :min="0.01"
+                                :max="refundInvoice.paidAmount"
+                                :minFractionDigits="2"
+                                :placeholder="locale === 'ar' ? 'أدخل مبلغ الاسترداد' : 'Enter refund amount'"
+                                fluid
+                                class="font-mono"
+                                :inputStyle="{ paddingInlineEnd: '2.5rem' }"
+                            />
+                            <span class="absolute end-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm pointer-events-none font-semibold select-none">{{ $t('common.currency') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="required">{{ locale === 'ar' ? 'طريقة / وجهة الاسترداد' : 'Refund Method / Destination' }}</label>
+                        <Select
+                            v-model="refundForm.paymentMethod"
+                            :options="[
+                                { label: locale === 'ar' ? 'نقدي للخزينة / الصندوق (Cash)' : 'Cash', value: 'Cash' },
+                                { label: locale === 'ar' ? 'تحويل بنكي / استرداد للحساب (Bank)' : 'Bank Transfer', value: 'BankTransfer' },
+                                { label: locale === 'ar' ? 'رصيد دائن للمورد لمشتريات مستقبلية (Credit Balance)' : 'Supplier Credit', value: 'SupplierCredit' }
+                            ]"
+                            optionLabel="label"
+                            optionValue="value"
+                            fluid
+                            :placeholder="locale === 'ar' ? 'اختر طريقة الاسترداد' : 'Select refund method'"
+                        />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="required">{{ locale === 'ar' ? 'تاريخ استلام المبلغ من المورد' : 'Refund Received Date' }}</label>
+                        <InputText
+                            type="date"
+                            v-model="refundForm.refundDate"
+                            class="font-mono text-xs w-full"
+                        />
+                    </div>
+
+                    <div class="form-field">
+                        <label>{{ locale === 'ar' ? 'ملاحظات الاسترداد (اختياري)' : 'Refund Notes (Optional)' }}</label>
+                        <InputText
+                            v-model="refundForm.notes"
+                            :placeholder="locale === 'ar' ? 'مثال: تم استلام دفعة أولى نقداً من مندوب التوريد...' : 'E.g., 1st installment received via cash rep...'"
+                            fluid
+                        />
+                    </div>
+                </div>
+            </div>
+            <template #footer>
+                <div class="dialog-footer">
+                    <Button :label="$t('common.cancel')" outlined severity="secondary" @click="showRefundDialog = false" :disabled="isRefunding" />
+                    <Button :label="locale === 'ar' ? 'تأكيد استرداد المبلغ' : 'Confirm Refund'" severity="warning" @click="submitRefund" :loading="isRefunding">
+                        <template #icon><RotateCcw :size="16" class="me-1" /></template>
+                    </Button>
+                </div>
+            </template>
+        </Dialog>
+
         <!-- ═══ Confirm Warehouse Receiving Dialog ═══ -->
         <Dialog
             v-model:visible="confirmReceivingDialog"
@@ -1686,16 +2057,21 @@ const purchasesHelpTips = computed(() => {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.5rem;
+    height: 2.125rem;
+    min-height: 2.125rem;
+    border-radius: 0.625rem;
     border: 1px solid;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     background: transparent;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+    user-select: none;
+    box-sizing: border-box;
 }
 
 .act-btn.act-view {
+    width: 2.125rem;
     color: #178553;
     border-color: #bbf1d5;
     background: #ddf8ea;
@@ -1708,6 +2084,7 @@ const purchasesHelpTips = computed(() => {
 .act-btn.act-view:hover {
     background: #ede9fe;
     border-color: #c4b5fd;
+    transform: translateY(-1px);
 }
 .dark .act-btn.act-view:hover { background: rgba(124, 58, 237, 0.2); }
 
@@ -1716,8 +2093,8 @@ const purchasesHelpTips = computed(() => {
     border-color: #a7f3d0;
     background: #ecfdf5;
     width: auto;
-    padding: 0 0.55rem;
-    gap: 0.25rem;
+    padding: 0 0.65rem;
+    gap: 0.3rem;
 }
 .dark .act-btn.act-pay {
     background: rgba(16, 185, 129, 0.12);
@@ -1727,6 +2104,7 @@ const purchasesHelpTips = computed(() => {
 .act-btn.act-pay:hover {
     background: #d1fae5;
     border-color: #6ee7b7;
+    transform: translateY(-1px);
 }
 .dark .act-btn.act-pay:hover {
     background: rgba(16, 185, 129, 0.22);
@@ -1737,8 +2115,8 @@ const purchasesHelpTips = computed(() => {
     border-color: #fde68a;
     background: #fffbeb;
     width: auto;
-    padding: 0 0.55rem;
-    gap: 0.25rem;
+    padding: 0 0.65rem;
+    gap: 0.3rem;
 }
 .dark .act-btn.act-receive {
     background: rgba(245, 158, 11, 0.12);
@@ -1748,9 +2126,62 @@ const purchasesHelpTips = computed(() => {
 .act-btn.act-receive:hover {
     background: #fef3c7;
     border-color: #f59e0b;
+    transform: translateY(-1px);
 }
 .dark .act-btn.act-receive:hover {
     background: rgba(245, 158, 11, 0.22);
+}
+
+.act-btn.act-refund {
+    color: #d97706;
+    border-color: #fde68a;
+    background: #fffbeb;
+    width: auto;
+    padding: 0 0.65rem;
+    gap: 0.3rem;
+}
+.dark .act-btn.act-refund {
+    background: rgba(217, 119, 6, 0.15);
+    border-color: rgba(217, 119, 6, 0.3);
+    color: #fbbf24;
+}
+.act-btn.act-refund:hover {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    transform: translateY(-1px);
+}
+.dark .act-btn.act-refund:hover {
+    background: rgba(217, 119, 6, 0.25);
+}
+
+.act-btn.act-rereceive {
+    color: #0284c7;
+    border-color: #7dd3fc;
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+    width: auto;
+    padding: 0 0.75rem;
+    gap: 0.35rem;
+    box-shadow: 0 1px 2px rgba(2, 132, 199, 0.08);
+}
+.dark .act-btn.act-rereceive {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.18) 0%, rgba(14, 165, 233, 0.12) 100%);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #38bdf8;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.act-btn.act-rereceive:hover {
+    background: #bae6fd;
+    border-color: #0284c7;
+    color: #0369a1;
+    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.2);
+    transform: translateY(-1px);
+}
+.dark .act-btn.act-rereceive:hover {
+    background: rgba(2, 132, 199, 0.3);
+    border-color: #38bdf8;
+    color: #7dd3fc;
+    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.25);
+    transform: translateY(-1px);
 }
 
 /* ─── Dialog Body ───────────────────────────────────────── */

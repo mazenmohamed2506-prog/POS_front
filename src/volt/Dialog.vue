@@ -98,12 +98,12 @@ interface Props extends /* @vue-ignore */ DialogProps {
 defineProps<Props>();
 
 const theme = ref<DialogPassThroughOptions>({
-    root: `max-h-[90%] max-w-screen rounded-xl min-w-96
+    root: `max-h-[92dvh] max-w-[calc(100vw-1rem)] min-w-0 sm:min-w-96 sm:max-w-xl rounded-2xl w-full mx-auto
         border border-surface-200 dark:border-surface-700
         bg-surface-0 dark:bg-surface-900
-        text-surface-700 dark:text-surface-0 shadow-lg
-        p-maximized:w-screen p-maximized:h-screen p-maximized:top-0 p-maximized:start-0p-maximized: max-h-full p-maximized:rounded-none transition-[width] transition-[height] duration-300`,
-    header: `flex items-center justify-between shrink-0 p-5`,
+        text-surface-700 dark:text-surface-0 shadow-2xl
+        p-maximized:w-screen p-maximized:h-screen p-maximized:top-0 p-maximized:start-0 p-maximized:max-h-full p-maximized:rounded-none transition-[width] transition-[height] duration-300`,
+    header: `flex items-center justify-between shrink-0 p-4 sm:p-5 border-b border-surface-100 dark:border-surface-800`,
     title: `font-semibold text-xl`,
     headerActions: `flex items-center gap-2`,
     content: `overflow-y-auto pt-0 px-5 pb-5 p-maximized:grow`,

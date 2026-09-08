@@ -74,6 +74,9 @@ export const useDamageStore = defineStore("damage", () => {
                 damageReason: payload.damageReason || payload.reason || "BROKEN",
                 notes: payload.notes || ""
             };
+            if (payload.inventoryStockId) {
+                apiPayload.inventoryStockId = payload.inventoryStockId;
+            }
             const response = await apiPost("/Damages", apiPayload, false);
             toastStore.addSuccessToast(`تم تسجيل التالف لعدد ${payload.quantity || 1} قطعة بنجاح وترحيلها للحسابات`, "تسجيل تالف جديد");
             

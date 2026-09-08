@@ -1260,12 +1260,11 @@ const helpTips = computed(() => {
                                 :rows="isPrintingReport ? 999999 : 10"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
                             >
-                                <Column field="employeeName" :header="locale === 'ar' ? 'الموظف' : 'Employee'" sortable style="min-width: 200px">
+                                <Column field="employeeName" :header="locale === 'ar' ? 'الموظف' : 'Employee'" sortable style="width: 30%">
                                     <template #body="{ data }">
                                         <div class="flex items-center gap-2">
-                                            <div class="w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold text-xs">
+                                            <div class="w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold text-xs flex-shrink-0">
                                                 {{ (data.employeeName || 'E').charAt(0) }}
                                             </div>
                                             <span class="font-semibold text-surface-900 dark:text-surface-100 text-sm">{{ data.employeeName || (locale === 'ar' ? 'موظف غير محدد' : 'Unknown Employee') }}</span>
@@ -1273,13 +1272,13 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="paymentDate" :header="locale === 'ar' ? 'تاريخ الدفع' : 'Payment Date'" sortable style="min-width: 140px">
+                                <Column field="paymentDate" :header="locale === 'ar' ? 'تاريخ الدفع' : 'Payment Date'" sortable style="width: 20%">
                                     <template #body="{ data }">
                                         <span class="font-mono">{{ formatDate(data.paymentDate || data.date) }}</span>
                                     </template>
                                 </Column>
 
-                                <Column field="amountPaid" :header="locale === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'" sortable style="min-width: 150px">
+                                <Column field="amountPaid" :header="locale === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'" sortable style="width: 20%">
                                     <template #body="{ data }">
                                         <span class="font-bold text-blue-600 text-base font-mono">
                                             {{ formatCurrency(data.amountPaid ?? data.amount ?? 0) }}
@@ -1287,19 +1286,16 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="paymentMethod" :header="locale === 'ar' ? 'طريقة الدفع' : 'Payment Method'" sortable style="min-width: 120px">
+                                <Column field="paymentMethod" :header="locale === 'ar' ? 'طريقة الدفع والملاحظات' : 'Method & Notes'" sortable style="width: 30%">
                                     <template #body="{ data }">
-                                        <Tag
-                                            :value="getPaymentMethodLabel(data.paymentMethod)"
-                                            :severity="getPaymentMethodSeverity(data.paymentMethod)"
-                                            class="text-xs"
-                                        />
-                                    </template>
-                                </Column>
-
-                                <Column field="notes" :header="locale === 'ar' ? 'ملاحظات' : 'Notes'" style="min-width: 220px">
-                                    <template #body="{ data }">
-                                        <span class="text-xs text-surface-500">{{ data.notes || '—' }}</span>
+                                        <div class="flex flex-col gap-0.5">
+                                            <Tag
+                                                :value="getPaymentMethodLabel(data.paymentMethod)"
+                                                :severity="getPaymentMethodSeverity(data.paymentMethod)"
+                                                class="text-xs w-max"
+                                            />
+                                            <span class="text-xs text-surface-500" v-if="data.notes">{{ data.notes }}</span>
+                                        </div>
                                     </template>
                                 </Column>
                             </DataTable>

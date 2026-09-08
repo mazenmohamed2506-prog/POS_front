@@ -194,7 +194,7 @@ const viewSlipDetails = (slip) => {
 
             <!-- Tab 1: Payslips -->
             <div v-if="activeTab === 'payslips'" class="space-y-4">
-                <DataTable :value="essStore.payslips" class="text-sm" responsiveLayout="scroll">
+                <DataTable :value="essStore.payslips" class="text-sm">
                     <Column field="period" :header="locale === 'ar' ? 'فترة المسير' : 'Period'">
                         <template #body="{ data }">
                             <span class="font-bold font-mono">{{ data.month }}/{{ data.year }}</span>

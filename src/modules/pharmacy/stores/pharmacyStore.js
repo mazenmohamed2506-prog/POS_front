@@ -386,6 +386,11 @@ export const usePharmacyStore = defineStore("pharmacy", () => {
             if (params.dosageForm) queryParams.append("dosageForm", params.dosageForm);
             if (params.imported) queryParams.append("imported", params.imported);
             if (params.description) queryParams.append("description", params.description);
+            if (params.active) queryParams.append("active", params.active);
+            if (params.dataQualityFilter) queryParams.append("dataQualityFilter", params.dataQualityFilter);
+            if (params.regulatoryFilter) queryParams.append("regulatoryFilter", params.regulatoryFilter);
+            if (params.inventoryFilter) queryParams.append("inventoryFilter", params.inventoryFilter);
+            if (params.warningFilter) queryParams.append("warningFilter", params.warningFilter);
             if (params.sortBy) queryParams.append("sortBy", params.sortBy);
             if (params.page) queryParams.append("page", params.page);
             if (params.pageSize) queryParams.append("pageSize", params.pageSize);
@@ -412,6 +417,27 @@ export const usePharmacyStore = defineStore("pharmacy", () => {
         try {
             const res = await apiGet(`/pharmacy/directory/${id}`);
             return res.data?.data || res.data;
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    async function fetchDirectoryStats() {
+        try {
+            const res = await apiGet("/pharmacy/directory/stats");
+            return res.data?.data || res.data;
+        } catch (e) {
+            console.error("Failed to fetch directory stats", e);
+            return null;
+        }
+    }
+
+    async function triggerSeedFromFile(path = null) {
+        loading.value = true;
+        try {
+            const url = path ? `/pharmacy/directory/seed-from-file?path=${encodeURIComponent(path)}` : "/pharmacy/directory/seed-from-file";
+            const res = await apiPost(url);
+            return res.data;
         } finally {
             loading.value = false;
         }
@@ -500,6 +526,8 @@ export const usePharmacyStore = defineStore("pharmacy", () => {
         // Drug Directory
         fetchDrugDirectory,
         fetchDrugDirectoryItem,
+        fetchDirectoryStats,
+        triggerSeedFromFile,
         importDrugToInventory,
         batchImportDrugs,
         syncDrugApiData

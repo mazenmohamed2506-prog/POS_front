@@ -1,7 +1,8 @@
 <script setup>
-import { ref, onMounted, computed, nextTick } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useReceivableStore } from "@/modules/customers/stores/receivableStore";
+import { validateDateRange } from "@/utilities/functions";
 
 const { t, locale } = useI18n();
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
@@ -31,7 +32,20 @@ const reportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchAccountsReceivableReport({
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -783,29 +797,22 @@ const helpTips = computed(() => {
                                     :rowsPerPageOptions="[15, 30, 50, 100]"
                                     stripedRows
                                     removableSort
-                                    responsiveLayout="scroll"
                                     class="clean-report-datatable"
                                 >
-                                    <Column field="customerName" :header="locale === 'ar' ? 'اسم العميل' : 'Customer Name'" sortable style="min-width: 200px">
+                                    <Column field="customerName" :header="locale === 'ar' ? 'اسم العميل' : 'Customer Name'" sortable style="width: 30%">
                                         <template #body="{ data }">
                                             <div class="flex flex-col">
                                                 <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">
                                                     {{ data.customerName || data.clientName || (locale === 'ar' ? 'عميل غير مسمى' : 'Unnamed Customer') }}
                                                 </span>
+                                                <span class="text-[11px] text-surface-400 font-mono mt-0.5" v-if="data.phone">
+                                                    {{ data.phone }}
+                                                </span>
                                             </div>
                                         </template>
                                     </Column>
 
-                                    <Column field="phone" :header="locale === 'ar' ? 'رقم الهاتف' : 'Phone Number'" style="min-width: 140px">
-                                        <template #body="{ data }">
-                                            <span class="font-mono text-xs text-surface-600 dark:text-surface-400" v-if="data.phone">
-                                                {{ data.phone }}
-                                            </span>
-                                            <span v-else class="text-xs text-surface-400">—</span>
-                                        </template>
-                                    </Column>
-
-                                    <Column field="totalSales" :header="locale === 'ar' ? 'إجمالي المبيعات' : 'Total Sales'" sortable style="min-width: 130px; text-align: end" v-if="filteredReportItems.some(i => i.totalSales)">
+                                    <Column field="totalSales" :header="locale === 'ar' ? 'إجمالي المبيعات' : 'Total Sales'" sortable style="width: 23%; text-align: end" v-if="filteredReportItems.some(i => i.totalSales)">
                                         <template #body="{ data }">
                                             <span class="text-sm font-medium text-surface-700 dark:text-surface-300 font-mono">
                                                 {{ formatCurrency(data.totalSales || 0) }}
@@ -813,7 +820,7 @@ const helpTips = computed(() => {
                                         </template>
                                     </Column>
 
-                                    <Column field="totalPaid" :header="locale === 'ar' ? 'المدفوع' : 'Paid'" sortable style="min-width: 120px; text-align: end" v-if="filteredReportItems.some(i => i.totalPaid)">
+                                    <Column field="totalPaid" :header="locale === 'ar' ? 'المدفوع' : 'Paid'" sortable style="width: 22%; text-align: end" v-if="filteredReportItems.some(i => i.totalPaid)">
                                         <template #body="{ data }">
                                             <span class="text-sm font-medium text-emerald-600 dark:text-emerald-400 font-mono">
                                                 {{ formatCurrency(data.totalPaid || 0) }}
@@ -821,7 +828,7 @@ const helpTips = computed(() => {
                                         </template>
                                     </Column>
 
-                                    <Column field="outstandingBalance" :header="locale === 'ar' ? 'الرصيد المتبقي (الدين)' : 'Outstanding Balance'" sortable style="min-width: 160px; text-align: end">
+                                    <Column field="outstandingBalance" :header="locale === 'ar' ? 'الرصيد المتبقي (الدين)' : 'Outstanding Balance'" sortable style="width: 25%; text-align: end">
                                         <template #body="{ data }">
                                             <span class="font-bold text-rose-600 dark:text-rose-400 text-sm font-mono">
                                                 {{ formatCurrency(data.outstandingBalance ?? data.balance ?? data.totalDue ?? data.amount ?? 0) }}
@@ -1161,7 +1168,7 @@ const helpTips = computed(() => {
                                     <template #icon><Printer :size="14" class="me-1" /></template>
                                 </Button>
                             </div>
-                            <DataTable :value="data.items" size="small" stripedRows responsiveLayout="scroll" v-if="data.items && data.items.length">
+                            <DataTable :value="data.items" size="small" stripedRows v-if="data.items && data.items.length">
                                 <Column field="productName" :header="locale === 'ar' ? 'اسم المنتج' : 'Product Name'"></Column>
                                 <Column field="quantity" :header="locale === 'ar' ? 'الكمية والوحدة' : 'Qty & Unit'">
                                     <template #body="{ data: item }">

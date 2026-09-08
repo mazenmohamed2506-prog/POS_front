@@ -30,8 +30,8 @@
                     <span class="hidden sm:inline">لوحة التحكم</span>
                 </button>
 
-                <div class="flex items-center gap-1.5 min-w-0 ms-1">
-                    <Store :size="20" class="text-primary-500 shrink-0" />
+                <div class="flex items-center gap-2 min-w-0 ms-1">
+                    <AppLogo variant="mark" :size="24" class="shrink-0" />
                     <span class="pos-store-name truncate">{{ posStore.settings?.storeName || 'نقطة البيع' }}</span>
                 </div>
             </div>
@@ -81,6 +81,7 @@ import { useDark } from "@vueuse/core";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import ThemeSwitch from "@/components/themeSwitch.vue";
 import OfflineStatusBar from "@/components/OfflineStatusBar.vue";
+import AppLogo from "@/components/common/AppLogo.vue";
 import { Store, User, Clock, LogOut, ArrowRight, LayoutDashboard } from "lucide-vue-next";
 
 const router = useRouter();
@@ -152,6 +153,10 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 100vw;
     background-color: var(--p-surface-50);
     overflow: hidden;
 }
@@ -212,11 +217,13 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.4rem 0.75rem;
+    padding: calc(0.4rem + env(safe-area-inset-top, 0px)) 0.75rem 0.4rem 0.75rem;
     background: var(--p-surface-0);
     border-bottom: 1px solid var(--p-surface-200);
     flex-shrink: 0;
     gap: 0.5rem;
+    max-width: 100vw;
+    width: 100%;
 }
 
 .dark .pos-topbar {

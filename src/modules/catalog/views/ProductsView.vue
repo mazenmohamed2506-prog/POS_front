@@ -83,13 +83,25 @@ const productsHelpSections = computed(() => {
 });
 
 const productsHelpTips = computed(() => {
-    return locale.value === 'ar' ? [
+    const isAr = locale.value === 'ar';
+    if (isPharmacy.value) {
+        return isAr ? [
+            'يمكنك الضغط على زر (إدارة الفئات) أو (إدارة الوحدات) في أعلى الجدول لتعديل أو إضافة فئات ووحدات جديدة.',
+            'الأدوية المعرفة كـ (جدول أو روشتة) ستطلب تلقائياً من الكاشير ربط الروشتة أو إدخال بيانات المريض لمنع الصرف العشوائي.',
+            'يمكنك استيراد قائمة الأصناف دفعة واحدة من ملف Excel باستخدام النموذج المرفق.'
+        ] : [
+            'Use the (Categories) and (Units) buttons above the table to quickly manage classifications and packaging.',
+            'Prescription and Controlled medications will automatically prompt cashiers for prescription or patient verification in POS.',
+            'Batch-import inventory catalog items using the standard Excel template.'
+        ];
+    }
+    return isAr ? [
         'يمكنك الضغط على زر (إدارة الفئات) أو (إدارة الوحدات) في أعلى الجدول لتعديل أو إضافة فئات ووحدات جديدة.',
-        'الأدوية المعرفة كـ (جدول أو روشتة) ستطلب تلقائياً من الكاشير ربط الروشتة أو إدخال بيانات المريض لمنع الصرف العشوائي.',
+        'يمكنك تحديد أسعار وباركودات مختلفة لكل وحدة (قطعة، كرتونة، كجم) من قسم وحدات المنتج.',
         'يمكنك استيراد قائمة الأصناف دفعة واحدة من ملف Excel باستخدام النموذج المرفق.'
     ] : [
         'Use the (Categories) and (Units) buttons above the table to quickly manage classifications and packaging.',
-        'Prescription and Controlled medications will automatically prompt cashiers for prescription or patient verification in POS.',
+        'Configure multiple units, barcodes and prices per item from the Product Units section.',
         'Batch-import inventory catalog items using the standard Excel template.'
     ];
 });
@@ -101,7 +113,7 @@ const drugDetailForm = ref({
     dosageForm: "",
     manufacturer: "",
     countryOfOrigin: "",
-    controlLevel: "PrescriptionBound", // Fail-Safe default (Highest protection by default)
+    controlLevel: isPharmacy.value ? "PrescriptionBound" : "None",
     maxDispenseQuantity: null,
     warnings: ""
 });
@@ -113,7 +125,7 @@ const resetDrugDetailForm = () => {
         dosageForm: "",
         manufacturer: "",
         countryOfOrigin: "",
-        controlLevel: "PrescriptionBound", // Fail-Safe default
+        controlLevel: isPharmacy.value ? "PrescriptionBound" : "None",
         maxDispenseQuantity: null,
         warnings: ""
     };
@@ -135,6 +147,7 @@ const CONTROLLED_KEYWORDS = [
 ];
 
 const hasControlledIngredientWarning = computed(() => {
+    if (!isPharmacy.value) return false;
     const ing = (drugDetailForm.value.activeIngredient || "").toLowerCase();
     if (!ing) return false;
     const isKeywordMatch = CONTROLLED_KEYWORDS.some(k => ing.includes(k.toLowerCase()));
@@ -769,8 +782,8 @@ const openEditProduct = async (product) => {
     newCategoryName.value = "";
     showProductDialog.value = true;
 
-    // Load Drug Details if tenant is pharmacy or has prescription features
-    if (isPharmacy.value || posStore.hasFeature('prescriptions')) {
+    // Load Drug Details if tenant is pharmacy
+    if (isPharmacy.value) {
         try {
             const drugData = await pharmacyStore.fetchDrugDetail(product.id);
             if (drugData) {
@@ -881,7 +894,7 @@ const saveProduct = async () => {
     if (!validateUnits()) return;
 
     // Validate Pharmacy ControlLevel & MaxDispenseQuantity
-    const isPharmacyTenant = isPharmacy.value || posStore.hasFeature('prescriptions');
+    const isPharmacyTenant = isPharmacy.value;
     if (isPharmacyTenant && drugDetailForm.value.controlLevel === 'GeneralCeiling') {
         const ceilingVal = Number(drugDetailForm.value.maxDispenseQuantity);
         if (!ceilingVal || ceilingVal <= 0) {
@@ -917,7 +930,7 @@ const saveProduct = async () => {
             savedProduct = await productStore.createProduct({ ...productForm.value });
         }
 
-        // Save Drug Details if tenant has pharmacy / expiration features
+        // Save Drug Details if tenant is pharmacy
         const targetId = editingProduct.value ? editingProduct.value.id : (savedProduct?.id || productStore.products.find(p => p.sku === productForm.value.sku)?.id);
         const hasDrugInfo = drugDetailForm.value.activeIngredient || drugDetailForm.value.dosageForm || drugDetailForm.value.strength || drugDetailForm.value.controlLevel;
         if (targetId && isPharmacyTenant && hasDrugInfo) {
@@ -1184,7 +1197,7 @@ const viewConversions = async (product) => {
         <!-- Product Dialog -->
         <Dialog
             v-model:visible="showProductDialog"
-            :header="editingProduct ? (locale === 'ar' ? 'تعديل بيانات المنتج' : 'Edit Product') : (locale === 'ar' ? 'إضافة منتج جديد' : 'Add New Product')"
+            :header="editingProduct ? productLabels.editProduct : productLabels.addProduct"
             :style="{ width: '560px' }"
             modal
             dismissableMask
@@ -1196,7 +1209,7 @@ const viewConversions = async (product) => {
                     <label class="font-bold text-sm mb-1.5 block flex items-center justify-between">
                         <span class="flex items-center gap-1.5">
                             <ImageIcon :size="15" class="text-primary-500" />
-                            <span>{{ locale === 'ar' ? 'صورة المنتج' : 'Product Image' }}</span>
+                            <span>{{ locale === 'ar' ? `صورة ${productLabels.productLabel}` : `${productLabels.productLabel} Image` }}</span>
                         </span>
                         <span class="text-xs text-surface-400 font-normal">{{ locale === 'ar' ? 'اختياري (JPG, PNG, WebP)' : 'Optional (JPG, PNG, WebP)' }}</span>
                     </label>
@@ -1258,22 +1271,22 @@ const viewConversions = async (product) => {
 
                 <div class="grid grid-cols-2 gap-4">
                     <div class="form-field">
-                        <label class="required">{{ locale === 'ar' ? 'اسم المنتج' : 'Product Name' }}</label>
+                        <label class="required">{{ locale === 'ar' ? `اسم ${productLabels.productLabel}` : `${productLabels.productLabel} Name` }}</label>
                         <InputText
                             v-model="productForm.name"
                             fluid
-                            :placeholder="locale === 'ar' ? 'أدخل اسم المنتج' : 'Enter product name'"
+                            :placeholder="locale === 'ar' ? `أدخل اسم ${productLabels.productLabel}` : `Enter ${productLabels.productLabel.toLowerCase()} name`"
                             @input="onProductNameInput"
                         />
                     </div>
                     <div class="form-field">
                         <div class="flex items-center justify-between">
-                            <label class="required">{{ locale === 'ar' ? 'رمز المنتج (SKU)' : 'Product SKU' }}</label>
+                            <label class="required">{{ locale === 'ar' ? `رمز ${productLabels.productLabel} (SKU)` : `${productLabels.productLabel} SKU` }}</label>
                             <button
                                 type="button"
                                 class="sku-gen-btn cursor-pointer"
                                 @click="regenerateProductSku"
-                                :title="locale === 'ar' ? 'توليد رمز SKU تلقائياً من اسم المنتج' : 'Auto generate SKU from product name'"
+                                :title="locale === 'ar' ? `توليد رمز SKU تلقائياً من اسم ${productLabels.productLabel}` : 'Auto generate SKU from product name'"
                             >
                                 <RefreshCw :size="12" />
                                 <span>{{ locale === 'ar' ? 'توليد تلقائي' : 'Auto Generate' }}</span>
@@ -1314,8 +1327,8 @@ const viewConversions = async (product) => {
                     />
                 </div>
 
-                <!-- Pharmacy Drug Details Form (Shown when tenant has prescriptions/expiration features) -->
-                <div v-if="posStore.hasFeature('prescriptions') || posStore.hasFeature('expirationDates')" class="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 mb-4">
+                <!-- Pharmacy Drug Details Form (Shown only for pharmacy tenants) -->
+                <div v-if="isPharmacy" class="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 mb-4">
                     <div class="flex items-center gap-2 mb-3 text-indigo-700 dark:text-indigo-300 font-bold text-sm">
                         <Pill :size="16" />
                         <span>{{ locale === 'ar' ? 'بيانات الدواء والصيدلة' : 'Medication & Clinical Details' }}</span>
@@ -1466,7 +1479,7 @@ const viewConversions = async (product) => {
                     <div class="units-section-header">
                         <div class="units-section-title">
                             <Layers :size="16" />
-                            <span>{{ locale === 'ar' ? 'وحدات المنتج' : 'Product Units' }}</span>
+                            <span>{{ locale === 'ar' ? `وحدات ${productLabels.productLabel}` : `${productLabels.productLabel} Units` }}</span>
                             <span class="units-hint">{{ locale === 'ar' ? 'يجب أن توجد وحدة أساسية بمعامل 1' : 'A base unit with factor 1 is required' }}</span>
                         </div>
                         <Button :label="locale === 'ar' ? 'إضافة وحدة' : 'Add Unit'" size="small" outlined @click="addUnitLine">
@@ -1541,7 +1554,7 @@ const viewConversions = async (product) => {
             <template #footer>
                 <div class="dialog-footer">
                     <Button :label="$t('common.cancel')" outlined severity="secondary" @click="showProductDialog = false" />
-                    <Button :label="locale === 'ar' ? 'حفظ المنتج' : 'Save Product'" @click="saveProduct" :loading="productStore.loading" :disabled="!productForm.name || productForm.units.length === 0">
+                    <Button :label="locale === 'ar' ? `حفظ ${productLabels.productLabel}` : `Save ${productLabels.productLabel}`" @click="saveProduct" :loading="productStore.loading" :disabled="!productForm.name || productForm.units.length === 0">
                         <template #icon><CheckCircle2 :size="16" /></template>
                     </Button>
                 </div>
@@ -1591,7 +1604,7 @@ const viewConversions = async (product) => {
         <!-- Product Details Dialog -->
         <Dialog
             v-model:visible="showDetailsDialog"
-            header="تفاصيل المنتج"
+            :header="productLabels.productDetails"
             :style="{ width: '520px' }"
             modal
             dismissableMask
@@ -1929,7 +1942,44 @@ const viewConversions = async (product) => {
 }
 
 @media (max-width: 768px) {
-    .products-page { padding: 0.75rem; gap: 1rem; }
+    .products-page { 
+        padding: 0.5rem; 
+        gap: 0.75rem;
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+
+    .products-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem;
+        width: 100%;
+    }
+
+    .header-actions > .p-button,
+    .header-actions > button:not(.help-icon-btn) {
+        flex: 1 1 calc(50% - 0.375rem);
+        min-width: 120px;
+        justify-content: center;
+        font-size: 0.75rem;
+        padding: 0.45rem 0.65rem;
+    }
+
+    .header-actions > .help-icon-btn {
+        flex: 0 0 auto;
+    }
+
+    .products-stats-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.5rem !important;
+    }
 }
 
 /* ─── Header ────────────────────────────────────────────── */
@@ -1984,6 +2034,7 @@ const viewConversions = async (product) => {
 .header-actions {
     display: flex;
     gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
 /* ─── Stats Grid ────────────────────────────────────────── */

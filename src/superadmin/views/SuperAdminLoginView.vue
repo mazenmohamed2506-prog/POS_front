@@ -3,6 +3,7 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSuperAdminAuthStore } from "../stores/superAdminAuthStore";
 import { useToastStore } from "@/stores/base/toastStore";
+import AppLogo from "@/components/common/AppLogo.vue";
 import { Shield, Lock, User, KeyRound, AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff } from "lucide-vue-next";
 
 const route = useRoute();
@@ -58,7 +59,7 @@ const handleLogin = async () => {
             <!-- Header -->
             <div class="login-header">
                 <div class="logo-box">
-                    <Shield class="logo-icon" />
+                    <AppLogo variant="mark" :size="36" theme="dark" />
                 </div>
                 <h1 class="portal-title">بوابة مالك المنصة</h1>
                 <p class="portal-subtitle">Platform Owner Console • Super Admin</p>

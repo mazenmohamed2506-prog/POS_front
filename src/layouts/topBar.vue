@@ -240,11 +240,14 @@ onUnmounted(() => {
 .topbar-container {
     background-color: var(--p-surface-0);
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    padding: 0.5rem 0.75rem;
+    padding: calc(0.45rem + env(safe-area-inset-top, 0px)) 0.75rem 0.45rem 0.75rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
+    max-width: 100vw;
+    width: 100%;
+    overflow: hidden;
 }
 
 :deep(.dark) .topbar-container,
@@ -262,7 +265,7 @@ onUnmounted(() => {
 
 @media screen and (max-width: 640px) {
     .topbar-container {
-        padding: 0.35rem 0.5rem;
+        padding: calc(0.35rem + env(safe-area-inset-top, 0px)) 0.5rem 0.35rem 0.5rem;
     }
     .right-section {
         gap: 0.35rem;

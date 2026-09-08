@@ -12,7 +12,8 @@ import { useToastStore } from "@/stores/base/toastStore";
 import { useOfflineSyncStore } from "@/modules/pos/stores/offlineSyncStore";
 import { getIsOnline } from "@/composables/useNetworkStatus";
 import { addPendingSale, addPendingInventoryChange, deductCachedInventoryStock } from "@/utilities/offlineDb";
-import { generateUUID } from "@/utilities/functions";
+import { generateUUID, isTokenValid } from "@/utilities/functions";
+import { resetBusinessContext } from "@/composables/useBusinessContext";
 import {
     initialProducts,
     initialInventory,
@@ -50,7 +51,10 @@ export const usePosStore = defineStore("pos", () => {
     const pages = ref(JSON.parse(localStorage.getItem("posPages") || "[]")); // Array of authorized paths
     const tenantModules = ref(JSON.parse(localStorage.getItem("posModules") || "null")); // Array of enabled module keys
     const tenantFeatures = ref(JSON.parse(localStorage.getItem("posFeatures") || "null"));
-    const hasValidAccessToken = () => !!localStorage.getItem("accessToken");
+    const hasValidAccessToken = () => {
+        const token = localStorage.getItem("accessToken");
+        return isTokenValid(token);
+    };
     const isAuthenticated = computed(() => !!user.value && hasValidAccessToken());
 
     const hasFeature = (featureName) => {
@@ -191,12 +195,15 @@ export const usePosStore = defineStore("pos", () => {
         }
     }
 
-    // Auto-fetch current shift, settings and accessible branches only when a real session token exists
+    // Auto-fetch current shift, settings and accessible branches only when a real valid session token exists
     if (isAuthenticated.value) {
         shiftStore.fetchCurrentShift();
         fetchAccessibleBranches();
         fetchSettings();
         fetchTenantFeatures();
+    } else if (localStorage.getItem("accessToken")) {
+        // Purge expired or invalid session data immediately to prevent 401 error cascades
+        logout();
     }
 
     // ═══════════════════════════════════════════
@@ -231,6 +238,8 @@ export const usePosStore = defineStore("pos", () => {
             if (data.refreshToken) {
                 localStorage.setItem("refreshToken", data.refreshToken);
             }
+
+            resetBusinessContext();
 
             if (data.storeName || data.tenantName) {
                 settings.value = {
@@ -278,6 +287,7 @@ export const usePosStore = defineStore("pos", () => {
     }
 
     function logout() {
+        resetBusinessContext();
         user.value = null;
         role.value = "";
         pages.value = [];

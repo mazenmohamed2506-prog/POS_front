@@ -17,6 +17,7 @@ import HelpDrawer from "@/components/HelpDrawer.vue";
 import { useToastStore } from "@/stores/base/toastStore";
 import { useBusinessContext } from "@/composables/useBusinessContext";
 import { usePosStore } from "@/modules/pos/stores/posStore";
+import { validateDateRange } from "@/utilities/functions";
 import QZService from "@/utilities/qzService";
 
 const { t, locale } = useI18n();
@@ -47,7 +48,20 @@ const reportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     const params = {
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -1292,10 +1306,9 @@ const inventoryHelpTips = computed(() => {
                                 :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
                                 class="clean-report-datatable"
                             >
-                                <Column field="productName" :header="locale === 'ar' ? 'الصنف / المنتج' : 'Item / Product'" sortable style="min-width: 220px">
+                                <Column field="productName" :header="locale === 'ar' ? 'الصنف / المنتج' : 'Item / Product'" sortable style="width: 30%">
                                     <template #body="{ data }">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-surface-900 dark:text-surface-100 text-sm leading-tight">{{ data.productName }}</span>
@@ -1306,7 +1319,7 @@ const inventoryHelpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="categoryName" :header="$t('products.category')" sortable style="min-width: 120px">
+                                <Column field="categoryName" :header="$t('products.category')" sortable style="width: 15%">
                                     <template #body="{ data }">
                                         <span class="report-category-pill">
                                             {{ data.categoryName || (locale === 'ar' ? 'عام' : 'General') }}
@@ -1314,7 +1327,7 @@ const inventoryHelpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="totalQuantity" :header="locale === 'ar' ? 'الكمية بالرصيد' : 'Stock Quantity'" sortable style="min-width: 130px; text-align: center">
+                                <Column field="totalQuantity" :header="locale === 'ar' ? 'الكمية بالرصيد' : 'Stock Quantity'" sortable style="width: 15%; text-align: center">
                                     <template #body="{ data }">
                                         <span class="font-bold text-surface-900 dark:text-surface-100 text-sm font-mono">
                                             {{ (data.totalQuantity ?? data.quantity ?? 0).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US') }}
@@ -1323,23 +1336,20 @@ const inventoryHelpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="baseCost" :header="$t('purchases.costPrice')" sortable style="min-width: 130px; text-align: end">
+                                <Column field="totalValue" :header="locale === 'ar' ? 'التكلفة والإجمالي' : 'Cost & Total'" sortable style="width: 25%; text-align: end">
                                     <template #body="{ data }">
-                                        <span class="text-sm font-medium text-surface-700 dark:text-surface-300 font-mono">
-                                            {{ formatCurrency(data.baseCost ?? data.costPrice ?? 0) }}
-                                        </span>
+                                        <div class="flex flex-col items-end">
+                                            <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                                                {{ formatCurrency(data.totalValue ?? ((data.totalQuantity ?? data.quantity ?? 0) * (data.baseCost ?? data.costPrice ?? 0))) }}
+                                            </span>
+                                            <span class="text-[11px] text-surface-500 font-mono mt-0.5">
+                                                {{ locale === 'ar' ? 'سعر الوحدة:' : 'Unit:' }} {{ formatCurrency(data.baseCost ?? data.costPrice ?? 0) }}
+                                            </span>
+                                        </div>
                                     </template>
                                 </Column>
 
-                                <Column field="totalValue" :header="$t('purchases.totalAmount')" sortable style="min-width: 140px; text-align: end">
-                                    <template #body="{ data }">
-                                        <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                                            {{ formatCurrency(data.totalValue ?? ((data.totalQuantity ?? data.quantity ?? 0) * (data.baseCost ?? data.costPrice ?? 0))) }}
-                                        </span>
-                                    </template>
-                                </Column>
-
-                                <Column field="stockStatus" :header="$t('common.status')" sortable style="min-width: 110px; text-align: center">
+                                <Column field="stockStatus" :header="$t('common.status')" sortable style="width: 15%; text-align: center">
                                     <template #body="{ data }">
                                         <span class="clean-status-tag" :class="getReportStatusBadgeClass(data.stockStatus || data.status)">
                                             {{ getReportStatusLabel(data.stockStatus || data.status) }}
@@ -1732,20 +1742,33 @@ const inventoryHelpTips = computed(() => {
                             </Column>
 
                             <!-- Actions -->
-                            <Column :header="$t('common.actions')" style="width: 10%; text-align: center">
+                            <Column :header="$t('common.actions')" style="width: 14%; text-align: center">
                                 <template #body="{ data }">
-                                    <Button
-                                        icon="pi pi-eye"
-                                        severity="secondary"
-                                        text
-                                        rounded
-                                        size="small"
-                                        @click="openReceivingLogDetails(data)"
-                                        :title="locale === 'ar' ? 'عرض تفاصيل إشعار الاستلام' : 'View Receiving Voucher'"
-                                        class="cursor-pointer"
-                                    >
-                                        <template #icon><Eye :size="16" class="text-primary-600 dark:text-primary-400" /></template>
-                                    </Button>
+                                    <div class="flex items-center justify-center gap-1">
+                                        <Button
+                                            v-if="data.receivingStatus === 'Rejected'"
+                                            :label="locale === 'ar' ? 'استلام بعد الرفض' : 'Re-Receive'"
+                                            severity="info"
+                                            size="small"
+                                            @click="openConfirmReceiving(data)"
+                                            :title="locale === 'ar' ? 'إعادة فحص واستلام الشحنة المرفوضة' : 'Re-inspect & Receive Rejected Shipment'"
+                                            class="cursor-pointer text-[11px] font-bold"
+                                        >
+                                            <template #icon><CheckCircle2 :size="13" class="me-1" /></template>
+                                        </Button>
+                                        <Button
+                                            icon="pi pi-eye"
+                                            severity="secondary"
+                                            text
+                                            rounded
+                                            size="small"
+                                            @click="openReceivingLogDetails(data)"
+                                            :title="locale === 'ar' ? 'عرض تفاصيل إشعار الاستلام' : 'View Receiving Voucher'"
+                                            class="cursor-pointer"
+                                        >
+                                            <template #icon><Eye :size="16" class="text-primary-600 dark:text-primary-400" /></template>
+                                        </Button>
+                                    </div>
                                 </template>
                             </Column>
                         </DataTable>
@@ -2021,6 +2044,25 @@ const inventoryHelpTips = computed(() => {
                     </div>
                 </div>
 
+                <!-- Financial Status Notice -->
+                <div v-if="purchaseToReceive" class="p-3 rounded-xl text-xs flex items-start gap-2.5"
+                    :class="purchaseToReceive.paidAmount > 0 ? 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'">
+                    <DollarSign :size="18" class="flex-shrink-0 mt-0.5" :class="purchaseToReceive.paidAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'" />
+                    <div>
+                        <div class="font-bold mb-0.5">{{ locale === 'ar' ? 'الموقف المالي للفاتورة:' : 'Financial Status Notice:' }}</div>
+                        <div v-if="purchaseToReceive.paidAmount > 0">
+                            {{ locale === 'ar' 
+                                ? `تم سداد مبلغ (${purchaseToReceive.paidAmount} ج.م) مسبقاً لهذه الشحنة. عند التأكيد، سيتم تصفير المديونية المتبقية وتحويل المبلغ تلقائياً إلى مطالبة استرداد من المورد بقسم المشتريات.` 
+                                : `An advance of (${purchaseToReceive.paidAmount}) was paid. Remaining balance will be zeroed and this amount routed for refund.` }}
+                        </div>
+                        <div v-else>
+                            {{ locale === 'ar' 
+                                ? 'لم يتم دفع أي مبالغ مسبقة لهذه الشحنة، وسيتم إلغاء المديونية المالية بالكامل تلقائياً (0 ج.م متبقي).' 
+                                : 'No payments were made. Financial liabilities will be completely cancelled (0 remaining).' }}
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="text-xs font-bold text-surface-800 dark:text-surface-200 mb-1 block required">
                         {{ locale === 'ar' ? 'سبب الرفض (إلزامي):' : 'Rejection Reason (Required):' }}
@@ -2167,15 +2209,26 @@ const inventoryHelpTips = computed(() => {
 
             <template #footer>
                 <div class="flex items-center justify-between gap-2">
-                    <Button
-                        :label="isPrintingReceivingSlip ? (locale === 'ar' ? 'جاري الطباعة...' : 'Printing...') : (locale === 'ar' ? 'طباعة إشعار الاستلام' : 'Print Receiving Voucher')"
-                        severity="secondary"
-                        outlined
-                        size="small"
-                        @click="printReceivingSlip"
-                    >
-                        <template #icon><Printer :size="15" class="me-1" /></template>
-                    </Button>
+                    <div class="flex items-center gap-2">
+                        <Button
+                            :label="isPrintingReceivingSlip ? (locale === 'ar' ? 'جاري الطباعة...' : 'Printing...') : (locale === 'ar' ? 'طباعة إشعار الاستلام' : 'Print Receiving Voucher')"
+                            severity="secondary"
+                            outlined
+                            size="small"
+                            @click="printReceivingSlip"
+                        >
+                            <template #icon><Printer :size="15" class="me-1" /></template>
+                        </Button>
+                        <Button
+                            v-if="selectedReceivingLog?.receivingStatus === 'Rejected'"
+                            :label="locale === 'ar' ? 'استلام الشحنة (بعد الرفض السابق)' : 'Receive Shipment (After Rejection)'"
+                            severity="info"
+                            size="small"
+                            @click="showReceivingLogDetailDialog = false; openConfirmReceiving(selectedReceivingLog)"
+                        >
+                            <template #icon><CheckCircle2 :size="15" class="me-1" /></template>
+                        </Button>
+                    </div>
                     <Button :label="$t('common.close')" outlined severity="secondary" size="small" @click="showReceivingLogDetailDialog = false" />
                 </div>
             </template>

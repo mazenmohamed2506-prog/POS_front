@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDashboardStore } from "@/modules/analytics/stores/dashboardStore";
 import { usePosStore } from "@/modules/pos/stores/posStore";
+import { validateDateRange } from "@/utilities/functions";
 import {
     LayoutDashboard, DollarSign, ShoppingCart, Package, TrendingUp,
     TrendingDown, AlertTriangle, RotateCcw, CreditCard, Banknote,
@@ -89,11 +90,24 @@ const dateRange = ref({
     endDate: new Date().toISOString().split("T")[0],
 });
 
+watch(() => [dateRange.value.startDate, dateRange.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            dateRange.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            dateRange.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 onMounted(async () => {
     await loadDashboard();
 });
 
 async function loadDashboard() {
+    if (!validateDateRange(dateRange.value.startDate, dateRange.value.endDate)) {
+        return;
+    }
     isRefreshing.value = true;
     try {
         const start = new Date(dateRange.value.startDate).toISOString();
@@ -441,15 +455,14 @@ const formatDate = (dateStr) => {
                 :paginator="dashboardStore.suppliersWithBalances.length > 10"
                 :rows="10"
                 stripedRows
-                responsiveLayout="scroll"
                 class="clean-suppliers-table"
             >
-                <Column field="supplierName" :header="isArabic ? 'المورد' : 'Supplier'" sortable style="min-width: 200px">
+                <Column field="supplierName" :header="isArabic ? 'المورد' : 'Supplier'" sortable style="width: 55%">
                     <template #body="{ data }">
                         <span class="font-bold text-surface-800 dark:text-surface-100">{{ data.supplierName || data.name }}</span>
                     </template>
                 </Column>
-                <Column field="outstandingBalance" :header="isArabic ? 'الرصيد المعلق' : 'Outstanding Balance'" sortable style="min-width: 150px; text-align: end">
+                <Column field="outstandingBalance" :header="isArabic ? 'الرصيد المعلق' : 'Outstanding Balance'" sortable style="width: 45%; text-align: end">
                     <template #body="{ data }">
                         <span class="font-bold text-red-500">
                             {{ formatCurrency(data.outstandingBalance || data.balance) }}

@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import axios from "axios";
+import AppLogo from "@/components/common/AppLogo.vue";
 import {
     ShoppingBag,
     User,
@@ -186,11 +187,11 @@ onMounted(() => {
                 <div class="hero-icon-wrap">
                     <div class="hero-icon-ring"></div>
                     <div class="hero-icon-bg">
-                        <ShoppingBag :size="44" />
+                        <AppLogo variant="mark" :size="52" theme="dark" />
                     </div>
                 </div>
                 <h1 class="hero-title">{{ $t('common.appName') }}</h1>
-                <p class="hero-desc">{{ $t('auth.loginSubtitle') }}</p>
+                <p class="hero-desc">{{ $t('common.brandSubtitle') }}</p>
 
                 <!-- Feature pills -->
                 <div class="hero-features">
@@ -223,7 +224,7 @@ onMounted(() => {
                 <!-- Mobile logo (hidden on desktop) -->
                 <div class="mobile-logo">
                     <div class="mobile-logo-icon">
-                        <ShoppingBag :size="28" />
+                        <AppLogo variant="mark" :size="28" theme="dark" />
                     </div>
                     <span class="mobile-logo-text">{{ $t('common.appName') }}</span>
                 </div>

@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed, nextTick } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDamageStore } from "@/modules/inventory/stores/damageStore";
 import { useInventoryStore } from "@/modules/inventory/stores/inventoryStore";
+import { validateDateRange } from "@/utilities/functions";
 import { useProductStore } from "@/modules/catalog/stores/productStore";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
@@ -37,6 +38,16 @@ const damageForm = ref({
 const reportForm = ref({
     startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
     endDate: new Date().toISOString().split('T')[0]
+});
+
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
 });
 
 onMounted(async () => {
@@ -104,6 +115,9 @@ const submitDamage = async () => {
 };
 
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchDamagesReport({
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -112,6 +126,7 @@ const generateReport = () => {
 
 // ── Damages Report Helpers ──
 const isPrintingReport = ref(false);
+const expandedReportRows = ref([]);
 const reportSearchQuery = ref("");
 
 const reportItems = computed(() => {
@@ -440,68 +455,69 @@ const helpTips = computed(() => {
                                 :rows="isPrintingReport ? 999999 : 10"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
+                                v-model:expandedRows="expandedReportRows"
+                                dataKey="id"
                             >
-                                <Column field="damageDate" :header="locale === 'ar' ? 'التاريخ' : 'Date'" sortable style="min-width: 130px">
-                                    <template #body="{ data }">
-                                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-400 font-mono">{{ formatDate(data.damageDate) }}</span>
-                                    </template>
-                                </Column>
+                                <Column expander style="width: 3rem" />
 
-                                <Column field="productSku" :header="locale === 'ar' ? 'كود المنتج (SKU)' : 'Product SKU'" sortable style="min-width: 130px">
-                                    <template #body="{ data }">
-                                        <span class="font-mono text-xs font-bold text-surface-600 dark:text-surface-400">{{ data.productSku || '—' }}</span>
-                                    </template>
-                                </Column>
-
-                                <Column field="productName" :header="locale === 'ar' ? 'اسم المنتج' : 'Product Name'" sortable style="min-width: 180px">
+                                <Column field="productName" :header="locale === 'ar' ? 'المنتج و SKU' : 'Product & SKU'" sortable style="width: 35%">
                                     <template #body="{ data }">
                                         <div class="flex items-center gap-2">
-                                            <Package :size="16" class="text-surface-400" />
-                                            <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">{{ data.productName || (locale === 'ar' ? 'منتج غير محدد' : 'Unknown Product') }}</span>
+                                            <Package :size="16" class="text-surface-400 flex-shrink-0" />
+                                            <div class="flex flex-col">
+                                                <span class="font-bold text-surface-900 dark:text-surface-100 text-sm">{{ data.productName || (locale === 'ar' ? 'منتج غير محدد' : 'Unknown Product') }}</span>
+                                                <span class="font-mono text-[11px] text-surface-500 mt-0.5">{{ data.productSku || '—' }}</span>
+                                            </div>
                                         </div>
                                     </template>
                                 </Column>
 
-                                <Column field="quantity" :header="locale === 'ar' ? 'الكمية الهالكة' : 'Damaged Qty'" sortable style="min-width: 100px">
+                                <Column field="quantity" :header="locale === 'ar' ? 'الكمية والخسارة' : 'Qty & Loss'" sortable style="width: 28%">
                                     <template #body="{ data }">
-                                        <span class="font-bold text-red-600 text-base font-mono">{{ data.quantity }}</span>
+                                        <div class="flex flex-col">
+                                            <span class="font-extrabold text-rose-600 dark:text-rose-400 text-sm font-mono">
+                                                {{ formatCurrency(data.totalLoss || data.totalCost || ((data.quantity || 0) * (data.costPerUnit || data.costPrice || 0))) }}
+                                            </span>
+                                            <span class="text-[11px] text-surface-600 dark:text-surface-400 mt-0.5 font-mono">
+                                                {{ locale === 'ar' ? 'الكمية:' : 'Qty:' }} <strong>{{ data.quantity }}</strong>
+                                                ({{ locale === 'ar' ? 'تكلفة:' : 'Cost:' }} {{ formatCurrency(data.costPerUnit || data.costPrice) }})
+                                            </span>
+                                        </div>
                                     </template>
                                 </Column>
 
-                                <Column field="costPerUnit" :header="locale === 'ar' ? 'تكلفة القطعة' : 'Unit Cost'" sortable style="min-width: 110px">
+                                <Column field="reason" :header="locale === 'ar' ? 'السبب' : 'Reason'" sortable style="width: 17%">
                                     <template #body="{ data }">
-                                        <span class="font-medium text-surface-700 dark:text-surface-300 font-mono">{{ formatCurrency(data.costPerUnit || data.costPrice) }}</span>
-                                    </template>
-                                </Column>
-
-                                <Column field="totalLoss" :header="locale === 'ar' ? 'إجمالي الخسارة' : 'Total Loss'" sortable style="min-width: 130px">
-                                    <template #body="{ data }">
-                                        <span class="font-extrabold text-rose-600 dark:text-rose-400 text-base font-mono">
-                                            {{ formatCurrency(data.totalLoss || data.totalCost || ((data.quantity || 0) * (data.costPerUnit || data.costPrice || 0))) }}
-                                        </span>
-                                    </template>
-                                </Column>
-
-                                <Column field="reason" :header="locale === 'ar' ? 'السبب' : 'Reason'" sortable style="min-width: 130px">
-                                    <template #body="{ data }">
-                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
                                             {{ getReasonLabel(data.reason || data.damageReason) }}
                                         </span>
                                     </template>
                                 </Column>
 
-                                <Column field="notes" :header="locale === 'ar' ? 'ملاحظات' : 'Notes'" style="min-width: 160px">
+                                <Column field="damageDate" :header="locale === 'ar' ? 'التاريخ والمسؤول' : 'Date & User'" sortable style="width: 17%">
                                     <template #body="{ data }">
-                                        <span class="text-xs text-surface-500">{{ data.notes || '—' }}</span>
+                                        <div class="flex flex-col">
+                                            <span class="text-xs font-bold text-surface-800 dark:text-surface-200 font-mono">{{ formatDate(data.damageDate) }}</span>
+                                            <span class="text-[11px] text-surface-500 mt-0.5">{{ data.createdBy || '—' }}</span>
+                                        </div>
                                     </template>
                                 </Column>
 
-                                <Column field="createdBy" :header="locale === 'ar' ? 'بواسطة' : 'Created By'" style="min-width: 110px">
-                                    <template #body="{ data }">
-                                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">{{ data.createdBy || '—' }}</span>
-                                    </template>
-                                </Column>
+                                <template #expansion="{ data }">
+                                    <div class="report-row-details">
+                                        <div class="detail-item" v-if="data.notes">
+                                            <span class="detail-label">{{ locale === 'ar' ? 'ملاحظات:' : 'Notes:' }}</span>
+                                            <span class="detail-value">{{ data.notes }}</span>
+                                        </div>
+                                        <div class="detail-item" v-if="data.batchNumber">
+                                            <span class="detail-label">{{ locale === 'ar' ? 'رقم التشغيلة:' : 'Batch:' }}</span>
+                                            <span class="detail-value font-mono">{{ data.batchNumber }}</span>
+                                        </div>
+                                        <div class="detail-item" v-if="!data.notes && !data.batchNumber">
+                                            <span class="detail-value text-surface-400">{{ locale === 'ar' ? 'لا توجد تفاصيل إضافية' : 'No additional details' }}</span>
+                                        </div>
+                                    </div>
+                                </template>
                             </DataTable>
                         </div>
                     </div>
@@ -663,6 +679,41 @@ const helpTips = computed(() => {
 /* Print Styles */
 .print-official-header {
     display: none;
+}
+
+/* Report Row Expansion Details */
+.report-row-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--p-surface-50);
+    border-radius: 0.5rem;
+    margin: 0.25rem 0;
+}
+.dark .report-row-details {
+    background: var(--p-surface-950);
+}
+.report-row-details .detail-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+.report-row-details .detail-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--p-surface-600);
+    white-space: nowrap;
+}
+.dark .report-row-details .detail-label {
+    color: var(--p-surface-400);
+}
+.report-row-details .detail-value {
+    font-size: 0.8rem;
+    color: var(--p-surface-800);
+}
+.dark .report-row-details .detail-value {
+    color: var(--p-surface-200);
 }
 
 @media print {

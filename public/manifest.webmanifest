@@ -1,11 +1,11 @@
 {
-    "name": "نظام نقطة البيع",
-    "short_name": "POS",
-    "description": "نظام نقطة البيع - POS System",
+    "name": "شغال - Shaghal POS",
+    "short_name": "شغال",
+    "description": "منصة شغال لإدارة نقاط البيع والمتاجر - Shaghal POS System",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#18181b",
-    "theme_color": "#18181b",
+    "background_color": "#101828",
+    "theme_color": "#101828",
     "dir": "rtl",
     "lang": "ar",
     "icons": [

@@ -72,7 +72,6 @@
         stripedRows
         paginator
         :rows="10"
-        responsiveLayout="scroll"
         class="p-datatable-sm"
       >
         <template #empty>

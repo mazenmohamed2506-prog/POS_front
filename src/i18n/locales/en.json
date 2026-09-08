@@ -1,6 +1,8 @@
 {
   "common": {
-    "appName": "Point of Sale System",
+    "appName": "Shaghal",
+    "brandName": "Shaghal",
+    "brandSubtitle": "Store Management & Point of Sale",
     "save": "Save",
     "saved": "Saved successfully",
     "cancel": "Cancel",

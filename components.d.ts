@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AppLogo: typeof import('./src/components/common/AppLogo.vue')['default']
     AutoComplete: typeof import('./src/volt/AutoComplete.vue')['default']
     Breadcrumb: typeof import('./src/components/Breadcrumb.vue')['default']
     Button: typeof import('./src/volt/Button.vue')['default']

@@ -15,16 +15,36 @@
     </div>
 </template>
 <script setup>
+import { watch, onMounted } from "vue";
 import { useBaseStore } from "@/stores/base/baseStore";
+import { validateDateRange } from "@/utilities/functions";
+
 const baseStore = useBaseStore();
 const dateRange = defineModel("dateRange");
-watch(baseStore.dateRange, (newDateRange) => {
-    dateRange.value = newDateRange;
-});
+
+watch(
+    () => [baseStore.dateRange.fromDate, baseStore.dateRange.toDate],
+    ([from, to], [oldFrom, oldTo]) => {
+        if (from && to && !validateDateRange(from, to)) {
+            if (from !== oldFrom) {
+                baseStore.dateRange.fromDate = oldFrom || to;
+            } else if (to !== oldTo) {
+                baseStore.dateRange.toDate = oldTo || from;
+            }
+            return;
+        }
+        dateRange.value = baseStore.dateRange;
+    }
+);
+
 const emit = defineEmits(["dateRangeChange"]);
 const dateRangeChange = () => {
+    if (!validateDateRange(baseStore.dateRange.fromDate, baseStore.dateRange.toDate)) {
+        return;
+    }
     emit("dateRangeChange", baseStore.dateRange);
 };
+
 onMounted(() => {
     dateRange.value = baseStore.dateRange;
 });

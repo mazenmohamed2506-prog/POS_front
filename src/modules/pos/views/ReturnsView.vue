@@ -144,13 +144,43 @@ const summaryStats = computed(() => {
 });
 
 // ── Details & Stock Action Dialog ──
+const resolveItemProductId = (item) => {
+    if (item.productId && item.productId > 0) return item.productId;
+    // Fallback: match by product name in inventoryStore
+    const cleanName = (item.name || item.productName || "").trim().toLowerCase();
+    if (cleanName && inventoryStore.inventory) {
+        const found = inventoryStore.inventory.find(b =>
+            (b.productName && b.productName.trim().toLowerCase() === cleanName) ||
+            (b.name && b.name.trim().toLowerCase() === cleanName)
+        );
+        if (found && found.productId) return found.productId;
+    }
+    // Fallback: match in posStore.products
+    if (cleanName && posStore.products) {
+        const pFound = posStore.products.find(p => p.name && p.name.trim().toLowerCase() === cleanName);
+        if (pFound && pFound.id) return pFound.id;
+    }
+    return item.productId || item.productUnitId || null;
+};
+
+const getItemBatches = (item) => {
+    const pId = resolveItemProductId(item);
+    if (!pId) return [];
+    return (inventoryStore.inventory || []).filter(b => b.productId === pId);
+};
+
 const openDetails = (order) => {
     selectedReturnOrder.value = order;
     const initialActions = {};
     (order.items || []).forEach(item => {
         if ((item.returnedQuantity || 0) > 0) {
+            const pId = resolveItemProductId(item);
             initialActions[item.id] = {
                 action: 'shelf',
+                productId: pId,
+                selectedBatchId: item.batchId || null,
+                selectedBatchNumber: item.batchNumber || '',
+                targetBatchNumber: item.batchNumber || '',
                 damageReason: 'تالف / مكسور',
                 customDamageReason: '',
                 isApplied: false,
@@ -168,22 +198,39 @@ const applyItemStockAction = async (item) => {
 
     state.loading = true;
     try {
-        const prodId = item.productId || item.productUnitId || item.id;
+        const prodId = resolveItemProductId(item);
+        if (!prodId) {
+            toastStore.addErrorToast(`تعذر تحديد كود المنتج للصنف "${item.name}"`);
+            return;
+        }
         const qty = Number(item.returnedQuantity || 0);
 
         if (state.action === 'warehouse') {
-            await inventoryStore.transferStock(prodId, qty, 'StoreShelf', 'BackWarehouse');
-            toastStore.addSuccessToast(`تم نقل ${qty} قطعة من "${item.name}" إلى المستودع الخلفي بنجاح`);
+            await inventoryStore.transferStock(prodId, qty, 'StoreShelf', 'BackWarehouse', state.selectedBatchId || null);
+            const batchInfo = state.selectedBatchId
+                ? ` (تم التوجيه للتشغيلة المحددة)`
+                : (item.batchNumber ? ` (تشغيلة: ${item.batchNumber})` : '');
+            toastStore.addSuccessToast(`تم نقل ${qty} قطعة من "${item.name}" إلى المستودع الخلفي بنجاح${batchInfo}`);
             state.isApplied = true;
+            await Promise.all([
+                inventoryStore.fetchInventory(),
+                posStore.fetchOrders()
+            ]);
         } else if (state.action === 'damaged') {
             const reason = state.damageReason === 'سبب آخر' ? (state.customDamageReason?.trim() || 'تالف مرتجع') : state.damageReason;
             await damageStore.addDamage({
                 productId: prodId,
                 quantity: qty,
                 damageReason: reason,
-                notes: `إعدام مرتجع فاتورة رقم ${selectedReturnOrder.value.orderNumber}`
+                notes: `إعدام مرتجع فاتورة رقم ${selectedReturnOrder.value.orderNumber}${item.batchNumber ? ' - تشغيلة ' + item.batchNumber : ''}`,
+                inventoryStockId: state.selectedBatchId || item.batchId || null
             });
+            toastStore.addSuccessToast(`تم ترحيل ${qty} قطعة من "${item.name}" إلى سجل التوالف بنجاح`);
             state.isApplied = true;
+            await Promise.all([
+                inventoryStore.fetchInventory(),
+                posStore.fetchOrders()
+            ]);
         } else {
             toastStore.addInfoToast(`الصنف "${item.name}" محفوظ على الرف للبيع المباشر`);
             state.isApplied = true;
@@ -235,18 +282,86 @@ const returnsHelpSections = computed(() => {
     const isAr = locale.value === 'ar';
     return [
         {
-            title: isAr ? 'معالجة وتوجيه المرتجعات' : 'Returns Processing & Stock Routing',
-            icon: RotateCcw,
+            title: isAr ? 'خيارات وأماكن توجيه المخزون (أين تذهب البضاعة المرتجعة؟)' : 'Stock Routing Destinations (Where Do Returned Items Go?)',
+            icon: ArrowRightLeft,
             color: 'rgba(245, 158, 11, 0.12)',
             iconColor: '#f59e0b',
             steps: [
                 {
-                    title: isAr ? 'تحديد وجهة المخزون' : 'Stock Destination Routing',
-                    desc: isAr ? 'اختر إعادة الصنف إلى (رف البيع) أو (المستودع الخلفي) أو تحويله إلى (توالف / إعدام صيدلاني).' : 'Choose restocking back to (Store Shelf), (Warehouse), or route to (Damages / Disposal).'
+                    title: isAr ? '🏪 خيار الرف (Store Shelf) — إعادة للبيع الفوري' : '🏪 Store Shelf — Instant Resale Ready',
+                    desc: isAr
+                        ? 'مفتوح ومتاح لك مثلاً إذا أخذ العميل الصنف بالخطأ وتراجع فوراً أثناء الشراء، أو إذا كانت السلعة بحالتها السليمة والجديدة تماماً دون أي فتح أو عيب وصالحة للبيع المباشر دون الحاجة لنقلها للمستودع. عند اختياره، يظل الصنف فوراً في رصيد رف البيع ويكون متاحاً للكاشير لبيعه للعملاء التاليين في نفس اللحظة.'
+                        : 'Ideal when a customer picked an item by mistake and returned it immediately, or whenever an item is unopened and in pristine condition. It stays on the active store shelf ready for the cashier to sell immediately.'
                 },
                 {
-                    title: isAr ? 'سند استرجاع المبيعات المعتمد' : 'Official Sales Return Voucher',
-                    desc: isAr ? 'توليد وطباعة سند إرجاع معتمد يحتوي على بيانات الأصناف، الباتش، والمبالغ المستردة.' : 'Generate and print an official return voucher with batch, item, and refund details.'
+                    title: isAr ? '📦 خيار المستودع (Warehouse) — حفظ بالمخزن الخلفي' : '📦 Back Warehouse — Storage & Restocking',
+                    desc: isAr
+                        ? 'يُستخدم إذا خلاص مش عايزين نرجعها الرف فوراً (مثلاً: رصيد الرف مكتمل، أو صنف يحتاج فرزاً وتخزيناً بالمخزن الرئيسي، أو كميات فائضة لحفظها، أو لعزل البضاعة بغرض إعادتها لاحقاً للمورد). يقوم النظام تلقائياً بنقل الرصيد من صالة العرض إلى المستودع الخلفي بنقرة زر.'
+                        : 'Use when you do not want to keep the product on the shelf right away (e.g. shelf is fully stocked, excess quantity, requires inspection, or held to return to supplier). The system automatically transfers stock from the shelf to the back warehouse.'
+                },
+                {
+                    title: isAr ? '🗑️ خيار تالف / إعدام (Damaged / Disposal) — إثبات الهالك' : '🗑️ Damaged / Disposal — Scrap & Shrinkage',
+                    desc: isAr
+                        ? 'يُختار إذا كانت السلعة تالفة، مكسورة، بها عيب مصنعي، عبوتها مفتوحة أو متضررة، أو دواءً منتهي الصلاحية أو فسد بسوء التخزين. عند اختياره لا يعود الصنف نهائياً إلى المخزون القابل للبيع، بل يتم ترحيله تلقائياً إلى سجل التوالف لحساب خسارته وإثبات الهالك محاسبياً.'
+                        : 'Select if the product is broken, unsealed, defective, or expired. It will NOT return to salable inventory; instead, it is logged into the Damages system to properly account for inventory shrinkage and financial loss.'
+                }
+            ]
+        },
+        {
+            title: isAr ? 'خطوات ودورة حياة عملية المرتجع بالنظام' : 'Returns Step-by-Step Lifecycle & Workflow',
+            icon: RotateCcw,
+            color: 'rgba(59, 130, 246, 0.12)',
+            iconColor: '#3b82f6',
+            steps: [
+                {
+                    title: isAr ? '1. فتح الفاتورة وتحديد بنود المرتجع' : '1. Open Invoice & Specify Quantities',
+                    desc: isAr
+                        ? 'يتم البحث عن الفاتورة الأصلية برقمها أو عبر سجل المبيعات، وتحديد الكميات المراد إرجاعها بدقة؛ يدعم النظام الإرجاع الجزئي (إرجاع بعض الأصناف أو جزء من الكمية) أو الإرجاع الكلي للفاتورة.'
+                        : 'Locate the original sale by invoice number, then select the items and quantities to refund. The system fully supports both partial and full returns.'
+                },
+                {
+                    title: isAr ? '2. معاينة السلعة وتحديد الوجهة (رف / مستودع / تالف)' : '2. Physical Inspection & Destination Choice',
+                    desc: isAr
+                        ? 'يقوم المسؤول بمعاينة الصنف: إن كان سليماً أُخذ بالخطأ يوجه لـ (الرف)، وإن رغب في تخزينه يوجه لـ (المستودع)، وإن كان معيباً يوجه لـ (تالف/إعدام).'
+                        : 'Inspect the item condition: route intact goods to the shelf, excess storage to warehouse, and defective items to damages.'
+                },
+                {
+                    title: isAr ? '3. النقر على «تطبيق التوجيه» لتحديث المخزون' : '3. Click "Apply Routing" to Update Stock',
+                    desc: isAr
+                        ? 'من خلال الضغط على زر «إدارة» في جدول المرتجعات، تظهر تفاصيل كل صنف مسترجع؛ اختر الوجهة ثم انقر «تطبيق التوجيه» ليتم ضبط وتحديث المخزون آلياً دون أخطاء جردية.'
+                        : 'In the return order details, choose the target destination for each line item and click "Apply Routing" to execute inventory transfers.'
+                },
+                {
+                    title: isAr ? '4. رد المبلغ المالي وطباعة سند الإرجاع' : '4. Financial Refund & Voucher Printing',
+                    desc: isAr
+                        ? 'يتم رد القيمة المالية المستحقة للعميل (نقداً، بطاقة، أو رصيد) استناداً إلى صافي السعر بعد الخصم، مع طباعة «سند استرجاع مبيعات» معتمد لتسوية درج الكاشير محاسبياً.'
+                        : 'Refund the customer per the payment method and print an official Sales Return Voucher to balance cashier drawer cash.'
+                }
+            ]
+        },
+        {
+            title: isAr ? 'ضوابط خاصة وإرشادات السلامة والرقابة' : 'Quality, Regulatory & Safety Guidelines',
+            icon: AlertCircle,
+            color: 'rgba(16, 185, 129, 0.12)',
+            iconColor: '#10b981',
+            steps: [
+                {
+                    title: isAr ? 'الضوابط الدوائية والصيدلانية (الأدوية وسلسلة التبريد)' : 'Pharmacy Standards & Cold Chain',
+                    desc: isAr
+                        ? 'في الأنشطة الصيدلانية، يتم فحص رقم التشغيلة (Batch) وتاريخ الصلاحية. الأدوية المبردة (أنسولين، قطرات، لقاحات) التي خرجت من الصيدلية وتغيرت حرارتها يجب توجيهها فوراً لـ (تالف/إعدام) لحماية أرواح المرضى.'
+                        : 'In pharmacies, inspect batch numbers and expiry. Cold-chain medications (insulin, refrigerated drops) that left the pharmacy must be routed to disposal if cooling was interrupted.'
+                },
+                {
+                    title: isAr ? 'منع تكرار الإرجاع وضبط الكميات المتبقية' : 'Over-Return Prevention & Audit Trail',
+                    desc: isAr
+                        ? 'يقوم النظام بحساب الكميات المتبقية والمسترجعة لكل بند لمنع تكرار الإرجاع أكثر من الكمية المباعة الأصلية، مع تسجيل اسم الكاشير وتاريخ ووقت العملية.'
+                        : 'The system strictly tracks remaining returnable quantities to prevent exceeding original sales quantities, logging cashier identity and timestamps.'
+                },
+                {
+                    title: isAr ? 'المطابقة اليومية والتقارير المالية (CSV)' : 'Daily Reconciliation & CSV Audit',
+                    desc: isAr
+                        ? 'تخصم مبالغ المرتجعات تلقائياً من إجمالي الدرج النقدي اليومي لنهاية الوردية، ويمكنك في أي وقت تنزيل تقرير كامل بصيغة CSV لمراجعة المرتجعات وتدقيقها محاسبياً.'
+                        : 'Refunds deduct from cash drawer totals. You can export complete CSV audit files at any time for accounting reconciliation.'
                 }
             ]
         }
@@ -255,11 +370,17 @@ const returnsHelpSections = computed(() => {
 
 const returnsHelpTips = computed(() => {
     return locale.value === 'ar' ? [
-        'تنعكس المرتجعات فوراً على رصيد المخزون في الرف أو المستودع بحسب التوجيه المختار.',
-        'يمكنك استخراج تقرير دوري بكافة المرتجعات وتحليلاتها عبر زر تصدير CSV.'
+        'أخذ الصنف بالخطأ؟ إذا أرجع العميل المنتج فوراً وهو بحالته السليمة والمغلقة، اختر «🏪 الرف» ليعود فوراً لمخزون البيع المباشر للكاشير.',
+        'المستودع الخلفي: خيار ممتاز عندما يكون رف العرض ممتلئاً، أو إذا كنت لا تريد إبقاء الصنف على الرف، أو لعزل البضاعة بغرض إعادتها للمورد.',
+        'لا تساوم في التالف: إذا لاحظت كسراً، عيباً مصنعياً، أو عبوة مفتوحة، اختر «🗑️ تالف» حتى لا تباع لعميل آخر بالخطأ وتثبت الخسارة بالنظام.',
+        'طباعة سند الاسترجاع: احرص دائماً على طباعة سند الإرجاع ووضع نسخة في درج النقدية لتبرير نقص المبلغ المسترد عند إغلاق اليومية (Z-Report).',
+        'التصدير المحاسبي: يتيح لك زر «تصدير CSV» تصدير كافة عمليات المرتجعات وتفاصيل الأصناف والمبالغ بنقرة زر لمطابقتها في برنامج الحسابات.'
     ] : [
-        'Returns instantly adjust shelf or warehouse inventory based on your routing choice.',
-        'Export CSV reports anytime for periodic refund audits and accounting records.'
+        'Mistaken purchase? If a customer returns an intact, sealed product right away, select "🏪 Store Shelf" for instant resale availability.',
+        'Back Warehouse: Perfect when the sales shelf is already full, or if you prefer to hold the item in storage or return it to the vendor.',
+        'Never compromise on damaged goods: Broken, expired, or opened products must be routed to "🗑️ Damaged" to log shrinkage properly.',
+        'Print return vouchers: Always print the return voucher and keep a signed copy in the cash drawer to balance daily drawer closing.',
+        'CSV Export: Download detailed sales return spreadsheets anytime for audits and financial reconciliations with a single click.'
     ];
 });
 </script>
@@ -540,6 +661,53 @@ const returnsHelpTips = computed(() => {
                     </div>
                 </div>
 
+                <!-- Stock Destination Guidance Banner -->
+                <div class="routing-guide-banner">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="font-bold text-xs flex items-center gap-1.5 text-surface-700 dark:text-surface-200">
+                            <Info :size="15" class="text-amber-500 flex-shrink-0" />
+                            <span>{{ locale === 'ar' ? 'دليل توجيه المخزون السريع (أين توجه البضاعة المسترجعة؟):' : 'Quick Stock Routing Guide (Where To Send Returned Stock):' }}</span>
+                        </span>
+                        <button
+                            type="button"
+                            class="text-xs text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1 font-bold cursor-pointer transition-colors"
+                            @click="showHelp = true"
+                        >
+                            <HelpCircle :size="13" />
+                            <span>{{ locale === 'ar' ? 'عرض الشرح والتعليمات الكاملة' : 'View Full Guide' }}</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div class="routing-guide-card guide-shelf">
+                            <div class="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400 mb-1">
+                                <Store :size="13" />
+                                <span>{{ locale === 'ar' ? '🏪 الرف (للبيع الفوري)' : '🏪 Shelf (Immediate Resale)' }}</span>
+                            </div>
+                            <p class="text-surface-600 dark:text-surface-400 text-[11px] leading-relaxed m-0">
+                                {{ locale === 'ar' ? 'مفتوح لك مثلاً لو العميل أخذ الصنف بالخطأ وأرجعه فوراً سليم، ليعود للرف مباشرة للبيع.' : 'Taken by mistake or in mint condition; goes right back to sales shelf for resale.' }}
+                            </p>
+                        </div>
+                        <div class="routing-guide-card guide-wh">
+                            <div class="flex items-center gap-1.5 font-bold text-blue-700 dark:text-blue-400 mb-1">
+                                <Archive :size="13" />
+                                <span>{{ locale === 'ar' ? '📦 المستودع (المخزن)' : '📦 Warehouse (Storage)' }}</span>
+                            </div>
+                            <p class="text-surface-600 dark:text-surface-400 text-[11px] leading-relaxed m-0">
+                                {{ locale === 'ar' ? 'لو خلاص مش عايزين نرجعها الرف، أو الرف ممتلئ، أو لحفظها بالمخزن أو إعادتها للمورد.' : 'Excess stock, shelf is full, or held in back warehouse to return to supplier.' }}
+                            </p>
+                        </div>
+                        <div class="routing-guide-card guide-damage">
+                            <div class="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-400 mb-1">
+                                <Trash2 :size="13" />
+                                <span>{{ locale === 'ar' ? '🗑️ تالف (إعدام وهالك)' : '🗑️ Damaged (Scrap)' }}</span>
+                            </div>
+                            <p class="text-surface-600 dark:text-surface-400 text-[11px] leading-relaxed m-0">
+                                {{ locale === 'ar' ? 'لو السلعة تالفة أو مكسورة أو منتهية الصلاحية؛ تسجل في التوالف ولا تعود للبيع.' : 'Broken, opened, defective, or expired; logged as shrinkage, not for sale.' }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Returned Items List & Actions -->
                 <div class="items-section-wrap">
                     <div class="detail-section-title">
@@ -570,52 +738,125 @@ const returnsHelpTips = computed(() => {
                                 </span>
                             </div>
 
-                            <!-- Disposition Destination Selector -->
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-100 dark:border-surface-800" v-if="actionStates[item.id]">
-                                <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">{{ locale === 'ar' ? 'وجهة الصنف:' : 'Item Destination:' }}</span>
-                                    <button
-                                        type="button"
-                                        class="action-pill-btn cursor-pointer"
-                                        :class="actionStates[item.id].action === 'shelf' ? 'active-shelf' : ''"
-                                        @click="actionStates[item.id].action = 'shelf'"
+                            <!-- Disposition Destination Selector & Explanation -->
+                            <div class="flex flex-col gap-2 pt-2 border-t border-surface-100 dark:border-surface-800" v-if="actionStates[item.id]">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">{{ locale === 'ar' ? 'وجهة الصنف:' : 'Item Destination:' }}</span>
+                                        <button
+                                            type="button"
+                                            class="action-pill-btn cursor-pointer"
+                                            :class="actionStates[item.id].action === 'shelf' ? 'active-shelf' : ''"
+                                            @click="actionStates[item.id].action = 'shelf'"
+                                        >
+                                            <Store :size="13" />
+                                            <span>{{ locale === 'ar' ? '🏪 الرف (للبيع)' : '🏪 Store Shelf' }}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="action-pill-btn cursor-pointer"
+                                            :class="actionStates[item.id].action === 'warehouse' ? 'active-wh' : ''"
+                                            @click="actionStates[item.id].action = 'warehouse'"
+                                        >
+                                            <Archive :size="13" />
+                                            <span>{{ locale === 'ar' ? '📦 المستودع' : '📦 Warehouse' }}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="action-pill-btn cursor-pointer"
+                                            :class="actionStates[item.id].action === 'damaged' ? 'active-damage' : ''"
+                                            @click="actionStates[item.id].action = 'damaged'"
+                                        >
+                                            <Trash2 :size="13" />
+                                            <span>{{ isPharmacy ? (locale === 'ar' ? '🗑️ إعدام دوائي (تالف)' : '🗑️ Pharma Disposal') : (locale === 'ar' ? '🗑️ تالف (إعدام)' : '🗑️ Damaged / Discard') }}</span>
+                                        </button>
+                                    </div>
+
+                                    <Button
+                                        size="small"
+                                        :label="actionStates[item.id].isApplied ? (locale === 'ar' ? 'تم التوجيه بنجاح' : 'Routed Successfully') : (locale === 'ar' ? 'تطبيق التوجيه' : 'Apply Routing')"
+                                        :severity="actionStates[item.id].isApplied ? 'success' : 'primary'"
+                                        :loading="actionStates[item.id].loading"
+                                        :disabled="actionStates[item.id].isApplied"
+                                        @click="applyItemStockAction(item)"
                                     >
-                                        <Store :size="13" />
-                                        <span>{{ locale === 'ar' ? '🏪 الرف (للبيع)' : '🏪 Store Shelf' }}</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="action-pill-btn cursor-pointer"
-                                        :class="actionStates[item.id].action === 'warehouse' ? 'active-wh' : ''"
-                                        @click="actionStates[item.id].action = 'warehouse'"
-                                    >
-                                        <Archive :size="13" />
-                                        <span>{{ locale === 'ar' ? '📦 المستودع' : '📦 Warehouse' }}</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="action-pill-btn cursor-pointer"
-                                        :class="actionStates[item.id].action === 'damaged' ? 'active-damage' : ''"
-                                        @click="actionStates[item.id].action = 'damaged'"
-                                    >
-                                        <Trash2 :size="13" />
-                                        <span>{{ isPharmacy ? (locale === 'ar' ? '🗑️ إعدام دوائي (تالف)' : '🗑️ Pharma Disposal') : (locale === 'ar' ? '🗑️ تالف (إعدام)' : '🗑️ Damaged / Discard') }}</span>
-                                    </button>
+                                        <template #icon>
+                                            <CheckCircle2 v-if="actionStates[item.id].isApplied" :size="14" class="me-1" />
+                                            <ArrowRightLeft v-else :size="14" class="me-1" />
+                                        </template>
+                                    </Button>
                                 </div>
 
-                                <Button
-                                    size="small"
-                                    :label="actionStates[item.id].isApplied ? (locale === 'ar' ? 'تم التوجيه بنجاح' : 'Routed Successfully') : (locale === 'ar' ? 'تطبيق التوجيه' : 'Apply Routing')"
-                                    :severity="actionStates[item.id].isApplied ? 'success' : 'primary'"
-                                    :loading="actionStates[item.id].loading"
-                                    :disabled="actionStates[item.id].isApplied"
-                                    @click="applyItemStockAction(item)"
-                                >
-                                    <template #icon>
-                                        <CheckCircle2 v-if="actionStates[item.id].isApplied" :size="14" class="me-1" />
-                                        <ArrowRightLeft v-else :size="14" class="me-1" />
-                                    </template>
-                                </Button>
+                                <!-- Dynamic Contextual Help Hint for Selected Action -->
+                                <div class="destination-hint-box" :class="'hint-' + actionStates[item.id].action">
+                                    <span v-if="actionStates[item.id].action === 'shelf'">
+                                        {{ locale === 'ar' ? '🏪 سيبقى الصنف في رصيد الرف ومتاحاً فوراً للبيع للكاشير (مثال: أُخذ بالخطأ وأُرجع سليماً بحالته الأصلية).' : '🏪 Item stays in store shelf stock and is immediately ready for resale (e.g. taken by mistake and returned pristine).' }}
+                                    </span>
+                                    <span v-else-if="actionStates[item.id].action === 'warehouse'">
+                                        {{ locale === 'ar' ? '📦 سيتم نقل الصنف آلياً إلى المستودع الخلفي (إذا كنت لا تريد إبقاءه على الرف، أو الرف ممتلئ، أو لإعادته للمورد).' : '📦 Item will be transferred to back warehouse (if you don\'t want it on shelf, shelf is full, or returning to supplier).' }}
+                                    </span>
+                                    <span v-else-if="actionStates[item.id].action === 'damaged'">
+                                        {{ locale === 'ar' ? '🗑️ سيتم ترحيل الصنف لسجل التوالف وإثباته كخسارة/هالك ولن يعود للرصيد القابل للبيع نهائياً (للأصناف المعيبة أو المنتهية).' : '🗑️ Item will be logged into Damages/Scrap as business loss and will NOT return to active sales inventory.' }}
+                                    </span>
+                                </div>
+
+                                <!-- Warehouse Batch Selection Panel -->
+                                <div v-if="actionStates[item.id].action === 'warehouse' && !actionStates[item.id].isApplied" class="warehouse-batch-panel">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap mb-0.5">
+                                        <span class="text-xs font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+                                            <Archive :size="13" />
+                                            <span>{{ locale === 'ar' ? 'تشغيلة الترجيع للمستودع (Batch):' : 'Return Batch To Warehouse:' }}</span>
+                                        </span>
+                                        <span v-if="item.batchNumber" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200">
+                                            {{ locale === 'ar' ? 'تشغيلة الفاتورة الأصلية:' : 'Original Invoice Batch:' }} {{ item.batchNumber }}
+                                        </span>
+                                    </div>
+
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <select
+                                            v-model="actionStates[item.id].selectedBatchId"
+                                            class="warehouse-batch-select flex-1 min-w-[240px]"
+                                        >
+                                            <option :value="null">{{ locale === 'ar' ? '🔄 نقل تلقائي حسب أقدمية التشغيلات (FIFO)' : '🔄 Automatic Transfer (FIFO)' }}</option>
+                                            <option
+                                                v-for="b in getItemBatches(item)"
+                                                :key="b.id"
+                                                :value="b.id"
+                                            >
+                                                {{ b.batchNumber || ('تشغيلة #' + b.id) }} — [{{ b.location === 'StoreShelf' ? (locale === 'ar' ? 'الرف' : 'Shelf') : (locale === 'ar' ? 'المستودع' : 'WH') }}] (رصيد: {{ b.quantity }}{{ b.expiryDate ? ' | ينتهي: ' + formatDate(b.expiryDate) : '' }})
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <span v-if="getItemBatches(item).length === 0" class="text-[11px] text-surface-500 mt-0.5 block">
+                                        {{ locale === 'ar' ? '💡 سيتم إنشاء تشغيلة مرتجع جديدة بالمستودع آلياً (RETURNED-WH).' : '💡 A new return batch will be created in warehouse automatically.' }}
+                                    </span>
+                                </div>
+
+                                <!-- Damage Reason Selector when damaged is chosen -->
+                                <div v-if="actionStates[item.id].action === 'damaged' && !actionStates[item.id].isApplied" class="damage-reason-panel">
+                                    <span class="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1">
+                                        <AlertCircle :size="13" />
+                                        {{ locale === 'ar' ? 'سبب التلف / الإعدام:' : 'Damage / Disposal Reason:' }}
+                                    </span>
+                                    <select
+                                        v-model="actionStates[item.id].damageReason"
+                                        class="damage-reason-select"
+                                    >
+                                        <option value="تالف / مكسور">{{ locale === 'ar' ? 'تالف / مكسور' : 'Broken / Damaged' }}</option>
+                                        <option value="عيب مصنعي">{{ locale === 'ar' ? 'عيب مصنعي' : 'Manufacturing Defect' }}</option>
+                                        <option value="عبوة مفتوحة أو تالفة">{{ locale === 'ar' ? 'عبوة مفتوحة أو تالفة' : 'Opened / Unsealed Package' }}</option>
+                                        <option value="منتهي الصلاحية">{{ locale === 'ar' ? 'منتهي الصلاحية' : 'Expired Product' }}</option>
+                                        <option value="سوء تخزين / تبريد">{{ locale === 'ar' ? 'سوء تخزين / تلف تبريد' : 'Storage / Cold-Chain Failure' }}</option>
+                                        <option value="سبب آخر">{{ locale === 'ar' ? 'سبب آخر (تحديد)...' : 'Other Reason...' }}</option>
+                                    </select>
+                                    <InputText
+                                        v-if="actionStates[item.id].damageReason === 'سبب آخر'"
+                                        v-model="actionStates[item.id].customDamageReason"
+                                        size="small"
+                                        :placeholder="locale === 'ar' ? 'اكتب سبب التلف بالتفصيل...' : 'Specify damage reason...'"
+                                        class="text-xs flex-1 min-w-[180px]"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1093,6 +1334,169 @@ const returnsHelpTips = computed(() => {
     align-items: center;
     width: 100%;
     gap: 0.75rem;
+}
+
+/* ─── Routing Guidance Banner & Cards ─── */
+.routing-guide-banner {
+    padding: 0.85rem 1rem;
+    border-radius: 0.875rem;
+    background: var(--p-surface-50);
+    border: 1px solid var(--p-surface-200);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+.dark .routing-guide-banner {
+    background: var(--p-surface-950);
+    border-color: var(--p-surface-800);
+}
+
+.routing-guide-card {
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.625rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: all 0.2s ease;
+}
+.routing-guide-card.guide-shelf {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+.dark .routing-guide-card.guide-shelf {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.routing-guide-card.guide-wh {
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+.dark .routing-guide-card.guide-wh {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: rgba(59, 130, 246, 0.35);
+}
+
+.routing-guide-card.guide-damage {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+}
+.dark .routing-guide-card.guide-damage {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* ─── Destination Contextual Hint Box ─── */
+.destination-hint-box {
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.725rem;
+    font-weight: 600;
+    line-height: 1.45;
+    transition: all 0.2s ease;
+}
+.destination-hint-box.hint-shelf {
+    background: rgba(16, 185, 129, 0.09);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+.dark .destination-hint-box.hint-shelf {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.destination-hint-box.hint-warehouse {
+    background: rgba(59, 130, 246, 0.09);
+    color: #1d4ed8;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+.dark .destination-hint-box.hint-warehouse {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+    border-color: rgba(59, 130, 246, 0.35);
+}
+
+.destination-hint-box.hint-damaged {
+    background: rgba(239, 68, 68, 0.09);
+    color: #b91c1c;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+}
+.dark .destination-hint-box.hint-damaged {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* ─── Damage Reason Panel ─── */
+.damage-reason-panel {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    background: rgba(239, 68, 68, 0.05);
+    border: 1px dashed rgba(239, 68, 68, 0.3);
+}
+.dark .damage-reason-panel {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+.damage-reason-select {
+    font-size: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--p-surface-300);
+    background-color: var(--p-surface-0);
+    color: var(--p-surface-800);
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s;
+}
+.dark .damage-reason-select {
+    background-color: var(--p-surface-800);
+    border-color: var(--p-surface-700);
+    color: var(--p-surface-100);
+}
+.damage-reason-select:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+}
+
+/* ─── Warehouse Batch Selection Panel ─── */
+.warehouse-batch-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.5rem;
+    background: rgba(59, 130, 246, 0.05);
+    border: 1px dashed rgba(59, 130, 246, 0.35);
+}
+.dark .warehouse-batch-panel {
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.4);
+}
+
+.warehouse-batch-select {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--p-surface-300);
+    background-color: var(--p-surface-0);
+    color: var(--p-surface-800);
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s;
+}
+.dark .warehouse-batch-select {
+    background-color: var(--p-surface-800);
+    border-color: var(--p-surface-700);
+    color: var(--p-surface-100);
+}
+.warehouse-batch-select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 @media (max-width: 1024px) {

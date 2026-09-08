@@ -5,7 +5,8 @@ import AppSubMenuSimple from "./AppSubMenuSimple.vue";
 import { useBaseStore } from "@/stores/base/baseStore";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useSidebar } from "./useSidebar";
-import { Settings, ShoppingCart, X } from "lucide-vue-next";
+import { Settings, X } from "lucide-vue-next";
+import AppLogo from "@/components/common/AppLogo.vue";
 
 // Use project's existing dark mode system
 const isDark = useDark({ initialValue: 'light' });
@@ -37,11 +38,23 @@ const model = computed(() => {
     const isPlatformSuperAdmin = role === "superadmin";
     const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase().trim());
 
-    const isPharm = posStore.tenantFeatures?.businessType?.toLowerCase()?.includes("pharm") || 
+    const isPharm = isPlatformSuperAdmin ||
+                    posStore.tenantFeatures?.businessType?.toLowerCase()?.includes("pharm") || 
                     posStore.tenantFeatures?.BusinessType?.toLowerCase()?.includes("pharm") ||
-                    posStore.tenantFeatures?.businessType === "صيدلية" ||
-                    posStore.tenantFeatures?.BusinessType === "صيدلية" ||
-                    posStore.hasFeature("prescriptions");
+                    posStore.tenantFeatures?.businessType?.includes("صيدل") ||
+                    posStore.tenantFeatures?.BusinessType?.includes("صيدل") ||
+                    posStore.tenantFeatures?.hasPrescriptions ||
+                    posStore.tenantFeatures?.HasPrescriptions ||
+                    posStore.hasFeature("prescriptions") ||
+                    posStore.hasFeature("hasPrescriptions") ||
+                    posStore.hasModule("prescriptions") ||
+                    posStore.user?.tenant?.businessType?.toLowerCase()?.includes("pharm") ||
+                    posStore.user?.tenant?.name?.includes("صيدل") ||
+                    posStore.user?.branch?.businessType?.toLowerCase()?.includes("pharm") ||
+                    posStore.user?.branch?.name?.includes("صيدل") ||
+                    posStore.user?.businessType?.toLowerCase()?.includes("pharm") ||
+                    posStore.user?.businessType?.includes("صيدل") ||
+                    localStorage.getItem("tenantBusinessType")?.toLowerCase()?.includes("pharm");
 
     return baseStore.menuModel.map((group) => {
         const isPharmacyGroup = group.nameAr === "قسم الصيدلية والرعاية" || group.nameEn === "Pharmacy & Healthcare";
@@ -209,10 +222,14 @@ watch(() => props.isMobile, (newValue) => {
             <div class="sidebar-header">
                 <router-link to="/" class="app-logo" aria-label="Go to Homepage">
                     <!-- Full Logo (shown when expanded) -->
-                    <ShoppingCart class="app-logo-normal"/>
-                    <span class="app-logo-normal">{{ $t('common.appName') }}</span>
+                    <div class="app-logo-normal flex items-center gap-2.5">
+                        <AppLogo variant="mark" :size="32" theme="dark" />
+                        <span class="font-extrabold tracking-tight text-lg whitespace-nowrap text-white">{{ $t('common.appName') }}</span>
+                    </div>
                     <!-- Small Logo (shown when collapsed) -->
-                    <ShoppingCart :size="40" class="app-logo-small"/>
+                    <div class="app-logo-small flex items-center justify-center">
+                        <AppLogo variant="mark" :size="26" theme="dark" />
+                    </div>
                 </router-link>
 
                 <!-- Mobile Close Button -->

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiGet, apiPost } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
+import { getApiErrorMessage } from "@/utilities/functions";
 
 export const usePurchaseStore = defineStore("purchase", () => {
     const purchases = ref([]);
@@ -39,6 +40,15 @@ export const usePurchaseStore = defineStore("purchase", () => {
                 batchNumber: i.batchNumber || null,
                 expirationDate: i.expirationDate || null,
                 itemNotes: i.itemReceivingNotes || null,
+            })),
+            paymentHistory: (apiPur.paymentHistory || []).map(p => ({
+                id: p.id,
+                amount: p.amount,
+                paymentMethod: p.paymentMethod,
+                date: p.paymentDate,
+                notes: p.notes,
+                createdBy: p.createdBy,
+                createdAt: p.createdAt
             }))
         };
     }
@@ -92,7 +102,7 @@ export const usePurchaseStore = defineStore("purchase", () => {
             await fetchReceivingHistory();
         } catch (err) {
             console.error("Failed to receive purchase:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || err.message || "حدث خطأ أثناء تأكيد الاستلام";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء تأكيد استلام الشحنة");
             toastStore.addErrorToast(detail);
             throw err;
         } finally {
@@ -104,17 +114,26 @@ export const usePurchaseStore = defineStore("purchase", () => {
         loading.value = true;
         error.value = null;
         try {
-            // payload should already be { supplierName: "...", items: [...] }
-            // Validate items have productId
-            for (const item of payload.items) {
+            if (!payload || !payload.supplierId) {
+                throw new Error("يرجى اختيار المورد أولاً");
+            }
+            if (!payload.items || payload.items.length === 0) {
+                throw new Error("يجب إضافة صنف واحد على الأقل في الفاتورة");
+            }
+
+            for (let i = 0; i < payload.items.length; i++) {
+                const item = payload.items[i];
+                const itemNum = i + 1;
                 if (!item.productId) {
-                    throw new Error("يجب تحديد منتج صالح لكل صنف");
+                    throw new Error(`يرجى تحديد المنتج للصنف #${itemNum}`);
                 }
-                // Ensure required numeric fields
-                item.quantity = item.quantity || 1;
-                item.costPrice = item.costPrice || 0;
+                if (!item.quantity || Number(item.quantity) <= 0) {
+                    throw new Error(`يرجى إدخال كمية صحيحة أكبر من الصفر للصنف #${itemNum}`);
+                }
+                if (item.costPrice === undefined || item.costPrice === null || Number(item.costPrice) <= 0) {
+                    throw new Error(`يرجى إدخال سعر شراء صحيح أكبر من الصفر للصنف #${itemNum}`);
+                }
                 item.batchNumber = item.batchNumber || `BATCH-${Date.now()}`;
-                // expirationDate can be null
             }
 
             await apiPost("/Purchases", payload, false);
@@ -122,7 +141,7 @@ export const usePurchaseStore = defineStore("purchase", () => {
             await fetchPurchases();
         } catch (err) {
             console.error("Failed to add purchase:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || err.message || "حدث خطأ أثناء إضافة الفاتورة";
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء إضافة فاتورة المشتريات");
             toastStore.addErrorToast(detail);
             throw err;
         } finally {
@@ -167,6 +186,24 @@ export const usePurchaseStore = defineStore("purchase", () => {
         }
     }
 
+    async function refundPurchase(id, payload) {
+        loading.value = true;
+        error.value = null;
+        try {
+            const response = await apiPost(`/Purchases/${id}/refund`, payload, false);
+            toastStore.addSuccessToast("تم تسجيل استرداد المبلغ من المورد بنجاح 💵");
+            await fetchPurchases();
+            return response.data ? mapApiPurchaseToFrontend(response.data) : null;
+        } catch (err) {
+            console.error("Failed to refund purchase:", err);
+            const detail = getApiErrorMessage(err, "حدث خطأ أثناء تسجيل استرداد المبلغ");
+            toastStore.addErrorToast(detail);
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
     return {
         purchases,
         pendingReceiving,
@@ -177,6 +214,7 @@ export const usePurchaseStore = defineStore("purchase", () => {
         fetchPendingReceiving,
         fetchReceivingHistory,
         receivePurchase,
+        refundPurchase,
         addPurchase,
         getPurchaseById
     };

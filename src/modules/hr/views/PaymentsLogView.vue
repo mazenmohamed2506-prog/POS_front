@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted, nextTick } from "vue";
+import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
 import { useToastStore } from "@/stores/base/toastStore";
+import { validateDateRange } from "@/utilities/functions";
 import {
     TrendingUp, ArrowLeft, Search, RefreshCw, Download, Printer, DollarSign,
     Users, FileText, Calendar, CreditCard, Landmark, Wallet, CheckCircle2,
@@ -26,6 +27,16 @@ const paymentLogStartDate = ref(
     new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
 );
 const paymentLogEndDate = ref(new Date().toISOString().split('T')[0]);
+
+watch([paymentLogStartDate, paymentLogEndDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            paymentLogStartDate.value = oldStart || end;
+        } else if (end !== oldEnd) {
+            paymentLogEndDate.value = oldEnd || start;
+        }
+    }
+});
 
 const applyDatePreset = (preset) => {
     datePreset.value = preset;
@@ -50,6 +61,11 @@ const applyDatePreset = (preset) => {
 };
 
 const loadPaymentsLog = () => {
+    if (paymentLogStartDate.value && paymentLogEndDate.value) {
+        if (!validateDateRange(paymentLogStartDate.value, paymentLogEndDate.value)) {
+            return;
+        }
+    }
     const params = {};
     if (paymentLogStartDate.value) {
         params.startDate = new Date(paymentLogStartDate.value).toISOString();

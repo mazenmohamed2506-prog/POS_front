@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed, nextTick } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { exportToExcel, readExcelToJson } from "@/utilities/fileProcessor";
 import { useExpenseStore } from "@/modules/finance/stores/expenseStore";
+import { validateDateRange } from "@/utilities/functions";
 import { useReportStore } from "@/modules/analytics/stores/reportStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import {
@@ -169,6 +170,16 @@ const reportForm = ref({
     endDate: new Date().toISOString().split('T')[0]
 });
 
+watch(() => [reportForm.value.startDate, reportForm.value.endDate], ([start, end], [oldStart, oldEnd]) => {
+    if (start && end && !validateDateRange(start, end)) {
+        if (start !== oldStart) {
+            reportForm.value.startDate = oldStart || end;
+        } else if (end !== oldEnd) {
+            reportForm.value.endDate = oldEnd || start;
+        }
+    }
+});
+
 onMounted(() => {
     expenseStore.fetchExpenses();
     generateReport();
@@ -198,6 +209,9 @@ const submitExpense = async () => {
 };
 
 const generateReport = () => {
+    if (!validateDateRange(reportForm.value.startDate, reportForm.value.endDate)) {
+        return;
+    }
     reportStore.fetchExpensesReport({
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
@@ -533,16 +547,15 @@ const helpTips = computed(() => {
                                 :rowsPerPageOptions="[15, 30, 50, 100]"
                                 stripedRows
                                 removableSort
-                                responsiveLayout="scroll"
                                 class="clean-report-datatable"
                             >
-                                <Column field="expenseDate" :header="locale === 'ar' ? 'التاريخ' : 'Date'" sortable style="min-width: 130px">
+                                <Column field="expenseDate" :header="locale === 'ar' ? 'التاريخ' : 'Date'" sortable style="width: 18%">
                                     <template #body="{ data }">
                                         <span class="text-sm font-medium text-surface-700 dark:text-surface-300 font-mono">{{ formatDate(data.expenseDate || data.date) }}</span>
                                     </template>
                                 </Column>
 
-                                <Column field="category" :header="locale === 'ar' ? 'الفئة' : 'Category'" sortable style="min-width: 130px">
+                                <Column field="category" :header="locale === 'ar' ? 'الفئة' : 'Category'" sortable style="width: 17%">
                                     <template #body="{ data }">
                                         <span class="report-category-pill">
                                             {{ getCategoryLabel(data.category || data.categoryName) }}
@@ -550,13 +563,13 @@ const helpTips = computed(() => {
                                     </template>
                                 </Column>
 
-                                <Column field="description" :header="locale === 'ar' ? 'البيان / الوصف' : 'Description'" style="min-width: 220px">
+                                <Column field="description" :header="locale === 'ar' ? 'البيان / الوصف' : 'Description'" style="width: 40%">
                                     <template #body="{ data }">
                                         <span class="text-sm font-medium text-surface-900 dark:text-surface-100">{{ data.description || (locale === 'ar' ? 'بدون بيان' : 'No description') }}</span>
                                     </template>
                                 </Column>
 
-                                <Column field="amount" :header="locale === 'ar' ? 'المبلغ' : 'Amount'" sortable style="min-width: 140px; text-align: end">
+                                <Column field="amount" :header="locale === 'ar' ? 'المبلغ' : 'Amount'" sortable style="width: 25%; text-align: end">
                                     <template #body="{ data }">
                                         <span class="font-bold text-rose-600 dark:text-rose-400 text-sm font-mono">{{ formatCurrency(data.amount) }}</span>
                                     </template>

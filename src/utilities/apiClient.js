@@ -1,76 +1,7 @@
 import axios from "axios";
 import { useToastStore } from "@/stores/base/toastStore";
+import { getApiErrorMessage } from "@/utilities/functions";
 
-let refreshPromise = null;
-
-const AUTH_BASE_URL = import.meta.env.VITE_API_URL || "";
-
-const decodeJwt = (token) => {
-    try {
-        return JSON.parse(atob(token.split(".")[1]));
-    } catch (err) {
-        console.warn("Failed to decode token", err);
-        return null;
-    }
-};
-
-const isExpiringSoon = (token, skewSeconds = 45) => {
-    const payload = decodeJwt(token);
-    if (!payload?.exp) return false;
-    const now = Date.now() / 1000;
-    return payload.exp - now < skewSeconds;
-};
-
-const refreshAccessToken = async () => {
-    // De-duplicate concurrent refresh calls
-    if (refreshPromise) return refreshPromise;
-
-    const storedRefreshToken = localStorage.getItem("refreshToken");
-    if (!storedRefreshToken) throw new Error("No refresh token available");
-
-    refreshPromise = axios
-        .post(
-            `${AUTH_BASE_URL}/TUser/refreshToken`,
-            { refreshToken: storedRefreshToken },
-            { headers: { Accept: "application/json" } }
-        )
-        .then((res) => {
-            const data = res.data?.singleObject ?? res.data;
-            const newAccess = data.token;
-            const newRefresh = data.refreshToken;
-            localStorage.setItem("accessToken", newAccess);
-            if (newRefresh) localStorage.setItem("refreshToken", newRefresh);
-            return newAccess;
-        })
-        .catch((err) => {
-            console.error("Token refresh failed", err);
-            // Clear tokens so the user is forced to login again
-            ["accessToken", "refreshToken", "expiresAt", "userCode",
-             "userName", "userDesc", "groupCode", "groupName", "role", "user"]
-                .forEach((k) => localStorage.removeItem(k));
-            throw err;
-        })
-        .finally(() => {
-            refreshPromise = null;
-        });
-
-    return refreshPromise;
-};
-
-const ensureFreshToken = async () => {
-    const token = localStorage.getItem("accessToken");
-    if (!token) return null;
-    if (isExpiringSoon(token)) {
-        try {
-            return await refreshAccessToken();
-        } catch {
-            return null;
-        }
-    }
-    return token;
-};
-
-//const router = useRouter();
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_API_URL || "",
     headers: {
@@ -154,85 +85,48 @@ apiClient.interceptors.response.use(
         if (status === 401) {
             const isLoginRequest = error.config?.url?.toLowerCase().includes("login");
             const onLoginPage = window.location.hash.includes("/login") || window.location.pathname === "/login" || window.location.pathname === "/";
-            const originalRequest = error.config || {};
             if (isLoginRequest || onLoginPage) {
                 return Promise.reject(error);
             }
-            if (!originalRequest._retry) {
-                originalRequest._retry = true;
-                try {
-                    const newToken = await refreshAccessToken();
-                    if (newToken) {
-                        originalRequest.headers = originalRequest.headers || {};
-                        originalRequest.headers.Authorization = `Bearer ${newToken}`;
-                        return apiClient(originalRequest);
-                    }
-                } catch (refreshErr) {
-                    console.warn("Silent refresh failed", refreshErr);
-                    [
-                        "accessToken", "refreshToken", "expiresAt",
-                        "userCode", "userName", "userDesc",
-                        "groupCode", "groupName", "role", "user",
-                    ].forEach((k) => localStorage.removeItem(k));
-                    window.location.hash = "/login";
-                    return Promise.reject(refreshErr);
-                }
-            }
 
+            // Session expired or token invalid – purge all store & admin session keys
             [
-                "accessToken", "refreshToken", "expiresAt",
-                "userCode", "userName", "userDesc",
-                "groupCode", "groupName", "role", "user",
+                "accessToken", "refreshToken", "expiresAt", "posUser", "posRole",
+                "posPages", "posModules", "posFeatures", "posSettings", "posCart",
+                "activeBranchId", "activeBranchName", "posCustomerId", "currentShift",
+                "superAdminToken", "superAdminUser", "userCode", "userName", "user"
             ].forEach((k) => localStorage.removeItem(k));
-            console.warn("Unauthorized access – redirecting to login");
-            window.location.hash = "/login";
+
+            if (!window.location.hash.includes("/login")) {
+                window.location.hash = "/login";
+            }
+            return Promise.reject(error);
         } else if (status === 403) {
             if (!disableToast) {
                 toastStore.addErrorToast(
-                    isAr ? "ليس لديك الصلاحيات الكافية لتنفيذ هذا الإجراء" : "You do not have sufficient permissions to perform this action.",
+                    isAr ? "ليس لديك الصلاحية الكافية لتنفيذ هذا الإجراء" : "You do not have sufficient permissions to perform this action.",
                     isAr ? "غير مصرح بالعملية" : "Forbidden"
                 );
             }
         } else if (status === 404) {
             if (!disableToast) {
                 toastStore.addErrorToast(
-                    isAr ? "السجل أو البيانات المطلوبة غير موجودة بالخادم" : "The requested record was not found on the server.",
+                    isAr ? "السجل أو البيانات المطلوبة غير موجودة في النظام" : "The requested record was not found on the server.",
                     isAr ? "العنصر غير موجود" : "Not Found"
                 );
             }
         } else if (status === 400) {
             if (!disableToast) {
-                const data = error?.response?.data;
-                let reasonStr = isAr ? "يرجى مراجعة الحقول والبيانات المدخلة" : "Input data validation error";
-                if (data) {
-                    if (data.errors && typeof data.errors === 'object') {
-                        const messages = Object.values(data.errors).flat().filter(Boolean);
-                        if (messages.length > 0) {
-                            const cleaned = messages[0].replace(/^[.\s:]+/, "").replace(/[.\s:]+$/, "");
-                            if (cleaned.includes("The JSON value could not be converted") || cleaned.includes("BytePositionInLine")) {
-                                reasonStr = isAr ? "تنسيق البيانات المدخلة غير صحيح" : "Invalid data format";
-                            } else {
-                                reasonStr = cleaned;
-                            }
-                        }
-                    } else if (data.detail) {
-                        reasonStr = data.detail;
-                    } else if (data.message) {
-                        reasonStr = data.message;
-                    } else if (typeof data === 'string') {
-                        reasonStr = data;
-                    }
-                }
-                toastStore.addErrorToast(reasonStr, isAr ? "تنبيه في البيانات" : "Validation Error");
+                const errorMsg = getApiErrorMessage(error, isAr ? "يرجى مراجعة الحقول والبيانات المدخلة" : "Input data validation error");
+                toastStore.addErrorToast(errorMsg, isAr ? "تنبيه في البيانات" : "Validation Error");
             }
         } else {
             if (!disableToast) {
-                const reasonStr = error?.response?.data?.detail 
-                    || error?.response?.data?.message 
-                    || (error.message === "Network Error" 
-                        ? (isAr ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "Network error, please ensure server is running") 
-                        : (isAr ? "حدث خطأ غير متوقع أثناء معالجة الطلب" : "An unexpected server error occurred"));
-                toastStore.addErrorToast(reasonStr, isAr ? "خطأ في الاتصال" : "Server Error");
+                const defaultMsg = error.message === "Network Error"
+                    ? (isAr ? "تعذر الاتصال بالخادم، يرجى التأكد من تشغيل السيرفر أو الاتصال بالشبكة" : "Network error, please ensure server is running")
+                    : (isAr ? "حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى" : "An unexpected server error occurred");
+                const errorMsg = getApiErrorMessage(error, defaultMsg);
+                toastStore.addErrorToast(errorMsg, isAr ? "خطأ في النظام" : "Server Error");
             }
         }
         return Promise.reject(error);

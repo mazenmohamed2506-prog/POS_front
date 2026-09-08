@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useOrderStore } from "@/modules/pos/stores/orderStore";
 import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useBusinessContext } from "@/composables/useBusinessContext";
+import { validateDateRange } from "@/utilities/functions";
 import QZService from "@/utilities/qzService";
 import {
     ClipboardList, Search, Eye, HelpCircle, Receipt, Calendar,
@@ -52,6 +53,16 @@ const showDetailDialog = ref(false);
 const dateFrom = ref("");
 const dateTo = ref("");
 const statusFilter = ref("all");
+
+watch([dateFrom, dateTo], ([from, to], [oldFrom, oldTo]) => {
+    if (from && to && !validateDateRange(from, to)) {
+        if (from !== oldFrom) {
+            dateFrom.value = oldFrom || "";
+        } else if (to !== oldTo) {
+            dateTo.value = oldTo || "";
+        }
+    }
+});
 
 onMounted(() => {
     orderStore.fetchOrders();
