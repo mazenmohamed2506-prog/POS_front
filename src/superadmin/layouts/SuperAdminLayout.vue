@@ -272,13 +272,13 @@ const handleLogout = () => {
 .brand-badge {
     width: 44px;
     height: 44px;
-    background: linear-gradient(135deg, #101828 0%, #1e293b 100%);
-    border: 1px solid rgba(33, 200, 122, 0.3);
+    background: linear-gradient(135deg, #163D68 0%, #247DB6 100%);
+    border: 1px solid rgba(138, 199, 231, 0.35);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 16px rgba(33, 200, 122, 0.2);
+    box-shadow: 0 4px 16px rgba(36, 125, 182, 0.35);
     flex-shrink: 0;
 }
 

@@ -54,7 +54,7 @@ import ThemeSwitch from "../components/themeSwitch.vue";
 .blob-2 {
     width: 420px;
     height: 420px;
-    background: radial-gradient(circle, #ddf8ea 0%, #21c87a 60%, transparent 100%);
+    background: radial-gradient(circle, #D7EDF6 0%, #247DB6 60%, transparent 100%);
     bottom: -120px;
     right: -100px;
     animation-duration: 24s;
@@ -64,7 +64,7 @@ import ThemeSwitch from "../components/themeSwitch.vue";
 .blob-3 {
     width: 300px;
     height: 300px;
-    background: radial-gradient(circle, #bbf1d5 0%, #19a865 60%, transparent 100%);
+    background: radial-gradient(circle, #8AC7E7 0%, #163D68 60%, transparent 100%);
     bottom: 20%;
     left: 30%;
     animation-duration: 16s;

@@ -8,33 +8,33 @@
    CSS VARIABLES
    ============================================ */
 :root {
-    /* Core CSS Variables */
-    --sidebar-primary-color: #21c87a;
+    /* Core CSS Variables - Shaghal Deep Navy & Blue Theme */
+    --sidebar-primary-color: #247DB6;
     --sidebar-primary-color-text: #ffffff;
-    --sidebar-text-color: #f7f9fc;
-    --sidebar-text-color-secondary: #98a2b3;
-    --sidebar-surface-border: #1d2939;
-    --sidebar-surface-card: #101828;
-    --sidebar-surface-hover: rgba(255, 255, 255, 0.07);
-    --sidebar-surface-overlay: #101828;
+    --sidebar-text-color: #f4f8fb;
+    --sidebar-text-color-secondary: #8AC7E7;
+    --sidebar-surface-border: #1d4670;
+    --sidebar-surface-card: #163D68;
+    --sidebar-surface-hover: rgba(138, 199, 231, 0.1);
+    --sidebar-surface-overlay: #102d4d;
     --sidebar-transition-duration: 0.2s;
-    --sidebar-maskbg: rgba(16, 24, 40, 0.6);
+    --sidebar-maskbg: rgba(14, 39, 68, 0.7);
     --sidebar-border-radius: 8px;
     --sidebar-layout-transition: 0.2s;
-    --sidebar-focus-ring-shadow: 0 0 0 2px rgba(33, 200, 122, 0.4);
+    --sidebar-focus-ring-shadow: 0 0 0 2px rgba(36, 125, 182, 0.4);
     
-    /* Structure & Depth 20% Theme: Dark Navy #101828 */
-    --sidebar-surface-ground: #101828;
-    --sidebar-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-    --sidebar-border: 1px solid #1d2939;
+    /* Structure & Depth Theme: Deep Navy #163D68 / #0e2744 */
+    --sidebar-surface-ground: #0e2744;
+    --sidebar-shadow: 0 4px 20px rgba(10, 28, 50, 0.35);
+    --sidebar-border: 1px solid #1d4670;
     
     /* Menu theme variables */
-    --sidebar-logo-color: #21c87a;
-    --sidebar-menu-bg: #101828;
-    --sidebar-root-menuitem-text-color: #667085;
-    --sidebar-menuitem-text-color: #f7f9fc;
-    --sidebar-menuitem-icon-color: #98a2b3;
-    --sidebar-menuitem-hover-bg-color: rgba(255, 255, 255, 0.08);
+    --sidebar-logo-color: #8AC7E7;
+    --sidebar-menu-bg: #0e2744;
+    --sidebar-root-menuitem-text-color: #8AC7E7;
+    --sidebar-menuitem-text-color: #f4f8fb;
+    --sidebar-menuitem-icon-color: #8AC7E7;
+    --sidebar-menuitem-hover-bg-color: rgba(36, 125, 182, 0.15);
 }
 
 /* Dark mode variables */
@@ -369,14 +369,15 @@ html.dark {
 
 .app-sidebar .layout-menu ul a.active-route {
     font-weight: 700;
-    color: #21c87a !important;
-    background-color: rgba(33, 200, 122, 0.12) !important;
+    color: #8AC7E7 !important;
+    background-color: rgba(36, 125, 182, 0.22) !important;
     border-radius: 6px;
+    border-inline-start: 3px solid #247DB6;
 }
 
 .app-sidebar .layout-menu ul a.active-route .layout-menuitem-icon,
 .app-sidebar .layout-menu ul a.active-route .layout-menuitem-icon svg {
-    color: #21c87a !important;
+    color: #8AC7E7 !important;
 }
 
 .app-sidebar .layout-menu ul a:hover {
@@ -387,7 +388,7 @@ html.dark {
 
 .app-sidebar .layout-menu ul a:hover .layout-menuitem-icon,
 .app-sidebar .layout-menu ul a:hover .layout-menuitem-icon svg {
-    color: #21c87a;
+    color: #8AC7E7;
 }
 
 /* Nested submenus */

@@ -500,13 +500,13 @@ onMounted(() => {
 /* ── Hero Banner ── */
 .hero-card {
     position: relative;
-    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(135deg, #163D68 0%, #0e2744 50%, #071526 100%);
+    border: 1px solid rgba(138, 199, 231, 0.2);
     border-radius: 24px;
     padding: 2.25rem 2.5rem;
     color: #ffffff;
     overflow: hidden;
-    box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: 0 10px 30px -5px rgba(10, 28, 50, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
 .hero-glow-mesh {
@@ -515,7 +515,7 @@ onMounted(() => {
     right: -10%;
     width: 600px;
     height: 600px;
-    background: radial-gradient(circle, rgba(99, 102, 241, 0.25) 0%, rgba(16, 185, 129, 0.1) 50%, transparent 70%);
+    background: radial-gradient(circle, rgba(36, 125, 182, 0.35) 0%, rgba(138, 199, 231, 0.15) 50%, transparent 70%);
     pointer-events: none;
     filter: blur(40px);
 }
@@ -545,9 +545,9 @@ onMounted(() => {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    background: rgba(99, 102, 241, 0.2);
-    border: 1px solid rgba(165, 180, 252, 0.3);
-    color: #e0e7ff;
+    background: rgba(36, 125, 182, 0.25);
+    border: 1px solid rgba(138, 199, 231, 0.35);
+    color: #D7EDF6;
     padding: 0.35rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.8rem;
@@ -558,8 +558,8 @@ onMounted(() => {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #6366f1;
-    box-shadow: 0 0 10px #818cf8;
+    background: #8AC7E7;
+    box-shadow: 0 0 10px #8AC7E7;
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
@@ -637,22 +637,29 @@ onMounted(() => {
     box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
 }
 
+.primary-cta {
+    background: linear-gradient(135deg, #247DB6 0%, #163D68 100%);
+    box-shadow: 0 8px 24px rgba(36, 125, 182, 0.4);
+    border: 1px solid rgba(138, 199, 231, 0.3);
+    color: #ffffff;
+}
+
 .primary-cta:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(99, 102, 241, 0.55);
-    background: linear-gradient(135deg, #7073f3 0%, #5b53ed 100%);
+    box-shadow: 0 12px 28px rgba(36, 125, 182, 0.55);
+    background: linear-gradient(135deg, #3292d1 0%, #1b4b80 100%);
 }
 
 .secondary-cta {
-    background: rgba(99, 102, 241, 0.15);
-    border: 1px solid rgba(165, 180, 252, 0.3);
+    background: rgba(36, 125, 182, 0.15);
+    border: 1px solid rgba(138, 199, 231, 0.3);
     color: #ffffff;
     backdrop-filter: blur(10px);
 }
 
 .secondary-cta:hover {
-    background: rgba(99, 102, 241, 0.28);
-    border-color: rgba(165, 180, 252, 0.5);
+    background: rgba(36, 125, 182, 0.28);
+    border-color: rgba(138, 199, 231, 0.5);
     transform: translateY(-2px);
 }
 
@@ -728,10 +735,10 @@ onMounted(() => {
     border-radius: 20px 20px 0 0;
 }
 
-.card-indigo .kpi-accent-bar { background: linear-gradient(90deg, #6366f1, #818cf8); }
-.card-emerald .kpi-accent-bar { background: linear-gradient(90deg, #10b981, #34d399); }
+.card-indigo .kpi-accent-bar { background: linear-gradient(90deg, #247DB6, #8AC7E7); }
+.card-emerald .kpi-accent-bar { background: linear-gradient(90deg, #163D68, #247DB6); }
 .card-rose .kpi-accent-bar { background: linear-gradient(90deg, #f43f5e, #fb7185); }
-.card-purple .kpi-accent-bar { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+.card-purple .kpi-accent-bar { background: linear-gradient(90deg, #163D68, #8AC7E7); }
 
 .kpi-top {
     display: flex;
@@ -770,10 +777,10 @@ onMounted(() => {
     flex-shrink: 0;
 }
 
-.kpi-medallion.indigo { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
-.kpi-medallion.emerald { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.kpi-medallion.indigo { background: #D7EDF6; color: #247DB6; }
+.kpi-medallion.emerald { background: rgba(36, 125, 182, 0.12); color: #163D68; }
 .kpi-medallion.rose { background: rgba(244, 63, 94, 0.12); color: #f43f5e; }
-.kpi-medallion.purple { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
+.kpi-medallion.purple { background: #D7EDF6; color: #163D68; }
 
 .kpi-icon {
     width: 24px;

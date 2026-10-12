@@ -6,7 +6,7 @@
             { 'cursor-pointer': clickable }
         ]"
     >
-        <!-- Single Icon Variant (Green Pillar with Mint Dot) -->
+        <!-- Single Icon Variant -->
         <svg
             v-if="variant === 'icon'"
             :width="computedWidth"
@@ -17,11 +17,11 @@
             class="app-logo-svg transition-transform duration-300 hover:scale-105 shrink-0"
             :aria-label="title || 'شغال'"
         >
-            <circle cx="30" cy="19" r="10" class="brand-pillar-green-dot" fill="#6EE7B7" />
-            <rect x="16.5" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-pillar-green-body" fill="#21C87A" />
+            <circle cx="30" cy="19" r="10" class="brand-pillar-p3-dot" fill="#8AC7E7" />
+            <rect x="16.5" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-pillar-p3-body" fill="#247DB6" />
         </svg>
 
-        <!-- Full / Mark Variant (3 Ascending Pillars) -->
+        <!-- Full / Mark Variant (3 Ascending Pillars - Shaghal) -->
         <svg
             v-else
             :width="computedWidth"
@@ -33,27 +33,39 @@
             :aria-label="title || 'شغال'"
         >
             <defs>
-                <filter id="emerald-glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="1" stdDeviation="2.5" flood-color="#21C87A" flood-opacity="0.35" />
+                <linearGradient id="shaghal-brand-p1" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#8AC7E7" />
+                    <stop offset="100%" stop-color="#52A7D7" />
+                </linearGradient>
+                <linearGradient id="shaghal-brand-p2" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#52A7D7" />
+                    <stop offset="100%" stop-color="#247DB6" />
+                </linearGradient>
+                <linearGradient id="shaghal-brand-p3" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#247DB6" />
+                    <stop offset="100%" stop-color="#163D68" />
+                </linearGradient>
+                <filter id="shaghal-glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#247DB6" flood-opacity="0.3" />
                 </filter>
             </defs>
 
-            <!-- Pillar 1 (Left - Shortest) - White in Dark mode, Navy in Light mode -->
+            <!-- Pillar 1 (Left - Shortest) -->
             <g class="brand-pillar-left">
-                <circle cx="22.5" cy="38" r="10" class="brand-pillar-base" />
-                <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" class="brand-pillar-base" />
+                <circle cx="22.5" cy="38" r="10" class="brand-p1-elem" fill="url(#shaghal-brand-p1)" />
+                <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" class="brand-p1-elem" fill="url(#shaghal-brand-p1)" />
             </g>
 
-            <!-- Pillar 2 (Center - Medium) - White in Dark mode, Navy in Light mode -->
+            <!-- Pillar 2 (Center - Medium) -->
             <g class="brand-pillar-center">
-                <circle cx="58.5" cy="27" r="10" class="brand-pillar-base" />
-                <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" class="brand-pillar-base" />
+                <circle cx="58.5" cy="27" r="10" class="brand-p2-elem" fill="url(#shaghal-brand-p2)" />
+                <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" class="brand-p2-elem" fill="url(#shaghal-brand-p2)" />
             </g>
 
-            <!-- Pillar 3 (Right - Tallest) - Emerald Green with Mint Dot in Dark mode -->
-            <g class="brand-pillar-right" filter="url(#emerald-glow)">
-                <circle cx="94.5" cy="19" r="10" class="brand-pillar-green-dot" />
-                <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-pillar-green-body" fill="#21C87A" />
+            <!-- Pillar 3 (Right - Tallest) -->
+            <g class="brand-pillar-right" filter="url(#shaghal-glow)">
+                <circle cx="94.5" cy="19" r="10" class="brand-p3-elem brand-p3-dot" fill="url(#shaghal-brand-p3)" />
+                <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-p3-elem brand-p3-body" fill="url(#shaghal-brand-p3)" />
             </g>
         </svg>
 
@@ -63,11 +75,11 @@
                 class="brand-title font-extrabold tracking-tight leading-none truncate"
                 :style="{ fontSize: titleFontSize }"
             >
-                {{ title || $t('common.appName') }}
+                {{ title || 'شغال' }}
             </span>
             <span
                 v-if="subtitle"
-                class="brand-subtitle text-xs font-semibold opacity-75 leading-tight mt-0.5"
+                class="brand-subtitle text-xs font-semibold opacity-85 leading-tight mt-0.5"
             >
                 {{ subtitle }}
             </span>
@@ -102,8 +114,8 @@ const props = defineProps({
     },
     theme: {
         type: String,
-        default: "auto", // 'auto' | 'light' | 'dark'
-        validator: (v) => ["auto", "light", "dark"].includes(v)
+        default: "auto", // 'auto' | 'light' | 'dark' | 'white' | 'black'
+        validator: (v) => ["auto", "light", "dark", "white", "black"].includes(v)
     },
     clickable: {
         type: Boolean,
@@ -122,7 +134,6 @@ const sizeNumber = computed(() => {
 
 const computedHeight = computed(() => sizeNumber.value);
 const computedWidth = computed(() => {
-    // Aspect ratio: 120/150 = 0.8 for full mark, 60/150 = 0.4 for single pillar icon
     const ratio = props.variant === "icon" ? 0.4 : 0.8;
     return Math.round(sizeNumber.value * ratio);
 });
@@ -138,8 +149,8 @@ const titleFontSize = computed(() => {
 });
 
 const themeClass = computed(() => {
-    if (props.theme === "dark") return "force-dark";
-    if (props.theme === "light") return "force-light";
+    if (props.theme === "dark" || props.theme === "white") return "force-dark";
+    if (props.theme === "light" || props.theme === "black") return "force-light";
     return "";
 });
 </script>
@@ -151,60 +162,62 @@ const themeClass = computed(() => {
 }
 
 /* =================================================================
-   LIGHT MODE DEFAULTS (Light Background):
-   Pillars 1 & 2 are DARK NAVY #101828.
-   Pillar 3 is EMERALD GREEN #21C87A.
+   LIGHT MODE:
+   Pillars naturally show the brand blue gradients (#8AC7E7 -> #247DB6 -> #163D68).
+   Title is Deep Navy #163D68.
    ================================================================= */
-.brand-pillar-base {
-    fill: #101828;
-    transition: fill 0.25s ease;
-}
-
-.brand-pillar-green-dot {
-    fill: #21C87A;
-    transition: fill 0.25s ease;
-}
-
-.brand-pillar-green-body {
-    fill: #21C87A;
-    transition: fill 0.25s ease;
-}
-
 .brand-title {
-    color: #101828;
+    color: #163D68;
     transition: color 0.25s ease;
 }
 
 .brand-subtitle {
-    color: #475467;
+    color: #577893;
 }
 
 /* =================================================================
-   DARK MODE / DARK BACKGROUNDS (Dark Background):
-   Pillars 1 & 2 are PURE WHITE #FFFFFF (Matches user's Dark Logo).
-   Pillar 3 Dot is MINT GREEN #6EE7B7.
-   Pillar 3 Body is EMERALD GREEN #21C87A.
-   Triggered automatically in:
-     - Root .dark
-     - .app-sidebar (which is dark navy)
-     - .admin-sidebar (which is dark)
-     - .login-hero (dark hero)
-     - .force-dark prop
+   DARK BACKGROUNDS & DARK MODE:
+   In dark mode, the pillars shine in white and cyan (#FFFFFF, #D7EDF6, #8AC7E7).
+   Title is Pure White #FFFFFF.
    ================================================================= */
-:global(.dark) .brand-pillar-base,
-:global(.app-sidebar) .brand-pillar-base,
-:global(.admin-sidebar) .brand-pillar-base,
-:global(.login-hero) .brand-pillar-base,
-.force-dark .brand-pillar-base {
+:global(.dark) .brand-p1-elem,
+:global(.app-sidebar) .brand-p1-elem,
+:global(.admin-sidebar) .brand-p1-elem,
+:global(.login-hero) .brand-p1-elem,
+.force-dark .brand-p1-elem {
     fill: #FFFFFF !important;
 }
 
-:global(.dark) .brand-pillar-green-dot,
-:global(.app-sidebar) .brand-pillar-green-dot,
-:global(.admin-sidebar) .brand-pillar-green-dot,
-:global(.login-hero) .brand-pillar-green-dot,
-.force-dark .brand-pillar-green-dot {
-    fill: #6EE7B7 !important;
+:global(.dark) .brand-p2-elem,
+:global(.app-sidebar) .brand-p2-elem,
+:global(.admin-sidebar) .brand-p2-elem,
+:global(.login-hero) .brand-p2-elem,
+.force-dark .brand-p2-elem {
+    fill: #D7EDF6 !important;
+}
+
+:global(.dark) .brand-p3-elem,
+:global(.app-sidebar) .brand-p3-elem,
+:global(.admin-sidebar) .brand-p3-elem,
+:global(.login-hero) .brand-p3-elem,
+.force-dark .brand-p3-elem {
+    fill: #8AC7E7 !important;
+}
+
+:global(.dark) .brand-pillar-p3-dot,
+:global(.app-sidebar) .brand-pillar-p3-dot,
+:global(.admin-sidebar) .brand-pillar-p3-dot,
+:global(.login-hero) .brand-pillar-p3-dot,
+.force-dark .brand-pillar-p3-dot {
+    fill: #FFFFFF !important;
+}
+
+:global(.dark) .brand-pillar-p3-body,
+:global(.app-sidebar) .brand-pillar-p3-body,
+:global(.admin-sidebar) .brand-pillar-p3-body,
+:global(.login-hero) .brand-pillar-p3-body,
+.force-dark .brand-pillar-p3-body {
+    fill: #8AC7E7 !important;
 }
 
 :global(.dark) .brand-title,
@@ -220,30 +233,20 @@ const themeClass = computed(() => {
 :global(.admin-sidebar) .brand-subtitle,
 :global(.login-hero) .brand-subtitle,
 .force-dark .brand-subtitle {
-    color: #94A3B8 !important;
+    color: #8AC7E7 !important;
 }
 
 /* =================================================================
-   FORCE LIGHT OVERRIDE (Explicit theme="light")
+   FORCE LIGHT OVERRIDE
    ================================================================= */
-.force-light .brand-pillar-base {
-    fill: #101828 !important;
-}
+.force-light .brand-p1-elem { fill: #8AC7E7 !important; }
+.force-light .brand-p2-elem { fill: #247DB6 !important; }
+.force-light .brand-p3-elem { fill: #163D68 !important; }
+.force-light .brand-title { color: #163D68 !important; }
+.force-light .brand-subtitle { color: #577893 !important; }
 
-.force-light .brand-pillar-green-dot {
-    fill: #21C87A !important;
-}
-
-.force-light .brand-title {
-    color: #101828 !important;
-}
-
-.force-light .brand-subtitle {
-    color: #475467 !important;
-}
-
-/* Hover micro-interaction */
-.app-brand-wrapper:hover .brand-pillar-green-body {
-    fill: #1db36c;
+/* Micro-interaction on hover */
+.app-brand-wrapper:hover .app-logo-svg {
+    transform: scale(1.05);
 }
 </style>

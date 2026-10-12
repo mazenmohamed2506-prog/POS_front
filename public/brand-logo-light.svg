@@ -1,8 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150" fill="none">
-    <circle cx="22.5" cy="38" r="10" fill="#101828" />
-    <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" fill="#101828" />
-    <circle cx="58.5" cy="27" r="10" fill="#101828" />
-    <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" fill="#101828" />
-    <circle cx="94.5" cy="19" r="10" fill="#21C87A" />
-    <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" fill="#21C87A" />
+    <defs>
+        <linearGradient id="shaghal-p1" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#8AC7E7" />
+            <stop offset="100%" stop-color="#52A7D7" />
+        </linearGradient>
+        <linearGradient id="shaghal-p2" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#52A7D7" />
+            <stop offset="100%" stop-color="#247DB6" />
+        </linearGradient>
+        <linearGradient id="shaghal-p3" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#247DB6" />
+            <stop offset="100%" stop-color="#163D68" />
+        </linearGradient>
+    </defs>
+    <!-- Left Pillar (Shortest) -->
+    <circle cx="22.5" cy="38" r="10" fill="url(#shaghal-p1)" />
+    <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" fill="url(#shaghal-p1)" />
+    <!-- Center Pillar (Medium) -->
+    <circle cx="58.5" cy="27" r="10" fill="url(#shaghal-p2)" />
+    <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" fill="url(#shaghal-p2)" />
+    <!-- Right Pillar (Tallest) -->
+    <circle cx="94.5" cy="19" r="10" fill="url(#shaghal-p3)" />
+    <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" fill="url(#shaghal-p3)" />
 </svg>

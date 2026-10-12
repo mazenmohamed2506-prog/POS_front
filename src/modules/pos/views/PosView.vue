@@ -891,9 +891,9 @@ const categoryCards = computed(() => {
 const getCategoryStyle = (index, isAll = false) => {
     if (isAll) {
         return {
-            gradient: "linear-gradient(135deg, #21c87a 0%, #178553 100%)",
-            lightBg: "#ddf8ea",
-            iconColor: "#14573a"
+            gradient: "linear-gradient(135deg, #247db6 0%, #163d68 100%)",
+            lightBg: "#d7edf6",
+            iconColor: "#163d68"
         };
     }
     const colorPalettes = [

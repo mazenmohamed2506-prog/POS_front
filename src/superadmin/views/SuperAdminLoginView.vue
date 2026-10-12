@@ -153,7 +153,7 @@ const handleLogin = async () => {
 }
 
 :global(.sa-dark) .login-page {
-    background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #090d16 60%, #030712 100%);
+    background: radial-gradient(circle at 50% 20%, #163d68 0%, #0c1c2e 60%, #060e17 100%);
     color: #e2e8f0;
 }
 
@@ -171,13 +171,13 @@ const handleLogin = async () => {
 .glow-1 {
     top: 10%;
     left: 20%;
-    background: #21c87a;
+    background: #247db6;
 }
 
 .glow-2 {
     bottom: 10%;
     right: 20%;
-    background: #ddf8ea;
+    background: #d7edf6;
 }
 
 :global(.sa-dark) .glow-orb {
@@ -185,11 +185,11 @@ const handleLogin = async () => {
 }
 
 :global(.sa-dark) .glow-1 {
-    background: #21c87a;
+    background: #247db6;
 }
 
 :global(.sa-dark) .glow-2 {
-    background: #178553;
+    background: #163d68;
 }
 
 /* Login Card */
@@ -201,7 +201,7 @@ const handleLogin = async () => {
     border: 1px solid #e4e7ec;
     border-radius: 20px;
     padding: 2.5rem 2rem;
-    box-shadow: 0 20px 40px -15px rgba(16, 24, 40, 0.1), 0 0 25px rgba(33, 200, 122, 0.1);
+    box-shadow: 0 20px 40px -15px rgba(16, 24, 40, 0.1), 0 0 25px rgba(36, 125, 182, 0.12);
     position: relative;
     z-index: 10;
 }
@@ -209,7 +209,7 @@ const handleLogin = async () => {
 :global(.sa-dark) .login-card {
     background: rgba(16, 24, 40, 0.9);
     border-color: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 30px rgba(33, 200, 122, 0.15);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 30px rgba(36, 125, 182, 0.15);
 }
 
 .login-header {
@@ -220,13 +220,13 @@ const handleLogin = async () => {
 .logo-box {
     width: 58px;
     height: 58px;
-    background: linear-gradient(135deg, #101828 0%, #178553 100%);
+    background: linear-gradient(135deg, #163d68 0%, #247db6 100%);
     border-radius: 16px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #21c87a;
-    box-shadow: 0 8px 20px rgba(33, 200, 122, 0.3);
+    color: #8ac7e7;
+    box-shadow: 0 8px 20px rgba(36, 125, 182, 0.3);
     margin-bottom: 1rem;
 }
 
@@ -259,9 +259,9 @@ const handleLogin = async () => {
 
 .badge-isolation {
     display: inline-block;
-    background: rgba(99, 102, 241, 0.08);
-    border: 1px solid rgba(99, 102, 241, 0.25);
-    color: #4f46e5;
+    background: #d7edf6;
+    border: 1px solid rgba(36, 125, 182, 0.3);
+    color: #163d68;
     padding: 0.3rem 0.8rem;
     border-radius: 9999px;
     font-size: 0.74rem;
@@ -269,9 +269,9 @@ const handleLogin = async () => {
 }
 
 :global(.sa-dark) .badge-isolation {
-    background: rgba(99, 102, 241, 0.12);
-    border-color: rgba(99, 102, 241, 0.3);
-    color: #a5b4fc;
+    background: rgba(36, 125, 182, 0.15);
+    border-color: rgba(138, 199, 231, 0.3);
+    color: #8ac7e7;
 }
 
 /* Error Banner */
@@ -377,7 +377,7 @@ const handleLogin = async () => {
 }
 
 .password-toggle-btn:hover {
-    color: #21c87a;
+    color: #247db6;
 }
 
 :global(.sa-dark) .form-input {
@@ -387,13 +387,13 @@ const handleLogin = async () => {
 }
 
 .form-input:focus {
-    border-color: #21c87a;
-    box-shadow: 0 0 0 3px rgba(33, 200, 122, 0.2);
+    border-color: #247db6;
+    box-shadow: 0 0 0 3px rgba(36, 125, 182, 0.2);
 }
 
 .submit-btn {
     margin-top: 0.5rem;
-    background: #21c87a;
+    background: #247db6;
     border: none;
     color: #fff;
     padding: 0.85rem;
@@ -401,14 +401,14 @@ const handleLogin = async () => {
     font-size: 0.95rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(33, 200, 122, 0.35);
+    box-shadow: 0 4px 14px rgba(36, 125, 182, 0.35);
     transition: all 0.2s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
-    background: #19a865;
+    background: #163d68;
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(33, 200, 122, 0.45);
+    box-shadow: 0 6px 20px rgba(22, 61, 104, 0.45);
 }
 
 .submit-btn:disabled {
@@ -436,7 +436,7 @@ const handleLogin = async () => {
 }
 
 .back-link {
-    color: #4f46e5;
+    color: #247db6;
     text-decoration: none;
     font-size: 0.82rem;
     font-weight: 600;
@@ -444,7 +444,7 @@ const handleLogin = async () => {
 }
 
 :global(.sa-dark) .back-link {
-    color: #818cf8;
+    color: #8ac7e7;
 }
 
 .back-link:hover {

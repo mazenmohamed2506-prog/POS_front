@@ -109,76 +109,76 @@ html[dir="ltr"] *:not(.pi):not(.pi *):not([class*="lucide"]) {
 } */
 
 :root {
-    /* Brand Green (Primary Accent) Palette - ~10% */
-    --p-primary-0: #ddf8ea;
-    --p-primary-50: #f0fdf4;
-    --p-primary-100: #ddf8ea; /* Soft Green */
-    --p-primary-200: #bbf1d5;
-    --p-primary-300: #86e5b2;
-    --p-primary-400: #4bd48f;
-    --p-primary-500: #21c87a; /* Brand Green */
-    --p-primary-600: #19a865;
-    --p-primary-700: #178553;
-    --p-primary-800: #166944;
-    --p-primary-900: #14573a;
-    --p-primary-950: #0a3121;
+    /* Shaghal Brand Palette (#247DB6, #163D68, #D7EDF6, #8AC7E7) */
+    --p-primary-0: #f0f7fc;
+    --p-primary-50: #e8f3fa;
+    --p-primary-100: #D7EDF6; /* Soft Ice Blue (Palette #3) */
+    --p-primary-200: #b5ddf0;
+    --p-primary-300: #8AC7E7; /* Sky Blue Accent (Palette #4) */
+    --p-primary-400: #52a7d7;
+    --p-primary-500: #247DB6; /* Primary Brand Blue (Palette #1) */
+    --p-primary-600: #1b689a;
+    --p-primary-700: #16537c;
+    --p-primary-800: #163D68; /* Deep Navy Blue (Palette #2) */
+    --p-primary-900: #0f2744;
+    --p-primary-950: #09182b;
 
-    /* Surface Palette (Light Base 70% & Dark Navy 20% & Secondary Gray) */
-    --p-surface-0: #ffffff;   /* White - Cards & Modals */
-    --p-surface-50: #f7f9fc;  /* Light Background - Page bg & containers */
-    --p-surface-100: #f0f3f8; /* Muted Container / hover */
-    --p-surface-200: #e4e7ec; /* Subtle Borders & Dividers */
-    --p-surface-300: #d0d5dd;
-    --p-surface-400: #98a2b3;
-    --p-surface-500: #667085; /* Secondary Gray - Subheadings & muted text */
-    --p-surface-600: #475467;
-    --p-surface-700: #344054;
-    --p-surface-800: #1d2939;
-    --p-surface-900: #101828; /* Primary Dark Navy - Text on light & dark structure */
-    --p-surface-950: #0c111d;
+    /* Surface Palette (Light Base & Deep Navy Structure) */
+    --p-surface-0: #ffffff;   /* Pure White - Cards & Modals */
+    --p-surface-50: #f4f8fb;  /* Soft Page Background */
+    --p-surface-100: #eaf1f7; /* Muted Container / hover */
+    --p-surface-200: #d5e3ed; /* Subtle Borders & Dividers */
+    --p-surface-300: #b9cfdf;
+    --p-surface-400: #84a5be;
+    --p-surface-500: #577893; /* Secondary Slate - Subheadings & muted text */
+    --p-surface-600: #3a5873;
+    --p-surface-700: #25425c;
+    --p-surface-800: #163D68; /* Deep Navy Surface */
+    --p-surface-900: #0e2744; /* Primary Dark Navy - Headers & Sidebar */
+    --p-surface-950: #071526;
     --p-content-border-radius: 8px;
 }
 
 /* Light Theme Tokens */
 :root {
-    --p-primary-color: #21c87a;
+    --p-primary-color: #247DB6;
     --p-primary-contrast-color: #ffffff;
-    --p-primary-hover-color: #19a865;
-    --p-primary-active-color: #178553;
-    --p-content-border-color: #e4e7ec;
-    --p-content-hover-background: #f0f3f8;
-    --p-content-hover-color: #101828;
-    --p-highlight-background: #ddf8ea; /* Soft Green */
-    --p-highlight-color: #14573a;
-    --p-highlight-focus-background: #bbf1d5;
-    --p-highlight-focus-color: #14573a;
-    --p-text-color: #101828; /* Primary Dark Navy */
-    --p-text-hover-color: #101828;
-    --p-text-muted-color: #667085; /* Secondary Gray */
-    --p-text-hover-muted-color: #475467;
+    --p-primary-hover-color: #1b689a;
+    --p-primary-active-color: #163D68;
+    --p-content-border-color: #d5e3ed;
+    --p-content-hover-background: #D7EDF6;
+    --p-content-hover-color: #163D68;
+    --p-highlight-background: #D7EDF6;
+    --p-highlight-color: #163D68;
+    --p-highlight-focus-background: #b5ddf0;
+    --p-highlight-focus-color: #163D68;
+    --p-text-color: #163D68;
+    --p-text-hover-color: #0e2744;
+    --p-text-muted-color: #577893;
+    --p-text-hover-muted-color: #3a5873;
     /* Calendar / Card styles */
     --p-card-background: #ffffff;
 }
 
 /* Dark Theme Tokens */
 :root[class="dark"] {
-    --p-primary-color: #21c87a;
-    --p-primary-contrast-color: #101828;
-    --p-primary-hover-color: #4bd48f;
-    --p-primary-active-color: #86e5b2;
-    --p-content-border-color: #1d2939;
-    --p-content-hover-background: #1d2939;
+    --p-primary-color: #247DB6;
+    --p-primary-contrast-color: #ffffff;
+    --p-primary-hover-color: #8AC7E7;
+    --p-primary-active-color: #52a7d7;
+    --p-content-border-color: #1a3c61;
+    --p-content-hover-background: rgba(36, 125, 182, 0.18);
     --p-content-hover-color: #ffffff;
-    --p-highlight-background: rgba(33, 200, 122, 0.16);
-    --p-highlight-color: #4bd48f;
-    --p-highlight-focus-background: rgba(33, 200, 122, 0.24);
+    --p-highlight-background: rgba(36, 125, 182, 0.22);
+    --p-highlight-color: #8AC7E7;
+    --p-highlight-focus-background: rgba(36, 125, 182, 0.3);
     --p-highlight-focus-color: #ffffff;
-    --p-text-color: #f7f9fc;
+    --p-text-color: #f0f7fc;
     --p-text-hover-color: #ffffff;
-    --p-text-muted-color: #98a2b3;
-    --p-text-hover-muted-color: #d0d5dd;
+    --p-text-muted-color: #8AC7E7;
+    --p-text-hover-muted-color: #b5ddf0;
     /* Calendar / Card styles */
-    --p-card-background: #101828;
+    --p-card-background: #0e2744;
 }
 
 /* Required field asterisk */
@@ -188,14 +188,21 @@ html[dir="ltr"] *:not(.pi):not(.pi *):not([class*="lucide"]) {
 }
 
 @theme {
-    --color-primary-navy: #101828;
-    --color-bg-light: #f7f9fc;
-    --color-brand-green: #21c87a;
-    --color-brand-green-hover: #19a865;
-    --color-brand-green-active: #178553;
-    --color-soft-green: #ddf8ea;
-    --color-secondary-gray: #667085;
-    --color-border-subtle: #e4e7ec;
+    --color-primary-navy: #163D68;
+    --color-bg-light: #f4f8fb;
+    --color-brand-blue: #247DB6;
+    --color-brand-blue-hover: #1b689a;
+    --color-brand-blue-active: #163D68;
+    --color-ice-blue: #D7EDF6;
+    --color-sky-blue: #8AC7E7;
+    --color-secondary-gray: #577893;
+    --color-border-subtle: #d5e3ed;
+
+    /* Theme backwards-compatibility aliases */
+    --color-brand-green: #247DB6;
+    --color-brand-green-hover: #1b689a;
+    --color-brand-green-active: #163D68;
+    --color-soft-green: #D7EDF6;
 
     --animate-fade-in-up: fade-in-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     --animate-scale-in: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;

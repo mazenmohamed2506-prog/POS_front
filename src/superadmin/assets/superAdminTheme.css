@@ -1,41 +1,41 @@
-/* Super Admin Global Theme System (Light & Dark) */
+/* Super Admin Global Theme System (Light & Dark) - Shaghal Blue & Navy Theme */
 
 :root {
-    --sa-bg: #f8fafc;
+    --sa-bg: #f4f8fb;
     --sa-surface: #ffffff;
     --sa-surface-card: #ffffff;
-    --sa-surface-hover: #f1f5f9;
-    --sa-sidebar-bg: #0b0f19;
-    --sa-sidebar-border: #1e293b;
-    --sa-sidebar-text: #94a3b8;
-    --sa-sidebar-text-muted: #64748b;
+    --sa-surface-hover: #eaf1f7;
+    --sa-sidebar-bg: #0e2744;
+    --sa-sidebar-border: #1d4670;
+    --sa-sidebar-text: #8AC7E7;
+    --sa-sidebar-text-muted: #577893;
     --sa-sidebar-text-active: #ffffff;
-    --sa-sidebar-hover-bg: rgba(255, 255, 255, 0.07);
-    --sa-sidebar-active-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --sa-sidebar-active-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
-    --sa-header-bg: rgba(255, 255, 255, 0.92);
-    --sa-border: #e2e8f0;
-    --sa-border-subtle: #f1f5f9;
-    --sa-text-primary: #0f172a;
-    --sa-text-secondary: #334155;
-    --sa-text-muted: #64748b;
-    --sa-text-faint: #94a3b8;
+    --sa-sidebar-hover-bg: rgba(36, 125, 182, 0.12);
+    --sa-sidebar-active-bg: linear-gradient(135deg, #247DB6 0%, #163D68 100%);
+    --sa-sidebar-active-shadow: 0 4px 16px rgba(36, 125, 182, 0.4);
+    --sa-header-bg: rgba(255, 255, 255, 0.95);
+    --sa-border: #d5e3ed;
+    --sa-border-subtle: #eaf1f7;
+    --sa-text-primary: #163D68;
+    --sa-text-secondary: #25425c;
+    --sa-text-muted: #577893;
+    --sa-text-faint: #84a5be;
     --sa-input-bg: #ffffff;
-    --sa-input-border: #cbd5e1;
-    --sa-accent: #6366f1;
-    --sa-accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --sa-accent-light: rgba(99, 102, 241, 0.1);
-    --sa-accent-text: #4f46e5;
+    --sa-input-border: #b9cfdf;
+    --sa-accent: #247DB6;
+    --sa-accent-gradient: linear-gradient(135deg, #247DB6 0%, #163D68 100%);
+    --sa-accent-light: #D7EDF6;
+    --sa-accent-text: #247DB6;
     --sa-emerald: #10b981;
     --sa-emerald-light: rgba(16, 185, 129, 0.1);
     --sa-rose: #f43f5e;
     --sa-rose-light: rgba(244, 63, 94, 0.1);
     --sa-amber: #f59e0b;
     --sa-amber-light: rgba(245, 158, 11, 0.1);
-    --sa-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --sa-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-    --sa-shadow-md: 0 6px 20px -3px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
-    --sa-shadow-lg: 0 16px 36px -4px rgba(15, 23, 42, 0.12), 0 4px 14px -2px rgba(15, 23, 42, 0.05);
+    --sa-shadow-xs: 0 1px 2px rgba(22, 61, 104, 0.04);
+    --sa-shadow-sm: 0 2px 6px rgba(22, 61, 104, 0.06), 0 1px 2px rgba(22, 61, 104, 0.04);
+    --sa-shadow-md: 0 6px 20px -3px rgba(22, 61, 104, 0.1), 0 2px 8px -2px rgba(22, 61, 104, 0.05);
+    --sa-shadow-lg: 0 16px 36px -4px rgba(22, 61, 104, 0.15), 0 4px 14px -2px rgba(22, 61, 104, 0.08);
 }
 
 /* Dark Mode Tokens - High Contrast, Modern Executive Palette */
@@ -44,31 +44,31 @@ html.sa-dark,
 body.dark,
 body.sa-dark,
 .sa-dark {
-    --sa-bg: #070b14;
-    --sa-surface: #0e1626;
-    --sa-surface-card: #131c31;
-    --sa-surface-hover: #18243e;
-    --sa-sidebar-bg: #070b14;
-    --sa-sidebar-border: #18243e;
-    --sa-sidebar-text: #94a3b8;
-    --sa-sidebar-text-muted: #64748b;
+    --sa-bg: #071526;
+    --sa-surface: #0e2744;
+    --sa-surface-card: #122d4d;
+    --sa-surface-hover: #183b63;
+    --sa-sidebar-bg: #071526;
+    --sa-sidebar-border: #163D68;
+    --sa-sidebar-text: #8AC7E7;
+    --sa-sidebar-text-muted: #577893;
     --sa-sidebar-text-active: #ffffff;
-    --sa-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
-    --sa-sidebar-active-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --sa-sidebar-active-shadow: 0 4px 18px rgba(99, 102, 241, 0.5);
-    --sa-header-bg: rgba(14, 22, 38, 0.92);
-    --sa-border: #1e2d4a;
-    --sa-border-subtle: #141f35;
-    --sa-text-primary: #f8fafc;
-    --sa-text-secondary: #cbd5e1;
-    --sa-text-muted: #94a3b8;
-    --sa-text-faint: #64748b;
-    --sa-input-bg: #0e1626;
-    --sa-input-border: #273859;
-    --sa-accent: #818cf8;
-    --sa-accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --sa-accent-light: rgba(99, 102, 241, 0.18);
-    --sa-accent-text: #a5b4fc;
+    --sa-sidebar-hover-bg: rgba(36, 125, 182, 0.15);
+    --sa-sidebar-active-bg: linear-gradient(135deg, #247DB6 0%, #163D68 100%);
+    --sa-sidebar-active-shadow: 0 4px 18px rgba(36, 125, 182, 0.5);
+    --sa-header-bg: rgba(14, 39, 68, 0.95);
+    --sa-border: #1d4670;
+    --sa-border-subtle: #143557;
+    --sa-text-primary: #f0f7fc;
+    --sa-text-secondary: #d5e3ed;
+    --sa-text-muted: #8AC7E7;
+    --sa-text-faint: #577893;
+    --sa-input-bg: #0e2744;
+    --sa-input-border: #1d4670;
+    --sa-accent: #247DB6;
+    --sa-accent-gradient: linear-gradient(135deg, #247DB6 0%, #163D68 100%);
+    --sa-accent-light: rgba(36, 125, 182, 0.22);
+    --sa-accent-text: #8AC7E7;
     --sa-emerald: #10b981;
     --sa-emerald-light: rgba(16, 185, 129, 0.18);
     --sa-rose: #f43f5e;

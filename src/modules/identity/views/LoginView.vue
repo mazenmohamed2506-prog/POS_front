@@ -5,6 +5,7 @@ import { usePosStore } from "@/modules/pos/stores/posStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import axios from "axios";
 import AppLogo from "@/components/common/AppLogo.vue";
+import LanguageSwitch from "@/components/LanguageSwitch.vue";
 import {
     ShoppingBag,
     User,
@@ -18,7 +19,8 @@ import {
     CheckCircle2,
     Building2,
     Phone,
-    ArrowLeft
+    ArrowLeft,
+    Mail
 } from "lucide-vue-next";
 
 const router = useRouter();
@@ -163,120 +165,155 @@ onMounted(() => {
 
 <template>
     <div class="login-page">
-        <!-- ==================== LEFT HERO PANEL ==================== -->
+        <!-- ==================== HERO PANEL (Deep Navy) ==================== -->
         <div class="login-hero">
             <!-- Animated gradient mesh -->
             <div class="hero-gradient"></div>
 
             <!-- Floating particles -->
             <div class="hero-particles">
-                <span v-for="i in 20" :key="i" class="particle" :style="{
+                <span v-for="i in 16" :key="i" class="particle" :style="{
                     '--x': Math.random() * 100 + '%',
                     '--y': Math.random() * 100 + '%',
-                    '--size': (Math.random() * 4 + 2) + 'px',
+                    '--size': (Math.random() * 3 + 2) + 'px',
                     '--duration': (Math.random() * 20 + 15) + 's',
                     '--delay': (Math.random() * -20) + 's',
                 }"></span>
             </div>
 
-            <!-- Grid pattern overlay -->
             <div class="hero-grid"></div>
 
             <!-- Hero content -->
             <div class="hero-content">
-                <div class="hero-icon-wrap">
-                    <div class="hero-icon-ring"></div>
-                    <div class="hero-icon-bg">
-                        <AppLogo variant="mark" :size="52" theme="dark" />
+                <!-- Top Brand Header (from Image 4) -->
+                <div class="hero-top-row">
+                    <span class="badge-saas">SAAS V2.0</span>
+                    <div class="hero-brand-title-wrap">
+                        <span class="hero-brand-name">شغال</span>
+                        <span class="hero-brand-sub">منظومة إدارة العيادات والمراكز الطبية</span>
+                    </div>
+                    <div class="hero-brand-logo-icon">
+                        <AppLogo variant="mark" :size="38" theme="white" />
                     </div>
                 </div>
-                <h1 class="hero-title">{{ $t('common.appName') }}</h1>
-                <p class="hero-desc">{{ $t('common.brandSubtitle') }}</p>
 
-                <!-- Feature pills -->
-                <div class="hero-features">
-                    <div class="feature-pill">
-                        <span class="pill-dot"></span>
-                        <span>{{ $t('nav.reports') }}</span>
+                <!-- Center Hero Pitch (from Image 4) -->
+                <div class="hero-center-box">
+                    <div class="hero-badge-pill">
+                        <span>منظومة شغال</span>
                     </div>
-                    <div class="feature-pill">
-                        <span class="pill-dot"></span>
-                        <span>{{ $t('nav.inventory') }}</span>
+                    <h1 class="hero-main-heading">
+                        كل عمليات عيادتك،<br />
+                        شغالة بأعلى كفاءة<br />
+                        وانسيابية
+                    </h1>
+                    <p class="hero-main-desc">
+                        منظومة شغال تجمع بين محرك جدولة ذكي يمنع تعارض المواعيد بنسبة 100%، السجلات الطبية الإلكترونية (EMR)، مخطط الأسنان التفاعلي (FDI)، والفوترة المتوافقة مع معايير السحابة الطبية.
+                    </p>
+                </div>
+
+                <!-- 3 Feature Cards (from Image 4) -->
+                <div class="hero-feature-cards">
+                    <div class="feature-card">
+                        <div class="feature-card-header">
+                            <span class="feature-dot"></span>
+                            <span class="feature-title">منع التعارض 100%</span>
+                        </div>
+                        <p class="feature-desc">خوارزمية ذكية تمنع تداخل الحجوزات والكوادر الطبية</p>
                     </div>
-                    <div class="feature-pill">
-                        <span class="pill-dot"></span>
-                        <span>{{ $t('nav.pos') }}</span>
+
+                    <div class="feature-card">
+                        <div class="feature-card-header">
+                            <span class="feature-dot"></span>
+                            <span class="feature-title">متعدد الفروع (SaaS)</span>
+                        </div>
+                        <p class="feature-desc">عزل كامل لبيانات المستأجرين وسلاسة التبديل بين الفروع</p>
+                    </div>
+
+                    <div class="feature-card">
+                        <div class="feature-card-header">
+                            <span class="feature-dot"></span>
+                            <span class="feature-title">الفوترة والمخزون</span>
+                        </div>
+                        <p class="feature-desc">فواتير إلكترونية فورية وتتبع استهلاك المستلزمات الطبية</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Decorative rings -->
+            <!-- Decorative ambient rings -->
             <div class="hero-ring hero-ring-1"></div>
             <div class="hero-ring hero-ring-2"></div>
         </div>
 
-        <!-- ==================== RIGHT FORM PANEL ==================== -->
+        <!-- ==================== FORM PANEL (White) ==================== -->
         <div class="login-form-panel">
-            <!-- Subtle background pattern -->
-            <div class="form-panel-bg-dots"></div>
+            <!-- Top Controls (Language switcher) -->
+            <div class="form-panel-top-bar">
+                <LanguageSwitch />
+            </div>
 
             <div class="login-card-wrapper">
-                <!-- Mobile logo (hidden on desktop) -->
-                <div class="mobile-logo">
-                    <div class="mobile-logo-icon">
-                        <AppLogo variant="mark" :size="28" theme="dark" />
+                <!-- Shaghal Brand Logo & Pill (from Image 4) -->
+                <div class="form-brand-section">
+                    <div class="shaghal-logo-center">
+                        <AppLogo variant="mark" :size="54" />
+                        <span class="shaghal-logo-wordmark">Shaghal</span>
                     </div>
-                    <span class="mobile-logo-text">{{ $t('common.appName') }}</span>
+                    <div class="shaghal-system-badge">
+                        <span>منظومة شغال</span>
+                        <span class="badge-dot">·</span>
+                        <span>Shaghal Clinics</span>
+                    </div>
                 </div>
 
                 <!-- Greeting -->
                 <div class="login-greeting">
-                    <h2 class="greeting-title">{{ $t('auth.loginTitle') }} 👋</h2>
-                    <p class="greeting-sub">{{ $t('auth.loginSubtitle') }}</p>
+                    <h2 class="greeting-title">تسجيل الدخول</h2>
+                    <p class="greeting-sub">أدخل بيانات حسابك للوصول إلى لوحة التحكم الإكلينيكية والإدارية</p>
                 </div>
 
                 <!-- Form -->
                 <form @submit.prevent="handleLogin" class="login-form">
-                    <!-- Username -->
+                    <!-- Email / Username -->
                     <div class="form-group">
-                        <label for="username" class="form-label">{{ $t('auth.username') }}</label>
+                        <label for="username" class="form-label">البريد الإلكتروني</label>
                         <div class="input-wrapper">
-                            <div class="input-icon-box">
-                                <User :size="18" />
-                            </div>
                             <input
                                 id="username"
                                 v-model="username"
                                 type="text"
-                                :placeholder="$t('auth.usernamePlaceholder')"
+                                placeholder="username@shaghal.net"
                                 class="login-input"
                                 autocomplete="username"
                                 required
                             />
+                            <div class="input-icon-box">
+                                <Mail :size="18" />
+                            </div>
                         </div>
                     </div>
 
                     <!-- Password -->
                     <div class="form-group">
                         <div class="password-label-row">
-                            <label for="password" class="form-label">{{ $t('auth.password') }}</label>
+                            <label for="password" class="form-label">كلمة المرور</label>
                             <span v-if="isCapsLock" class="caps-warning">⚠️ Caps Lock مفعل</span>
                         </div>
                         <div class="input-wrapper">
-                            <div class="input-icon-box">
-                                <Lock :size="18" />
-                            </div>
                             <input
                                 id="password"
                                 v-model="password"
                                 :type="showPassword ? 'text' : 'password'"
-                                :placeholder="$t('auth.passwordPlaceholder')"
+                                placeholder="••••••••"
                                 class="login-input"
                                 autocomplete="current-password"
                                 @keydown="handleKeyDown"
                                 @keyup="handleKeyDown"
                                 required
                             />
+                            <div class="input-icon-box">
+                                <Lock :size="18" />
+                            </div>
                             <button
                                 type="button"
                                 class="password-toggle"
@@ -290,12 +327,13 @@ onMounted(() => {
                         </div>
                     </div>
 
-                    <!-- Remember Me Option -->
-                    <div class="remember-row">
+                    <!-- Options Row (Remember & Forgot) -->
+                    <div class="options-row">
                         <label class="remember-label">
                             <input v-model="rememberMe" type="checkbox" class="remember-checkbox" />
-                            <span>تذكر اسم المستخدم</span>
+                            <span>تذكرني على هذا الجهاز</span>
                         </label>
+                        <a href="javascript:void(0)" class="forgot-link">نسيت كلمة المرور؟</a>
                     </div>
 
                     <!-- Error -->
@@ -306,37 +344,35 @@ onMounted(() => {
                         </div>
                     </Transition>
 
-                    <!-- Submit -->
+                    <!-- Submit Button -->
                     <button
                         type="submit"
                         :disabled="loading"
                         class="login-submit-btn"
                     >
                         <span v-if="!loading" class="btn-content">
-                            <Lock :size="18" />
-                            <span>{{ $t('auth.signIn') }}</span>
+                            <span>دخول إلى المنظومة</span>
                         </span>
                         <span v-else class="btn-content">
-                            <span>جاري تسجيل الدخول...</span>
+                            <span>جاري الدخول إلى المنظومة...</span>
                         </span>
                     </button>
                 </form>
 
-
-                <!-- Self Registration Callout Banner (Only when allowed by Super Admin) -->
+                <!-- Self Registration Callout Banner (if allowed) -->
                 <div v-if="allowSelfRegistration" class="self-register-callout">
                     <div class="self-register-info">
                         <div class="self-register-icon">
-                            <Sparkles class="w-4 h-4 text-amber-500" />
+                            <Sparkles class="w-4 h-4 text-sky-500" />
                         </div>
                         <div>
-                            <h4 class="self-register-title">ليس لديك حساب متجر بعد؟</h4>
-                            <p class="self-register-sub">ابدأ تجربتك المجانية وأنشئ متجرك في لحظات</p>
+                            <h4 class="self-register-title">ليس لديك حساب بعد؟</h4>
+                            <p class="self-register-sub">ابدأ تجربتك وأنشئ حسابك في لحظات</p>
                         </div>
                     </div>
                     <button type="button" class="self-register-btn" @click="showRegisterModal = true">
                         <Store class="w-4 h-4" />
-                        <span>✨ تسجيل متجر جديد الآن</span>
+                        <span>تسجيل متجر جديد</span>
                     </button>
                 </div>
 
@@ -463,9 +499,10 @@ onMounted(() => {
    VARIABLES
    ========================================================= */
 :root {
-    --login-accent: #21c87a;
-    --login-accent-light: #4bd48f;
-    --login-accent-dark: #19a865;
+    --login-accent: #247DB6;
+    --login-accent-light: #8AC7E7;
+    --login-accent-dark: #163D68;
+    --login-ice: #D7EDF6;
 }
 
 /* =========================================================
@@ -475,27 +512,27 @@ onMounted(() => {
     display: flex;
     min-height: 100vh;
     direction: rtl;
-    font-family: 'Segoe UI', 'Cairo', system-ui, sans-serif;
+    font-family: 'Cairo', 'Segoe UI', system-ui, sans-serif;
 }
 
 /* =========================================================
-   LEFT HERO PANEL
+   RIGHT HERO PANEL (Deep Navy #0B1727 to #163D68)
    ========================================================= */
 .login-hero {
     position: relative;
-    flex: 0 0 48%;
+    flex: 0 0 52%;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    background: #101828;
+    background: #0B1727;
 }
 
 .login-hero::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(160deg, rgba(16, 24, 40, 0.95) 0%, rgba(16, 24, 40, 0.85) 40%, rgba(22, 105, 68, 0.6) 80%, rgba(33, 200, 122, 0.5) 100%);
+    background: linear-gradient(160deg, #0B1727 0%, #163D68 55%, rgba(36, 125, 182, 0.45) 100%);
     z-index: 1;
 }
 
@@ -503,8 +540,8 @@ onMounted(() => {
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(ellipse 80% 80% at 30% 20%, rgba(255,255,255,0.06) 0%, transparent 60%),
-        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(33, 200, 122, 0.25) 0%, transparent 60%);
+        radial-gradient(ellipse 80% 80% at 30% 20%, rgba(215, 237, 246, 0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(36, 125, 182, 0.28) 0%, transparent 60%);
     animation: gradientShift 12s ease-in-out infinite alternate;
     z-index: 1;
 }
@@ -528,7 +565,7 @@ onMounted(() => {
     top: var(--y);
     width: var(--size);
     height: var(--size);
-    background: rgba(255, 255, 255, 0.35);
+    background: rgba(138, 199, 231, 0.4);
     border-radius: 50%;
     animation: float var(--duration) ease-in-out var(--delay) infinite;
 }
@@ -545,8 +582,8 @@ onMounted(() => {
     position: absolute;
     inset: 0;
     background-image:
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+        linear-gradient(rgba(215, 237, 246, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(215, 237, 246, 0.03) 1px, transparent 1px);
     background-size: 48px 48px;
     z-index: 1;
 }
@@ -555,101 +592,151 @@ onMounted(() => {
 .hero-content {
     position: relative;
     z-index: 2;
-    text-align: center;
     color: #fff;
-    padding: 2rem;
+    padding: 3rem 3.5rem;
+    max-width: 640px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
 }
 
-.hero-icon-wrap {
-    position: relative;
+/* Top brand row */
+.hero-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.badge-saas {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    margin-bottom: 2rem;
+    padding: 0.25rem 0.75rem;
+    background: rgba(36, 125, 182, 0.2);
+    border: 1px solid rgba(138, 199, 231, 0.35);
+    border-radius: 9999px;
+    color: #8AC7E7;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
 }
 
-.hero-icon-ring {
-    position: absolute;
-    width: 110px;
-    height: 110px;
-    border: 2px solid rgba(255,255,255,0.15);
-    border-radius: 50%;
-    animation: pulseRing 3s ease-in-out infinite;
+.hero-brand-title-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 }
 
-@keyframes pulseRing {
-    0%, 100% { transform: scale(1);   opacity: 0.4; }
-    50%      { transform: scale(1.25); opacity: 0; }
+.hero-brand-name {
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.2;
 }
 
-.hero-icon-bg {
-    width: 88px;
-    height: 88px;
-    border-radius: 1.5rem;
-    background: rgba(255,255,255,0.15);
-    backdrop-filter: blur(12px);
+.hero-brand-sub {
+    font-size: 0.8rem;
+    color: #8AC7E7;
+    opacity: 0.9;
+}
+
+.hero-brand-logo-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
-    border: 1px solid rgba(255,255,255,0.2);
 }
 
-.hero-title {
-    font-size: 2.5rem;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-    margin: 0 0 0.75rem;
-    text-shadow: 0 2px 20px rgba(0,0,0,0.15);
-}
-
-.hero-desc {
-    font-size: 1.05rem;
-    opacity: 0.85;
-    margin: 0 0 2.5rem;
-    letter-spacing: 0.08em;
-}
-
-/* Feature pills */
-.hero-features {
+/* Center pitch */
+.hero-center-box {
     display: flex;
-    gap: 0.75rem;
-    justify-content: center;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 1rem;
 }
 
-.feature-pill {
+.hero-badge-pill {
+    align-self: flex-start;
+    padding: 0.35rem 1rem;
+    background: rgba(36, 125, 182, 0.25);
+    border: 1px solid rgba(138, 199, 231, 0.3);
+    border-radius: 9999px;
+    color: #8AC7E7;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.hero-main-heading {
+    font-size: 2.4rem;
+    font-weight: 900;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    margin: 0;
+}
+
+.hero-main-desc {
+    font-size: 0.95rem;
+    color: #d0e2ec;
+    line-height: 1.75;
+    margin: 0;
+    opacity: 0.95;
+}
+
+/* Feature cards */
+.hero-feature-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-top: 0.5rem;
+}
+
+.feature-card {
+    background: rgba(22, 61, 104, 0.65);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(138, 199, 231, 0.2);
+    border-radius: 14px;
+    padding: 0.95rem 1.25rem;
+    transition: all 0.25s ease;
+}
+
+.feature-card:hover {
+    background: rgba(22, 61, 104, 0.85);
+    border-color: rgba(138, 199, 231, 0.4);
+    transform: translateX(-4px);
+}
+
+.feature-card-header {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 1.1rem;
-    background: rgba(255,255,255,0.1);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 100px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: rgba(255,255,255,0.92);
-    transition: background 0.3s, transform 0.3s;
+    margin-bottom: 0.3rem;
 }
 
-.feature-pill:hover {
-    background: rgba(255,255,255,0.2);
-    transform: translateY(-2px);
-}
-
-.pill-dot {
-    width: 6px;
-    height: 6px;
+.feature-dot {
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 8px rgba(52,211,153,0.6);
+    background: #8AC7E7;
+    box-shadow: 0 0 8px rgba(138, 199, 231, 0.8);
 }
 
-/* Decorative rings */
+.feature-title {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.feature-desc {
+    font-size: 0.82rem;
+    color: #b5ddf0;
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Decorative ambient rings */
 .hero-ring {
     position: absolute;
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid rgba(138, 199, 231, 0.08);
     border-radius: 50%;
     pointer-events: none;
 }
@@ -676,7 +763,7 @@ onMounted(() => {
 }
 
 /* =========================================================
-   RIGHT FORM PANEL
+   LEFT FORM PANEL (White #ffffff)
    ========================================================= */
 .login-form-panel {
     flex: 1;
@@ -684,26 +771,20 @@ onMounted(() => {
     align-items: center;
     justify-content: center;
     position: relative;
-    padding: 2rem;
-    background: #f7f9fc;
-    overflow: hidden;
+    padding: 2.5rem 2rem;
+    background: #ffffff;
+    overflow-y: auto;
 }
 
 .dark .login-form-panel {
-    background: #0c111d;
+    background: #0e2744;
 }
 
-/* Subtle dot grid */
-.form-panel-bg-dots {
+.form-panel-top-bar {
     position: absolute;
-    inset: 0;
-    background-image: radial-gradient(circle, rgba(16,24,40,0.05) 1px, transparent 1px);
-    background-size: 28px 28px;
-    pointer-events: none;
-}
-
-.dark .form-panel-bg-dots {
-    background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
+    top: 1.5rem;
+    inset-inline-end: 1.75rem;
+    z-index: 10;
 }
 
 /* Card wrapper */
@@ -713,51 +794,119 @@ onMounted(() => {
     width: 100%;
     max-width: 440px;
     background: #ffffff;
-    padding: 2.5rem;
-    border-radius: 1.5rem;
-    box-shadow: 0 20px 40px rgba(16, 24, 40, 0.06);
-    border: 1px solid #e4e7ec;
-}
-.dark .login-card-wrapper {
-    background: #101828;
-    border-color: #1d2939;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    display: flex;
+    flex-direction: column;
 }
 
-/* Mobile logo — visible only on small screens */
-.mobile-logo {
-    display: none;
+.dark .login-card-wrapper {
+    background: transparent;
+}
+
+/* Brand header */
+.form-brand-section {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.75rem;
 }
 
-.mobile-logo-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 0.875rem;
-    background: linear-gradient(135deg, #21c87a, #178553);
+.shaghal-logo-center {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    color: #fff;
-    box-shadow: 0 4px 16px rgba(33,200,122,0.3);
+    gap: 0.35rem;
 }
 
-.mobile-logo-text {
+.shaghal-logo-wordmark {
     font-size: 1.35rem;
     font-weight: 800;
-    color: var(--p-surface-900);
+    color: #247DB6;
+    letter-spacing: -0.02em;
 }
 
-.dark .mobile-logo-text {
-    color: var(--p-surface-0);
+.shaghal-system-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.95rem;
+    background: #D7EDF6;
+    border: 1px solid #b5ddf0;
+    border-radius: 9999px;
+    color: #163D68;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.badge-dot {
+    opacity: 0.6;
 }
 
 /* Greeting */
 .login-greeting {
+    text-align: center;
     margin-bottom: 2rem;
+}
+
+.greeting-title {
+    font-size: 1.85rem;
+    font-weight: 900;
+    color: #163D68;
+    margin: 0 0 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.dark .greeting-title {
+    color: #f0f7fc;
+}
+
+.greeting-sub {
+    font-size: 0.9rem;
+    color: #577893;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.dark .greeting-sub {
+    color: #8AC7E7;
+}
+
+/* Form Options */
+.options-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+}
+
+.remember-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #577893;
+    cursor: pointer;
+    user-select: none;
+}
+
+.remember-checkbox {
+    width: 17px;
+    height: 17px;
+    accent-color: #247DB6;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.forgot-link {
+    color: #247DB6;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.forgot-link:hover {
+    color: #163D68;
+    text-decoration: underline;
 }
 
 .greeting-title {
@@ -839,7 +988,7 @@ onMounted(() => {
 .remember-checkbox {
     width: 16px;
     height: 16px;
-    accent-color: #21c87a;
+    accent-color: #247DB6;
     cursor: pointer;
 }
 
@@ -849,7 +998,7 @@ onMounted(() => {
     display: flex;
     align-items: center;
     background: #fff;
-    border: 1.5px solid #e4e7ec;
+    border: 1.5px solid #d5e3ed;
     border-radius: 0.875rem;
     transition: border-color 0.25s, box-shadow 0.25s;
     overflow: hidden;
@@ -857,17 +1006,17 @@ onMounted(() => {
 
 .dark .input-wrapper {
     background: rgba(255,255,255,0.04);
-    border-color: #1d2939;
+    border-color: #1d4670;
 }
 
 .input-wrapper:focus-within {
-    border-color: #21c87a;
-    box-shadow: 0 0 0 3px rgba(33,200,122,0.15);
+    border-color: #247DB6;
+    box-shadow: 0 0 0 3px rgba(36, 125, 182, 0.18);
 }
 
 .dark .input-wrapper:focus-within {
-    border-color: #21c87a;
-    box-shadow: 0 0 0 3px rgba(33,200,122,0.25);
+    border-color: #8AC7E7;
+    box-shadow: 0 0 0 3px rgba(138, 199, 231, 0.25);
 }
 
 .input-icon-box {
@@ -876,16 +1025,16 @@ onMounted(() => {
     justify-content: center;
     width: 44px;
     flex-shrink: 0;
-    color: #667085;
+    color: #84a5be;
     transition: color 0.25s;
 }
 
 .input-wrapper:focus-within .input-icon-box {
-    color: #21c87a;
+    color: #247DB6;
 }
 
 .dark .input-wrapper:focus-within .input-icon-box {
-    color: #21c87a;
+    color: #8AC7E7;
 }
 
 .login-input {
@@ -897,14 +1046,14 @@ onMounted(() => {
     background: transparent !important;
     box-shadow: none !important;
     outline: none !important;
-    padding: 0.8rem 0.75rem 0.8rem 0;
+    padding: 0.85rem 0.75rem 0.85rem 0;
     font-size: 0.95rem;
     width: 100%;
-    color: #101828;
+    color: #163D68;
 }
 
 .dark .input-wrapper :deep(input) {
-    color: #f7f9fc;
+    color: #f0f7fc;
 }
 
 /* Password toggle */
@@ -916,18 +1065,18 @@ onMounted(() => {
     height: 100%;
     background: none;
     border: none;
-    color: #667085;
+    color: #84a5be;
     cursor: pointer;
     transition: color 0.2s;
     padding: 0;
 }
 
 .password-toggle:hover {
-    color: #21c87a;
+    color: #247DB6;
 }
 
 .dark .password-toggle:hover {
-    color: #21c87a;
+    color: #8AC7E7;
 }
 
 /* =========================================================
@@ -958,24 +1107,24 @@ onMounted(() => {
    ========================================================= */
 .login-submit-btn {
     width: 100%;
-    padding: 0.9rem 1.5rem !important;
+    padding: 0.95rem 1.5rem !important;
     border-radius: 0.875rem !important;
     font-size: 1rem !important;
-    font-weight: 700 !important;
-    background: #21c87a !important;
+    font-weight: 800 !important;
+    background: #247DB6 !important;
     border: none !important;
     color: #ffffff !important;
     cursor: pointer;
     position: relative;
     overflow: hidden;
     transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
-    box-shadow: 0 4px 16px rgba(33,200,122,0.35);
+    box-shadow: 0 4px 16px rgba(36, 125, 182, 0.35);
 }
 
 .login-submit-btn:hover {
-    background: #19a865 !important;
+    background: #1b689a !important;
     transform: translateY(-1px);
-    box-shadow: 0 8px 24px rgba(33,200,122,0.45);
+    box-shadow: 0 8px 24px rgba(36, 125, 182, 0.45);
 }
 
 .login-submit-btn:active {
@@ -1095,7 +1244,7 @@ onMounted(() => {
     padding: 1rem;
     border-radius: 1rem;
     background: #f7f9fc;
-    border: 1.5px dashed #21c87a;
+    border: 1.5px dashed #247db6;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -1103,7 +1252,7 @@ onMounted(() => {
 
 .dark .self-register-callout {
     background: #1d2939;
-    border-color: rgba(33, 200, 122, 0.4);
+    border-color: rgba(36, 125, 182, 0.4);
 }
 
 .self-register-info {
@@ -1116,10 +1265,11 @@ onMounted(() => {
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: #ddf8ea;
+    background: #d7edf6;
     display: flex;
     align-items: center;
     justify-content: center;
+    color: #247db6;
     flex-shrink: 0;
 }
 
@@ -1144,9 +1294,9 @@ onMounted(() => {
     width: 100%;
     padding: 0.65rem;
     border-radius: 0.75rem;
-    background: #ddf8ea;
-    color: #14573a;
-    border: 1px solid #bbf1d5;
+    background: #d7edf6;
+    color: #163d68;
+    border: 1px solid rgba(36, 125, 182, 0.3);
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
@@ -1158,9 +1308,9 @@ onMounted(() => {
 }
 
 .self-register-btn:hover {
-    background: #21c87a;
+    background: #247db6;
     color: #ffffff;
-    border-color: #21c87a;
+    border-color: #247db6;
 }
 
 /* Modal Backdrop */
@@ -1311,7 +1461,7 @@ onMounted(() => {
 }
 
 .reg-input:focus {
-    border-color: #21c87a;
+    border-color: #247db6;
 }
 
 .reg-password-wrapper {
@@ -1353,13 +1503,13 @@ onMounted(() => {
 }
 
 .bt-card.selected {
-    border-color: #21c87a;
-    background: #ddf8ea;
+    border-color: #247db6;
+    background: #d7edf6;
 }
 
 .dark .bt-card.selected {
-    border-color: #21c87a;
-    background: rgba(33, 200, 122, 0.15);
+    border-color: #8ac7e7;
+    background: rgba(36, 125, 182, 0.2);
 }
 
 .bt-name {
@@ -1422,18 +1572,18 @@ onMounted(() => {
 .reg-submit-btn {
     padding: 0.65rem 1.5rem;
     border-radius: 0.75rem;
-    background: #21c87a;
+    background: #247db6;
     color: #ffffff;
     border: none;
     font-size: 0.88rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(33, 200, 122, 0.35);
+    box-shadow: 0 4px 14px rgba(36, 125, 182, 0.35);
     transition: background-color 0.2s;
 }
 
 .reg-submit-btn:hover {
-    background: #19a865;
+    background: #163d68;
 }
 
 .reg-submit-btn:disabled {
