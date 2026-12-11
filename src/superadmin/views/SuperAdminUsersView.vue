@@ -15,10 +15,6 @@ import {
     Copy,
     ExternalLink,
     Store,
-    HeartPulse,
-    ShoppingBag,
-    Scissors,
-    Utensils,
     Layers,
     Download,
     CheckCircle2,
@@ -39,21 +35,20 @@ const toastStore = useToastStore();
 const loading = ref(false);
 const usersList = ref([]);
 const searchQuery = ref("");
-const selectedType = ref("all");
 const selectedRole = ref("all");
 const showAllPasswords = ref(false);
 const visiblePasswords = ref({});
 const expandedStores = ref({});
 
 
-// Add User to Store Modal
+// Add-user-to-company modal
 const showAddUserModal = ref(false);
 const selectedStoreForAdd = ref(null);
 const addUserSubmitting = ref(false);
 const newUserForm = ref({
     username: "",
     password: "",
-    roleId: 2
+    roleId: 1
 });
 
 // Delete User Modal
@@ -105,7 +100,6 @@ const loadUsers = async () => {
     try {
         const res = await superAdminApi.getAllPlatformUsers({
             search: searchQuery.value || undefined,
-            businessType: selectedType.value !== "all" ? selectedType.value : undefined,
             pageSize: 250
         });
         usersList.value = res.data.items || [];
@@ -116,7 +110,7 @@ const loadUsers = async () => {
     }
 };
 
-// Master-Detail Grouping: Group Users by Store
+// Master-detail: users grouped by company
 const groupedStores = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
     const map = new Map();
@@ -126,7 +120,7 @@ const groupedStores = computed(() => {
         if (selectedRole.value !== "all") {
             const role = u.roleName?.toLowerCase() || "";
             if (selectedRole.value === "admin" && !role.includes("admin")) return;
-            if (selectedRole.value === "cashier" && !role.includes("cashier")) return;
+            if (selectedRole.value === "staff" && role.includes("admin")) return;
         }
 
         const key = u.tenantId ? u.tenantId : "platform_superadmin";
@@ -147,9 +141,6 @@ const groupedStores = computed(() => {
     let list = Array.from(map.values());
 
     // Filter by business type
-    if (selectedType.value !== "all") {
-        list = list.filter(s => (s.businessType || "").toLowerCase() === selectedType.value.toLowerCase());
-    }
 
     // Filter by search query (match store name, code, or user username)
     if (query) {
@@ -178,7 +169,6 @@ const stats = computed(() => {
         stores: storesCount,
         total: all.length,
         admins: all.filter(u => u.roleName?.toLowerCase().includes("admin")).length,
-        cashiers: all.filter(u => u.roleName?.toLowerCase().includes("cashier")).length,
         active: all.filter(u => u.isActive).length
     };
 });
@@ -247,8 +237,8 @@ const handleResetPassword = async () => {
         toastStore.addWarningToast("يرجى كتابة كلمة المرور الجديدة");
         return;
     }
-    if (newPasswordInput.value.length < 6) {
-        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 6 أحرف");
+    if (newPasswordInput.value.length < 8) {
+        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 8 أحرف");
         return;
     }
 
@@ -292,7 +282,7 @@ const openAddUserModal = (store) => {
     newUserForm.value = {
         username: "",
         password: "",
-        roleId: store.id ? 2 : 1
+        roleId: 1
     };
     showAddUserModal.value = true;
 };
@@ -303,8 +293,8 @@ const handleCreateUser = async () => {
         toastStore.addWarningToast("يرجى كتابة اسم المستخدم وكلمة المرور");
         return;
     }
-    if (newUserForm.value.password.length < 6) {
-        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 6 أحرف");
+    if (newUserForm.value.password.length < 8) {
+        toastStore.addWarningToast("يجب ألا تقل كلمة المرور عن 8 أحرف");
         return;
     }
 
@@ -312,7 +302,7 @@ const handleCreateUser = async () => {
     try {
         if (selectedStoreForAdd.value.id) {
             await superAdminApi.createTenantUser(selectedStoreForAdd.value.id, newUserForm.value);
-            toastStore.addSuccessToast(`تمت إضافة المستخدم '${newUserForm.value.username}' للمتجر بنجاح`);
+            toastStore.addSuccessToast(`تمت إضافة المستخدم '${newUserForm.value.username}' للشركة بنجاح`);
         } else {
             await superAdminApi.createPlatformUser(newUserForm.value);
             toastStore.addSuccessToast(`تمت إضافة مدير المنصة '${newUserForm.value.username}' بنجاح`);
@@ -348,8 +338,8 @@ const exportToExcel = () => {
     groupedStores.value.forEach(store => {
         store.users.forEach((u) => {
             dataToExport.push({
-                "المتجر": store.name,
-                "رمز المتجر": store.code,
+                "الشركة": store.name,
+                "رمز الشركة": store.code,
                 "نوع النشاط": getCategoryMeta(store.businessType).name,
                 "اسم المستخدم": u.username,
                 "كلمة المرور": u.plainPasswordHint || "-",
@@ -371,15 +361,10 @@ const formatDate = (dateStr) => {
     return d.toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
 };
 
-const getCategoryMeta = (type) => {
-    const key = (type || "").toLowerCase();
-    if (key === "pharmacy") return { name: "صيدلية", color: "#10b981", icon: HeartPulse };
-    if (key === "supermarket") return { name: "سوبر ماركت", color: "#3b82f6", icon: ShoppingBag };
-    if (key === "restaurant") return { name: "مطعم / كافيه", color: "#f59e0b", icon: Utensils };
-    if (key === "salon") return { name: "صالون / عناية", color: "#ec4899", icon: Scissors };
-    if (key === "platform") return { name: "مالك المنصة", color: "#6366f1", icon: Shield };
-    return { name: "تجاري عام", color: "#8b5cf6", icon: Layers };
-};
+const getCategoryMeta = (type) =>
+    (type || "").toLowerCase() === "platform"
+        ? { name: "مالك المنصة", color: "#6366f1", icon: Shield }
+        : { name: "إدارة فعاليات", color: "#8b5cf6", icon: Layers };
 
 onMounted(() => {
     loadUsers();
@@ -444,7 +429,7 @@ onMounted(() => {
                 </div>
                 <div>
                     <div class="stat-val">{{ stats.admins }}</div>
-                    <div class="stat-lbl">{{ $t('superadmin.storeManagers') }}</div>
+                    <div class="stat-lbl">{{ $t('superadmin.companyAdmins') }}</div>
                 </div>
             </div>
 
@@ -466,24 +451,16 @@ onMounted(() => {
                 <input
                     v-model="searchQuery"
                     type="text"
-                    :placeholder="$t('superadmin.searchStoreOrUser')"
+                    :placeholder="$t('superadmin.searchCompanyOrUser')"
                 />
             </div>
 
             <div class="filter-group">
-                <select v-model="selectedType" class="control-select">
-                    <option value="all">{{ $t('superadmin.allActivities') }}</option>
-                    <option value="pharmacy">💊 Pharmacy</option>
-                    <option value="supermarket">🛒 Supermarket</option>
-                    <option value="restaurant">☕ Restaurant / Cafe</option>
-                    <option value="salon">💇‍♂️ Salon & Spa</option>
-                    <option value="retail">🛍️ Retail Store</option>
-                </select>
 
                 <select v-model="selectedRole" class="control-select">
                     <option value="all">{{ $t('superadmin.allRoles') }}</option>
-                    <option value="admin">{{ $t('superadmin.storeManagers') }}</option>
-                    <option value="cashier">Cashiers / Staff</option>
+                    <option value="admin">{{ $t('superadmin.companyAdmins') }}</option>
+                    <option value="staff">باقي الموظفين</option>
                 </select>
             </div>
 
@@ -495,7 +472,7 @@ onMounted(() => {
             </div>
         </div>
 
-        <!-- Master-Detail Store Accordions -->
+        <!-- Users grouped by company -->
         <div class="stores-container">
             <div
                 v-for="store in groupedStores"
@@ -554,19 +531,19 @@ onMounted(() => {
                             v-if="store.id"
                             class="master-btn impersonate"
                             @click="handleImpersonate(store)"
-                            :title="$t('superadmin.enterStore')"
+                            :title="$t('superadmin.enterCompany')"
                         >
                             <ExternalLink class="w-3.5 h-3.5" />
-                            <span>{{ $t('superadmin.enterStore') }}</span>
+                            <span>{{ $t('superadmin.enterCompany') }}</span>
                         </button>
 
                         <router-link
                             v-if="store.id"
                             :to="`/admin/tenants/${store.id}`"
                             class="master-btn detail"
-                            :title="$t('superadmin.storeProfile')"
+                            :title="$t('superadmin.companyProfile')"
                         >
-                            <span>{{ $t('superadmin.storeProfile') }}</span>
+                            <span>{{ $t('superadmin.companyProfile') }}</span>
                         </router-link>
                     </div>
                 </div>
@@ -675,7 +652,7 @@ onMounted(() => {
 
                                 <tr v-if="!store.users.length">
                                     <td colspan="6" class="empty-state">
-                                        لا توجد حسابات مسجلة في هذا المتجر.
+                                        لا توجد حسابات مسجلة في هذا الشركة.
                                     </td>
                                 </tr>
                             </tbody>
@@ -687,7 +664,7 @@ onMounted(() => {
             <!-- Empty State -->
             <div v-if="!groupedStores.length && !loading" class="empty-card">
                 <Store class="w-12 h-12 text-sa-muted mb-2 mx-auto" />
-                <p>لا توجد متاجر أو حسابات مطابقة لمعايير البحث الحالية.</p>
+                <p>لا توجد شركات أو حسابات مطابقة لمعايير البحث الحالية.</p>
             </div>
         </div>
 
@@ -700,7 +677,7 @@ onMounted(() => {
                     </div>
                     <div class="modal-title-group">
                         <h3 class="modal-title">تغيير كلمة مرور المستخدم</h3>
-                        <p class="modal-subtitle">المتجر: {{ targetUser?.tenantName }} | الحساب: {{ targetUser?.username }}</p>
+                        <p class="modal-subtitle">الشركة: {{ targetUser?.tenantName }} | الحساب: {{ targetUser?.username }}</p>
                     </div>
                     <button class="modal-close" @click="showResetModal = false">
                         <X class="w-5 h-5" />
@@ -788,8 +765,8 @@ onMounted(() => {
                         <UserPlus class="w-5 h-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div class="modal-title-group">
-                        <h3 class="modal-title">إضافة مستخدم جديد للمتجر</h3>
-                        <p class="modal-subtitle">سيتم إنشاء الحساب وربطه فوراً بمتجر: {{ selectedStoreForAdd?.name }}</p>
+                        <h3 class="modal-title">إضافة مستخدم جديد للشركة</h3>
+                        <p class="modal-subtitle">سيتم إنشاء الحساب وربطه فوراً بشركة: {{ selectedStoreForAdd?.name }}</p>
                     </div>
                     <button class="modal-close" @click="showAddUserModal = false">
                         <X class="w-5 h-5" />
@@ -822,9 +799,10 @@ onMounted(() => {
                     <div class="form-group">
                         <label class="form-label">الدور والصلاحيات</label>
                         <select v-model="newUserForm.roleId" class="form-select">
-                            <option :value="2">مدير متجر (Store Admin)</option>
-                            <option :value="3">مدير إداري (Manager)</option>
-                            <option :value="4">كاشير (Cashier)</option>
+                            <option :value="1">مدير النظام (Admin)</option>
+                            <option :value="2">مدير (Manager)</option>
+                            <option :value="3">محاسب (Accountant)</option>
+                            <option :value="4">موظف (Employee)</option>
                         </select>
                     </div>
                 </div>
@@ -851,7 +829,7 @@ onMounted(() => {
                     </div>
                     <div class="modal-title-group">
                         <h3 class="modal-title text-rose-600 dark:text-rose-400">تأكيد حذف المستخدم</h3>
-                        <p class="modal-subtitle">المتجر: {{ userToDelete?.tenantName }} ({{ userToDelete?.tenantCode }})</p>
+                        <p class="modal-subtitle">الشركة: {{ userToDelete?.tenantName }} ({{ userToDelete?.tenantCode }})</p>
                     </div>
                     <button class="modal-close" @click="showDeleteModal = false">
                         <X class="w-5 h-5" />
@@ -867,7 +845,7 @@ onMounted(() => {
                             ⚠️ هذا الحساب هو حساب مدير منصة رئيسي (Super Admin). يتطلب الحذف إدخال كلمة مرور الأمان والعمليات الحساسة.
                         </p>
                         <p v-else class="delete-warning-sub">
-                            سيتم حذف الحساب بالكامل من المتجر. في حال وجود فواتير أو ورديات سابقة مرتبطة به، سيوجهك النظام لتعطيل الحساب بدلاً من حذفه لضمان سلامة العمليات المحاسبية.
+                            سيتم حذف الحساب بالكامل من الشركة. إن كان للحساب سجلات مالية مرتبطة به فالأفضل تعطيله بدلاً من حذفه.
                         </p>
                     </div>
 

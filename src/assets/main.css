@@ -109,7 +109,7 @@ html[dir="ltr"] *:not(.pi):not(.pi *):not([class*="lucide"]) {
 } */
 
 :root {
-    /* Shaghal Brand Palette (#247DB6, #163D68, #D7EDF6, #8AC7E7) */
+    /* Kaya Brand Palette (#247DB6, #163D68, #D7EDF6, #8AC7E7) */
     --p-primary-0: #f0f7fc;
     --p-primary-50: #e8f3fa;
     --p-primary-100: #D7EDF6; /* Soft Ice Blue (Palette #3) */

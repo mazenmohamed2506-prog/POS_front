@@ -44,7 +44,6 @@ declare module 'vue' {
     LoadingSection: typeof import('./src/components/loadingSection.vue')['default']
     MultiSelect: typeof import('./src/volt/MultiSelect.vue')['default']
     NotificationMenu: typeof import('./src/components/NotificationMenu.vue')['default']
-    OfflineStatusBar: typeof import('./src/components/OfflineStatusBar.vue')['default']
     OrganizationChart: typeof import('./src/volt/OrganizationChart.vue')['default']
     Paginator: typeof import('./src/components/paginator.vue')['default']
     Popover: typeof import('./src/volt/Popover.vue')['default']
@@ -73,6 +72,5 @@ declare module 'vue' {
     TreeSelect: typeof import('./src/volt/TreeSelect.vue')['default']
     TreeTable: typeof import('./src/volt/TreeTable.vue')['default']
     ViewButton: typeof import('./src/components/viewButton.vue')['default']
-    VoiceToText: typeof import('./src/components/voiceToText.vue')['default']
   }
 }

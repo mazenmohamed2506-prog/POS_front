@@ -64,7 +64,7 @@ const handleLogin = async () => {
                 <h1 class="portal-title">بوابة مالك المنصة</h1>
                 <p class="portal-subtitle">Platform Owner Console • Super Admin</p>
                 <div class="badge-isolation">
-                    <span>بيئة تشغيل معزولة بالكامل عن المتاجر</span>
+                    <span>بيئة تشغيل معزولة بالكامل عن الشركات</span>
                 </div>
             </div>
 

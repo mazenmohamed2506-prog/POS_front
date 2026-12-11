@@ -6,7 +6,7 @@ import { useToastStore } from "@/stores/base/toastStore";
 import {
     User, Calendar, Clock, DollarSign, FileText, CheckCircle2,
     Clock3, XCircle, AlertCircle, Plus, Send, RefreshCw, Printer,
-    FileCheck, Shield, ChevronRight, Briefcase, Building2, Phone,
+    FileCheck, Shield, ChevronRight, Briefcase, Phone,
     Mail, MapPin, CreditCard, Sparkles, TrendingUp
 } from "lucide-vue-next";
 
@@ -103,7 +103,6 @@ const viewSlipDetails = (slip) => {
                         </div>
                         <p class="text-white/80 text-sm mt-1 flex items-center gap-4 flex-wrap">
                             <span class="flex items-center gap-1"><Briefcase :size="14" /> {{ essStore.profile?.position || '—' }}</span>
-                            <span class="flex items-center gap-1"><Building2 :size="14" /> {{ essStore.profile?.homeBranchName || 'الفرع الرئيسي' }}</span>
                             <span class="flex items-center gap-1"><Calendar :size="14" /> {{ formatDate(essStore.profile?.hireDate) }}</span>
                         </p>
                     </div>

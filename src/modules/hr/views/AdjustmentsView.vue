@@ -7,26 +7,13 @@ import { useToastStore } from "@/stores/base/toastStore";
 import {
     Coins, ArrowLeft, Search, Trash2, RefreshCw, Gift, MinusCircle, Scale,
     Plus, Download, Printer, AlertTriangle, CheckCircle2, TrendingUp,
-    FileText, Calendar, Building2, User, Clock, ArrowUpRight, Award, Check
+    FileText, Calendar, Building2, User, Clock, ArrowUpRight, Check
 } from "lucide-vue-next";
 
 const { t, locale } = useI18n();
 const payrollStore = usePayrollStore();
 const hrStore = useHrOperationsStore();
 const toastStore = useToastStore();
-
-// ── Commission Engine State ──
-const showCommissionDialog = ref(false);
-const handleRunCommissions = async () => {
-    try {
-        await hrStore.runCommissionCalculation({
-            month: slipsMonth.value,
-            year: slipsYear.value,
-            autoInjectIntoSalaryAdjustments: true
-        });
-        loadAdjustments();
-    } catch { }
-};
 
 // ── Filters & Search ──
 const searchQuery = ref("");
@@ -297,7 +284,7 @@ onMounted(() => {
                         <h1 class="page-title">{{ locale === 'ar' ? 'السلف والخصومات والمكافآت' : 'Advances & Adjustments' }}</h1>
                         <span class="period-badge">{{ getMonthLabel(slipsMonth) }} {{ slipsYear }}</span>
                     </div>
-                    <p class="page-subtitle">{{ locale === 'ar' ? 'إدارة السلف النقدية والمقسطة، مكافآت التميز، والخصومات والجزاءات' : 'Manage cash advances, installments, sales bonuses, and shift deductions' }}</p>
+                    <p class="page-subtitle">{{ locale === 'ar' ? 'إدارة السلف النقدية والمقسطة، مكافآت التميز، والخصومات والجزاءات' : 'Manage cash advances, installments, bonuses and deductions' }}</p>
                 </div>
             </div>
 
@@ -305,9 +292,6 @@ onMounted(() => {
             <div class="flex items-center gap-2 flex-wrap">
                 <Button :label="locale === 'ar' ? 'تصدير (CSV)' : 'Export CSV'" severity="secondary" outlined size="small" @click="exportAdjustmentsCsv" :disabled="filteredAdjustments.length === 0">
                     <template #icon><Download :size="15" class="me-1" /></template>
-                </Button>
-                <Button :label="locale === 'ar' ? 'احتساب العمولات والتارجت' : 'Sales Commissions'" severity="help" outlined size="small" @click="showCommissionDialog = true">
-                    <template #icon><Award :size="15" class="me-1" /></template>
                 </Button>
                 <Button :label="locale === 'ar' ? 'تسجيل سُلفة' : 'Add Advance'" severity="warn" size="small" @click="() => openNewAdjustment('Advance')">
                     <template #icon><Coins :size="15" class="me-1" /></template>
@@ -638,52 +622,6 @@ onMounted(() => {
                         <template #icon><Printer :size="15" class="me-1" /></template>
                     </Button>
                 </div>
-            </template>
-        </Dialog>
-
-        <!-- Commission Engine Dialog -->
-        <Dialog v-model:visible="showCommissionDialog" :header="locale === 'ar' ? 'محرك احتساب عمولات المبيعات والتارجت' : 'Sales Commission Engine'" modal :style="{ width: '750px' }">
-            <div class="flex flex-col gap-4 py-2">
-                <div class="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-xl border border-purple-200 dark:border-purple-800 text-xs flex flex-col md:flex-row items-center justify-between gap-3">
-                    <div>
-                        <span class="font-bold text-purple-900 dark:text-purple-200 block mb-0.5">{{ locale === 'ar' ? 'فترة الحساب المستهدفة:' : 'Calculation Period:' }}</span>
-                        <span class="text-surface-600 dark:text-surface-300 font-mono">{{ getMonthLabel(slipsMonth) }} {{ slipsYear }}</span>
-                    </div>
-                    <Button :label="locale === 'ar' ? 'تشغيل واحتساب وحقن العمولات' : 'Calculate & Inject'" severity="help" size="small" @click="handleRunCommissions" :loading="hrStore.isLoading">
-                        <template #icon><Award :size="16" class="me-1" /></template>
-                    </Button>
-                </div>
-
-                <!-- Results Table -->
-                <div v-if="hrStore.lastCommissionResults.length" class="flex flex-col gap-2">
-                    <span class="font-bold text-xs">{{ locale === 'ar' ? 'نتائج احتساب العمولات:' : 'Calculation Results:' }}</span>
-                    <DataTable :value="hrStore.lastCommissionResults" class="text-xs border rounded-lg overflow-hidden">
-                        <Column field="employeeName" :header="locale === 'ar' ? 'الموظف' : 'Employee'" />
-                        <Column field="totalActualSales" :header="locale === 'ar' ? 'المبيعات الفعلية' : 'Actual Sales'">
-                            <template #body="{ data }">
-                                <span class="font-mono font-bold">{{ formatCurrency(data.totalActualSales) }}</span>
-                            </template>
-                        </Column>
-                        <Column field="targetAmount" :header="locale === 'ar' ? 'التارجت' : 'Target'">
-                            <template #body="{ data }">
-                                <span class="font-mono text-surface-500">{{ formatCurrency(data.targetAmount) }}</span>
-                            </template>
-                        </Column>
-                        <Column field="targetAchieved" :header="locale === 'ar' ? 'التحقيق' : 'Achieved'">
-                            <template #body="{ data }">
-                                <Tag :value="data.targetAchieved ? (locale === 'ar' ? 'تم التحقيق' : 'Achieved') : (locale === 'ar' ? 'لم يتحقق' : 'Missed')" :severity="data.targetAchieved ? 'success' : 'danger'" class="text-xs" />
-                            </template>
-                        </Column>
-                        <Column field="totalCommissionEarned" :header="locale === 'ar' ? 'العمولة المستحقة' : 'Commission'">
-                            <template #body="{ data }">
-                                <span class="font-mono font-bold text-emerald-600">+{{ formatCurrency(data.totalCommissionEarned) }}</span>
-                            </template>
-                        </Column>
-                    </DataTable>
-                </div>
-            </div>
-            <template #footer>
-                <Button :label="$t('common.close')" severity="secondary" @click="showCommissionDialog = false" />
             </template>
         </Dialog>
     </div>

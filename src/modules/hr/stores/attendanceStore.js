@@ -14,12 +14,11 @@ export const useAttendanceStore = defineStore("attendance", () => {
 
     // ── Work Shifts ──
 
-    async function fetchWorkShifts(branchId = null) {
+    async function fetchWorkShifts() {
         isLoading.value = true;
         error.value = null;
         try {
             const params = {};
-            if (branchId) params.branchId = branchId;
             const response = await apiGet("/Attendance/shifts", { params });
             workShifts.value = response.data || [];
             return response.data;
@@ -150,13 +149,12 @@ export const useAttendanceStore = defineStore("attendance", () => {
         }
     }
 
-    async function fetchDailySummary(date = null, branchId = null) {
+    async function fetchDailySummary(date = null) {
         isLoading.value = true;
         error.value = null;
         try {
             const params = {};
             if (date) params.date = date;
-            if (branchId) params.branchId = branchId;
             const response = await apiGet("/Attendance/daily-summary", { params });
             dailySummary.value = response.data || null;
             return response.data;

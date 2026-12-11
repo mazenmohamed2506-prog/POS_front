@@ -9,8 +9,6 @@ export const useHrOperationsStore = defineStore("hrOperations", () => {
     const leaveRequests = ref([]);
     const contracts = ref([]);
     const documents = ref([]);
-    const commissionRules = ref([]);
-    const lastCommissionResults = ref([]);
     const settlements = ref([]);
     const isLoading = ref(false);
     const error = ref(null);
@@ -268,88 +266,6 @@ export const useHrOperationsStore = defineStore("hrOperations", () => {
         }
     }
 
-    // ── Sales Commission Rules & Target Engine ──
-
-    async function fetchCommissionRules(branchId = null) {
-        isLoading.value = true;
-        try {
-            const params = {};
-            if (branchId) params.branchId = branchId;
-            const res = await apiGet("/hr/commissions/rules", { params });
-            commissionRules.value = res.data || [];
-            return res.data;
-        } catch (err) {
-            console.error("Failed to fetch commission rules:", err);
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
-    async function createCommissionRule(payload) {
-        isLoading.value = true;
-        try {
-            const res = await apiPost("/hr/commissions/rules", payload, false);
-            toastStore.addSuccessToast("تم إضافة قاعدة عمولة المبيعات بنجاح");
-            await fetchCommissionRules();
-            return res.data;
-        } catch (err) {
-            const msg = err.response?.data?.message || "حدث خطأ أثناء إضافة القاعدة";
-            toastStore.addErrorToast(msg);
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
-    async function updateCommissionRule(id, payload) {
-        isLoading.value = true;
-        try {
-            const res = await apiPut(`/hr/commissions/rules/${id}`, payload, false);
-            toastStore.addSuccessToast("تم تحديث قاعدة العمولة");
-            await fetchCommissionRules();
-            return res.data;
-        } catch (err) {
-            const msg = err.response?.data?.message || "حدث خطأ أثناء تحديث القاعدة";
-            toastStore.addErrorToast(msg);
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
-    async function deleteCommissionRule(id) {
-        isLoading.value = true;
-        try {
-            await apiDelete(`/hr/commissions/rules/${id}`);
-            toastStore.addSuccessToast("تم حذف قاعدة العمولة");
-            await fetchCommissionRules();
-        } catch (err) {
-            const msg = err.response?.data?.message || "حدث خطأ أثناء حذف القاعدة";
-            toastStore.addErrorToast(msg);
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
-    async function runCommissionCalculation(payload) {
-        isLoading.value = true;
-        try {
-            const res = await apiPost("/hr/commissions/calculate", payload, false);
-            lastCommissionResults.value = res.data || [];
-            const achieved = (res.data || []).filter(r => r.targetAchieved).length;
-            toastStore.addSuccessToast(`تم احتساب العمولات بنجاح (${achieved} موظف حقق التارجت)`);
-            return res.data;
-        } catch (err) {
-            const msg = err.response?.data?.message || "حدث خطأ أثناء احتساب العمولات";
-            toastStore.addErrorToast(msg);
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
     // ── End of Service Settlements ──
 
     async function fetchSettlements(employeeId = null, status = null) {
@@ -421,8 +337,6 @@ export const useHrOperationsStore = defineStore("hrOperations", () => {
         leaveRequests,
         contracts,
         documents,
-        commissionRules,
-        lastCommissionResults,
         settlements,
         isLoading,
         error,
@@ -442,11 +356,6 @@ export const useHrOperationsStore = defineStore("hrOperations", () => {
         updateDocument,
         deleteDocument,
         scanDocumentAlerts,
-        fetchCommissionRules,
-        createCommissionRule,
-        updateCommissionRule,
-        deleteCommissionRule,
-        runCommissionCalculation,
         fetchSettlements,
         previewSettlement,
         createSettlement,

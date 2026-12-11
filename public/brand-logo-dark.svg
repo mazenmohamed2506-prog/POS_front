@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150" fill="none">
     <defs>
-        <linearGradient id="shaghal-dark-p1" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id="kaya-dark-p1" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#FFFFFF" />
             <stop offset="100%" stop-color="#D7EDF6" />
         </linearGradient>
-        <linearGradient id="shaghal-dark-p2" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id="kaya-dark-p2" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#D7EDF6" />
             <stop offset="100%" stop-color="#8AC7E7" />
         </linearGradient>
-        <linearGradient id="shaghal-dark-p3" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id="kaya-dark-p3" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#8AC7E7" />
             <stop offset="100%" stop-color="#247DB6" />
         </linearGradient>
     </defs>
     <!-- Left Pillar (Shortest) -->
-    <circle cx="22.5" cy="38" r="10" fill="url(#shaghal-dark-p1)" />
-    <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" fill="url(#shaghal-dark-p1)" />
+    <circle cx="22.5" cy="38" r="10" fill="url(#kaya-dark-p1)" />
+    <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" fill="url(#kaya-dark-p1)" />
     <!-- Center Pillar (Medium) -->
-    <circle cx="58.5" cy="27" r="10" fill="url(#shaghal-dark-p2)" />
-    <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" fill="url(#shaghal-dark-p2)" />
+    <circle cx="58.5" cy="27" r="10" fill="url(#kaya-dark-p2)" />
+    <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" fill="url(#kaya-dark-p2)" />
     <!-- Right Pillar (Tallest) -->
-    <circle cx="94.5" cy="19" r="10" fill="url(#shaghal-dark-p3)" />
-    <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" fill="url(#shaghal-dark-p3)" />
+    <circle cx="94.5" cy="19" r="10" fill="url(#kaya-dark-p3)" />
+    <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" fill="url(#kaya-dark-p3)" />
 </svg>

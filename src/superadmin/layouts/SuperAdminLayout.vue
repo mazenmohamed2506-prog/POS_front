@@ -8,9 +8,8 @@ import AppLogo from "@/components/common/AppLogo.vue";
 import "../assets/superAdminTheme.css";
 import {
     LayoutDashboard,
-    Store,
+    Building2,
     PlusCircle,
-    SlidersHorizontal,
     FileText,
     LogOut,
     Shield,
@@ -26,8 +25,7 @@ import {
     Moon,
     Download,
     Menu,
-    X,
-    Network
+    X
 } from "lucide-vue-next";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 
@@ -67,11 +65,9 @@ onMounted(() => {
 
 const navigation = computed(() => [
     { name: t("superadmin.dashboard"), path: "/admin/dashboard", icon: LayoutDashboard },
-    { name: t("superadmin.tenants"), path: "/admin/tenants", icon: Store },
-    { name: locale.value === 'ar' ? 'هيكل السلاسل والفروع' : 'Chains & Branches Hierarchy', path: "/admin/hierarchy-tree", icon: Network },
+    { name: t("superadmin.tenants"), path: "/admin/tenants", icon: Building2 },
     { name: t("superadmin.createTenant"), path: "/admin/tenants/create", icon: PlusCircle },
     { name: t("superadmin.users"), path: "/admin/users", icon: KeyRound },
-    { name: t("superadmin.presets"), path: "/admin/presets", icon: SlidersHorizontal },
     { name: t("superadmin.auditLogs"), path: "/admin/audit-logs", icon: FileText },
     { name: t("superadmin.settings"), path: "/admin/settings", icon: Activity },
 ]);
@@ -135,10 +131,10 @@ const handleLogout = () => {
 
                 <div class="nav-divider"></div>
 
-                <!-- Back to POS App -->
+                <!-- Back to the company app -->
                 <router-link to="/pos" class="nav-item return-link">
                     <ExternalLink class="nav-icon" />
-                    <span class="nav-label">{{ $t('superadmin.returnToPos') }}</span>
+                    <span class="nav-label">{{ $t('superadmin.returnToApp') }}</span>
                 </router-link>
             </nav>
 
@@ -182,7 +178,6 @@ const handleLogout = () => {
                                 route.meta?.title ||
                                 (route.path.includes("create") ? $t('superadmin.createTenant') :
                                  route.path.includes("tenants") ? $t('superadmin.tenants') :
-                                 route.path.includes("presets") ? $t('superadmin.presets') :
                                  route.path.includes("audit") ? $t('superadmin.auditLogs') : $t('superadmin.dashboard'))
                             }}
                         </span>

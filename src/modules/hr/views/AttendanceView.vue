@@ -3,7 +3,6 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAttendanceStore } from "@/modules/hr/stores/attendanceStore";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
-import { useBaseStore } from "@/stores/base/baseStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import {
     Clock, Calendar, Users, Plus, Search, RefreshCw, CheckCircle2,
@@ -15,14 +14,12 @@ import {
 const { t, locale } = useI18n();
 const attendanceStore = useAttendanceStore();
 const payrollStore = usePayrollStore();
-const baseStore = useBaseStore();
 const toastStore = useToastStore();
 
 const activeTab = ref("attendance"); // "attendance", "shifts", "monthly"
 
-// ── Date and Branch State ──
+// ── Date State ──
 const selectedDate = ref(new Date().toISOString().split("T")[0]);
-const selectedBranch = ref(null);
 const statusFilter = ref("all");
 const searchQuery = ref("");
 
@@ -36,7 +33,6 @@ const shiftForm = ref({
     gracePeriodMinutes: 15,
     earlyLeaveGraceMinutes: 10,
     totalHours: 8.0,
-    branchId: null,
     isActive: true
 });
 
@@ -62,14 +58,6 @@ const monthlyMonth = ref(new Date().getMonth() + 1);
 const monthlyYear = ref(new Date().getFullYear());
 
 // ── Options ──
-const branchOptions = computed(() => {
-    const list = [{ label: locale.value === "ar" ? "كل الفروع" : "All Branches", value: null }];
-    (baseStore.branches || []).forEach(b => {
-        list.push({ label: b.name, value: b.id });
-    });
-    return list;
-});
-
 const employeeOptions = computed(() => {
     return (payrollStore.employees || [])
         .filter(e => e.isActive !== false)
@@ -113,18 +101,17 @@ const filteredRecords = computed(() => {
 // ── Data Loaders ──
 const loadAttendanceData = async () => {
     await Promise.all([
-        attendanceStore.fetchDailySummary(selectedDate.value, selectedBranch.value),
+        attendanceStore.fetchDailySummary(selectedDate.value),
         attendanceStore.fetchAttendanceHistory({
             startDate: selectedDate.value,
             endDate: selectedDate.value,
-            branchId: selectedBranch.value,
             status: statusFilter.value !== "all" ? statusFilter.value : null
         })
     ]);
 };
 
 const loadShifts = async () => {
-    await attendanceStore.fetchWorkShifts(selectedBranch.value);
+    await attendanceStore.fetchWorkShifts();
 };
 
 const loadMonthlySummary = async () => {
@@ -146,7 +133,7 @@ onMounted(async () => {
     ]);
 });
 
-watch([selectedDate, selectedBranch, statusFilter], () => {
+watch([selectedDate, statusFilter], () => {
     loadAttendanceData();
 });
 
@@ -200,7 +187,6 @@ const openNewShift = () => {
         gracePeriodMinutes: 15,
         earlyLeaveGraceMinutes: 10,
         totalHours: 8.0,
-        branchId: null,
         isActive: true
     };
     showShiftDialog.value = true;
@@ -215,7 +201,6 @@ const openEditShift = (shift) => {
         gracePeriodMinutes: shift.gracePeriodMinutes,
         earlyLeaveGraceMinutes: shift.earlyLeaveGraceMinutes,
         totalHours: shift.totalHours,
-        branchId: shift.branchId,
         isActive: shift.isActive
     };
     showShiftDialog.value = true;
@@ -500,10 +485,6 @@ const getStatusBadgeLabel = (status) => {
                         <InputText type="date" v-model="selectedDate" class="text-xs font-mono w-36" />
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <label class="text-xs font-bold text-surface-500">{{ locale === 'ar' ? 'الفرع:' : 'Branch:' }}</label>
-                        <Select v-model="selectedBranch" :options="branchOptions" optionLabel="label" optionValue="value" class="text-xs w-36" />
-                    </div>
-                    <div class="flex items-center gap-1.5">
                         <label class="text-xs font-bold text-surface-500">{{ locale === 'ar' ? 'الحالة:' : 'Status:' }}</label>
                         <Select v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" class="text-xs w-32" />
                     </div>
@@ -614,10 +595,6 @@ const getStatusBadgeLabel = (status) => {
                                 <span>{{ locale === 'ar' ? 'سماح الانصراف المبكر:' : 'Early Leave Grace:' }}</span>
                                 <span class="font-mono font-bold text-surface-700 dark:text-surface-300">{{ shift.earlyLeaveGraceMinutes }} {{ locale === 'ar' ? 'دقيقة' : 'mins' }}</span>
                             </div>
-                            <div class="flex justify-between" v-if="shift.branchName">
-                                <span>{{ locale === 'ar' ? 'الفرع:' : 'Branch:' }}</span>
-                                <span class="font-semibold text-surface-700 dark:text-surface-300">{{ shift.branchName }}</span>
-                            </div>
                         </div>
                     </div>
 
@@ -706,11 +683,6 @@ const getStatusBadgeLabel = (status) => {
                         <label class="font-bold text-xs">{{ locale === 'ar' ? 'سماح الانصراف المبكر' : 'Early Grace (Mins)' }}</label>
                         <InputNumber v-model="shiftForm.earlyLeaveGraceMinutes" :min="0" fluid />
                     </div>
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <label class="font-bold text-xs">{{ locale === 'ar' ? 'الفرع المخصص (اختياري)' : 'Branch' }}</label>
-                    <Select v-model="shiftForm.branchId" :options="branchOptions" optionLabel="label" optionValue="value" fluid />
                 </div>
             </div>
             <template #footer>

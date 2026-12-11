@@ -11,14 +11,7 @@ import {
     ShieldAlert,
     CheckCircle2,
     PlusCircle,
-    SlidersHorizontal,
     FileText,
-    ArrowUpRight,
-    Sparkles,
-    ShoppingBag,
-    HeartPulse,
-    Scissors,
-    Utensils,
     ExternalLink,
     Clock,
     Activity,
@@ -27,8 +20,7 @@ import {
     Zap,
     Building2,
     ChevronLeft,
-    RefreshCw,
-    Network
+    RefreshCw
 } from "lucide-vue-next";
 
 const router = useRouter();
@@ -44,7 +36,6 @@ const stats = ref({
     totalProducts: 0,
     totalOrders: 0,
     signupsLast30Days: 0,
-    businessTypeBreakdown: [],
     recentTenants: []
 });
 
@@ -64,27 +55,8 @@ const handleImpersonate = async (tenantId) => {
     try {
         await authStore.impersonateTenant(tenantId, router);
     } catch (e) {
-        toastStore.addErrorToast("تعذر الدخول للمتجر المطلوب");
+        toastStore.addErrorToast("تعذر الدخول للشركة المطلوبة");
     }
-};
-
-const getCategoryIcon = (type) => {
-    const t = String(type || '').toLowerCase();
-    if (t.includes('pharmacy') || t.includes('صيدل') || t.includes('طبي')) return HeartPulse;
-    if (t.includes('retail') || t.includes('ماركت') || t.includes('تجزئ')) return ShoppingBag;
-    if (t.includes('restaurant') || t.includes('مطعم') || t.includes('كافيه')) return Utensils;
-    if (t.includes('salon') || t.includes('صالون') || t.includes('تجميل')) return Scissors;
-    return Building2;
-};
-
-const getCategoryColor = (type, index = 0) => {
-    const colors = ['#6366f1', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
-    const t = String(type || '').toLowerCase();
-    if (t.includes('pharmacy') || t.includes('صيدل')) return '#10b981';
-    if (t.includes('retail') || t.includes('ماركت')) return '#3b82f6';
-    if (t.includes('restaurant') || t.includes('مطعم')) return '#f59e0b';
-    if (t.includes('salon') || t.includes('صالون')) return '#ec4899';
-    return colors[index % colors.length];
 };
 
 const getAvatarGradient = (name = '', index = 0) => {
@@ -131,14 +103,14 @@ onMounted(() => {
                         لوحة المؤشرات والقيادة العليا
                     </h1>
                     <p class="hero-subheading">
-                        مراقبة وإدارة كافة المتاجر والمشتركين، تراخيص الفروع، وتدقيق العمليات المباشرة عبر المنصة
+                        مراقبة وإدارة الشركات المسجلة وتدقيق العمليات المباشرة عبر المنصة
                     </p>
 
                     <!-- Quick Hero Highlights -->
                     <div class="hero-quick-highlights">
                         <div class="quick-chip">
                             <Store class="w-4 h-4 text-indigo-300" />
-                            <span>{{ stats.totalTenants }} متجر مسجل</span>
+                            <span>{{ stats.totalTenants }} شركة مسجلة</span>
                         </div>
                         <div class="quick-chip">
                             <Users class="w-4 h-4 text-emerald-300" />
@@ -157,28 +129,19 @@ onMounted(() => {
                             <PlusCircle class="w-5 h-5" />
                         </div>
                         <div class="cta-text">
-                            <span class="cta-main">إنشاء متجر جديد</span>
+                            <span class="cta-main">إنشاء شركة جديدة</span>
                             <span class="cta-sub">إضافة مشترك وترخيصه</span>
                         </div>
                     </router-link>
 
-                    <router-link to="/admin/hierarchy-tree" class="cta-btn secondary-cta">
-                        <div class="cta-icon-wrap">
-                            <Network class="w-5 h-5 text-indigo-300" />
-                        </div>
-                        <div class="cta-text">
-                            <span class="cta-main">هيكل السلاسل والفروع</span>
-                            <span class="cta-sub">الخريطة الشجرية الشاملة</span>
-                        </div>
-                    </router-link>
 
                     <router-link to="/admin/tenants" class="cta-btn tertiary-cta">
                         <div class="cta-icon-wrap">
                             <Building2 class="w-5 h-5" />
                         </div>
                         <div class="cta-text">
-                            <span class="cta-main">سجل المتاجر</span>
-                            <span class="cta-sub">{{ stats.totalTenants }} متجر بالمنظومة</span>
+                            <span class="cta-main">سجل الشركات</span>
+                            <span class="cta-sub">{{ stats.totalTenants }} شركة بالمنظومة</span>
                         </div>
                     </router-link>
                 </div>
@@ -192,7 +155,7 @@ onMounted(() => {
                 <div class="kpi-accent-bar"></div>
                 <div class="kpi-top">
                     <div class="kpi-meta">
-                        <span class="kpi-label">إجمالي المتاجر المشتركة</span>
+                        <span class="kpi-label">إجمالي الشركات المسجلة</span>
                         <div class="kpi-number font-mono">{{ stats.totalTenants }}</div>
                     </div>
                     <div class="kpi-medallion indigo">
@@ -204,7 +167,7 @@ onMounted(() => {
                         <TrendingUp class="w-3.5 h-3.5" />
                         <span>+{{ stats.signupsLast30Days }} مسجل هذا الشهر</span>
                     </div>
-                    <span class="kpi-hint">متاجر مفعلة بالمنصة</span>
+                    <span class="kpi-hint">شركات مفعّلة بالمنصة</span>
                 </div>
             </div>
 
@@ -213,7 +176,7 @@ onMounted(() => {
                 <div class="kpi-accent-bar"></div>
                 <div class="kpi-top">
                     <div class="kpi-meta">
-                        <span class="kpi-label">المتاجر النشطة حالياً</span>
+                        <span class="kpi-label">الشركات النشطة حالياً</span>
                         <div class="kpi-number font-mono text-emerald-600 dark:text-emerald-400">
                             {{ stats.activeTenants }}
                         </div>
@@ -236,7 +199,7 @@ onMounted(() => {
                 <div class="kpi-accent-bar"></div>
                 <div class="kpi-top">
                     <div class="kpi-meta">
-                        <span class="kpi-label">المتاجر الموقوفة / المعلقة</span>
+                        <span class="kpi-label">الشركات الموقوفة</span>
                         <div class="kpi-number font-mono" :class="stats.suspendedTenants > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'">
                             {{ stats.suspendedTenants }}
                         </div>
@@ -247,7 +210,7 @@ onMounted(() => {
                 </div>
                 <div class="kpi-bottom">
                     <div class="kpi-trend" :class="stats.suspendedTenants > 0 ? 'negative' : 'neutral'">
-                        <span>{{ stats.suspendedTenants > 0 ? 'تحتاج مراجعة وتجديد' : 'لا توجد متاجر معلقة' }}</span>
+                        <span>{{ stats.suspendedTenants > 0 ? 'تحتاج مراجعة وتجديد' : 'لا توجد شركات موقوفة' }}</span>
                     </div>
                     <span class="kpi-hint">حسابات متوقفة</span>
                 </div>
@@ -268,7 +231,7 @@ onMounted(() => {
                 <div class="kpi-bottom">
                     <div class="kpi-trend neutral">
                         <ShieldCheck class="w-3.5 h-3.5 text-indigo-400" />
-                        <span>مدراء وكاشيرات وفروع</span>
+                        <span>مديرون ومحاسبون وموظفون</span>
                     </div>
                     <span class="kpi-hint">صلاحيات آمنة</span>
                 </div>
@@ -331,12 +294,12 @@ onMounted(() => {
                             <Clock class="w-5 h-5 text-blue-500" />
                         </div>
                         <div>
-                            <h2 class="card-main-title">أحدث المتاجر المنضمة</h2>
-                            <p class="card-sub-title">سجل المتاجر والمشتركين الجدد بالمنصة</p>
+                            <h2 class="card-main-title">أحدث الشركات</h2>
+                            <p class="card-sub-title">سجل الشركات والمشتركين الجدد بالمنصة</p>
                         </div>
                     </div>
                     <router-link to="/admin/tenants" class="view-all-link">
-                        <span>عرض كافة المتاجر ({{ stats.totalTenants }})</span>
+                        <span>عرض كافة الشركات ({{ stats.totalTenants }})</span>
                         <ChevronLeft class="w-4 h-4" />
                     </router-link>
                 </div>
@@ -345,8 +308,7 @@ onMounted(() => {
                     <table class="modern-tenants-table">
                         <thead>
                             <tr>
-                                <th>اسم المتجر والكود</th>
-                                <th>النشاط التجاري</th>
+                                <th>اسم الشركة والرمز</th>
                                 <th style="text-align: center;">الحالة</th>
                                 <th style="text-align: end;">الإجراءات السريعة</th>
                             </tr>
@@ -367,12 +329,6 @@ onMounted(() => {
                                         </div>
                                     </div>
                                 </td>
-                                <td>
-                                    <div class="business-type-pill">
-                                        <component :is="getCategoryIcon(tenant.businessType)" class="w-3.5 h-3.5 text-indigo-500" />
-                                        <span>{{ tenant.businessType || 'عام / تجزئة' }}</span>
-                                    </div>
-                                </td>
                                 <td style="text-align: center;">
                                     <span class="status-indicator-pill" :class="tenant.isActive ? 'active' : 'suspended'">
                                         <span class="status-dot-sm"></span>
@@ -384,7 +340,7 @@ onMounted(() => {
                                         <router-link
                                             :to="`/admin/tenants/${tenant.id}`"
                                             class="table-btn manage-btn"
-                                            title="إدارة بيانات المتجر والموديولات"
+                                            title="إدارة بيانات الشركة"
                                         >
                                             <span>إدارة</span>
                                         </router-link>
@@ -392,97 +348,23 @@ onMounted(() => {
                                             v-if="tenant.isActive"
                                             class="table-btn impersonate-btn cursor-pointer"
                                             @click="handleImpersonate(tenant.id)"
-                                            title="تسجيل الدخول المباشر إلى لوحة المتجر"
+                                            title="تسجيل الدخول المباشر إلى لوحة الشركة"
                                         >
                                             <ExternalLink class="w-3.5 h-3.5" />
-                                            <span>دخول للمتجر</span>
+                                            <span>دخول للشركة</span>
                                         </button>
                                     </div>
                                 </td>
                             </tr>
 
                             <tr v-if="!stats.recentTenants?.length">
-                                <td colspan="4" class="empty-table-state">
-                                    <Store class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
-                                    <p>لا توجد متاجر مضافة حتى الآن في المنظومة.</p>
+                                <td colspan="3" class="empty-table-state">
+                                    <Building2 class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
+                                    <p>لا توجد شركات مضافة حتى الآن في المنظومة.</p>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
-            </div>
-
-            <!-- Right Card: Business Types Distribution -->
-            <div class="glass-card breakdown-card">
-                <div class="glass-card-header">
-                    <div class="card-title-group">
-                        <div class="title-icon-badge purple">
-                            <SlidersHorizontal class="w-5 h-5 text-indigo-500" />
-                        </div>
-                        <div>
-                            <h2 class="card-main-title">توزيع الأنشطة التجارية</h2>
-                            <p class="card-sub-title">توزيع المتاجر حسب طبيعة النشاط والباقات</p>
-                        </div>
-                    </div>
-                    <router-link to="/admin/presets" class="view-all-link">
-                        <span>إدارة الباقات</span>
-                        <ArrowUpRight class="w-4 h-4" />
-                    </router-link>
-                </div>
-
-                <div class="breakdown-body">
-                    <div
-                        v-for="(item, idx) in stats.businessTypeBreakdown"
-                        :key="item.businessType"
-                        class="breakdown-card-item"
-                    >
-                        <div class="item-head">
-                            <div class="item-identity">
-                                <div
-                                    class="type-icon-wrapper"
-                                    :style="{
-                                        backgroundColor: `${getCategoryColor(item.displayName, idx)}18`,
-                                        color: getCategoryColor(item.displayName, idx)
-                                    }"
-                                >
-                                    <component :is="getCategoryIcon(item.displayName)" class="w-4 h-4" />
-                                </div>
-                                <div class="type-name-wrap">
-                                    <span class="item-name">{{ item.displayName }}</span>
-                                    <span class="item-perc font-mono text-xs text-slate-400">
-                                        {{ stats.totalTenants ? Math.round((item.count / stats.totalTenants) * 100) : 0 }}% من الإجمالي
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="item-count-badge font-mono">
-                                {{ item.count }} {{ item.count === 1 ? 'متجر' : 'متاجر' }}
-                            </div>
-                        </div>
-
-                        <!-- Progress Bar with glowing tip -->
-                        <div class="progress-track">
-                            <div
-                                class="progress-bar"
-                                :style="{
-                                    width: stats.totalTenants ? `${(item.count / stats.totalTenants) * 100}%` : '0%',
-                                    background: `linear-gradient(90deg, ${getCategoryColor(item.displayName, idx)}, ${getCategoryColor(item.displayName, idx)}dd)`
-                                }"
-                            ></div>
-                        </div>
-                    </div>
-
-                    <div v-if="!stats.businessTypeBreakdown?.length" class="empty-table-state">
-                        <SlidersHorizontal class="w-10 h-10 text-slate-400 mb-2 mx-auto" />
-                        <p>لا توجد بيانات توزيع أنشطة متاحة حالياً.</p>
-                    </div>
-
-                    <!-- Summary Footnote -->
-                    <div class="breakdown-footer" v-if="stats.businessTypeBreakdown?.length">
-                        <div class="footer-tip">
-                            <Sparkles class="w-4 h-4 text-amber-500" />
-                            <span>يمكن تخصيص الموديولات والقوائم لكل نشاط بشكل مستقل من قسم الباقات.</span>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

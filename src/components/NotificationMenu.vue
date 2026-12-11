@@ -144,6 +144,7 @@ import { ref, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import Popover from "@/volt/Popover.vue";
 import { useNotificationStore } from "@/modules/settings/stores/notificationStore";
+import { categoryOptions, categoryIcon } from "@/modules/settings/notificationCategories";
 import {
     Bell,
     BellOff,
@@ -151,10 +152,6 @@ import {
     RefreshCw,
     Trash2,
     ArrowLeft,
-    Package,
-    ShoppingBag,
-    Repeat,
-    DollarSign,
     ShieldAlert
 } from "lucide-vue-next";
 
@@ -162,14 +159,7 @@ const store = useNotificationStore();
 const router = useRouter();
 const menuPopoverRef = ref(null);
 
-const categories = [
-    { key: "all", label: "الكل" },
-    { key: "stock", label: "المخزون" },
-    { key: "sales", label: "المبيعات" },
-    { key: "shift", label: "الورديات" },
-    { key: "receivables", label: "الديون" },
-    { key: "system", label: "النظام" }
-];
+const categories = categoryOptions("ar");
 
 function toggleMenu(event) {
     if (menuPopoverRef.value) {
@@ -218,20 +208,7 @@ function getTypeStyle(type) {
     }
 }
 
-function getCategoryIcon(category) {
-    switch (category?.toLowerCase()) {
-        case "stock":
-            return Package;
-        case "sales":
-            return ShoppingBag;
-        case "shift":
-            return Repeat;
-        case "receivables":
-            return DollarSign;
-        default:
-            return ShieldAlert;
-    }
-}
+const getCategoryIcon = categoryIcon;
 
 function formatTimeAgo(dateString) {
     if (!dateString) return "";

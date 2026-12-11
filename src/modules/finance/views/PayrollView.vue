@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from "vue";
+import { ref, reactive, computed, onMounted, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
-import { useReportStore } from "@/modules/analytics/stores/reportStore";
+import { apiGet } from "@/utilities/fetchApi";
 import { useUserStore } from "@/modules/identity/stores/userStore";
+import { roleLabel as roleLabelFor } from "@/modules/identity/permissionCatalog";
 import { useToastStore } from "@/stores/base/toastStore";
 import { isValidEmail, isValidEgyptianPhone } from "@/utilities/validations";
 import {
@@ -16,7 +17,8 @@ import HelpDrawer from "@/components/HelpDrawer.vue";
 
 const { t, locale } = useI18n();
 const payrollStore = usePayrollStore();
-const reportStore = useReportStore();
+// Payroll report: salary payments in a date range (GET /Payroll/payments)
+const reportStore = reactive({ payrollData: null, isLoading: false });
 const userStore = useUserStore();
 const toastStore = useToastStore();
 
@@ -64,7 +66,7 @@ const userOptions = computed(() => {
     ];
     if (userStore.users && userStore.users.length) {
         userStore.users.forEach(u => {
-            const roleLabel = u.role === 'Manager' ? (locale.value === 'ar' ? 'مدير' : 'Manager') : u.role === 'Cashier' ? (locale.value === 'ar' ? 'كاشير' : 'Cashier') : u.role;
+            const roleLabel = roleLabelFor(u.role, locale.value);
             list.push({
                 label: `${u.username}${roleLabel ? ` (${roleLabel})` : ''}`,
                 value: u.id
@@ -317,11 +319,17 @@ const reportSummary = computed(() => {
     return { totalAmount, totalEmployees, totalPayments };
 });
 
-const generateReport = () => {
-    reportStore.fetchPayrollReport({
+const generateReport = async () => {
+    reportStore.isLoading = true;
+    try {
+        const res = await apiGet("/Payroll/payments", { params: {
         startDate: new Date(reportForm.value.startDate).toISOString(),
         endDate: new Date(reportForm.value.endDate + 'T23:59:59').toISOString()
-    });
+        } });
+        reportStore.payrollData = res.data || [];
+    } finally {
+        reportStore.isLoading = false;
+    }
 };
 
 const printReport = async () => {
@@ -493,7 +501,7 @@ const adjustmentForm = ref({
 
 const adjustmentTypeOptions = computed(() => [
     { label: locale.value === 'ar' ? "سُلفة (Advance)" : "Advance", value: "Advance" },
-    { label: locale.value === 'ar' ? "عمولة مبيعات (Commission)" : "Commission", value: "Commission" },
+    { label: locale.value === 'ar' ? "عمولة (Commission)" : "Commission", value: "Commission" },
     { label: locale.value === 'ar' ? "خصم (Deduction)" : "Deduction", value: "Deduction" },
     { label: locale.value === 'ar' ? "مكافأة / بونص (Bonus)" : "Bonus", value: "Bonus" }
 ]);
@@ -954,12 +962,6 @@ const helpTips = computed(() => {
                                     </div>
                                 </template>
                             </Column>
-                            <Column field="accrualJournalEntryId" :header="locale === 'ar' ? 'القيد المحاسبي' : 'Journal #'" sortable style="min-width: 130px">
-                                <template #body="{ data }">
-                                    <Tag v-if="data.accrualJournalEntryId" :value="`قيد #${data.accrualJournalEntryId}`" severity="info" class="font-mono text-xs" />
-                                    <span v-else class="text-surface-400 text-xs font-mono">—</span>
-                                </template>
-                            </Column>
                             <Column :header="locale === 'ar' ? 'إجراء' : 'Action'" style="min-width: 120px; text-align: center">
                                 <template #body="{ data }">
                                     <Button
@@ -1200,7 +1202,7 @@ const helpTips = computed(() => {
                             <div class="print-header-content">
                                 <div class="print-header-brand">
                                     <h2>{{ locale === 'ar' ? 'تقرير الرواتب والأجور المترتبة والمصروفة' : 'Payroll & Salaries Statement' }}</h2>
-                                    <p>{{ locale === 'ar' ? 'نظام إدارة المبيعات والمخازن (POS System)' : 'POS & Warehouse Management System' }}</p>
+                                    <p>{{ locale === 'ar' ? 'كايا إيجنسي لإدارة الفعاليات' : 'Kaya Agency — Event Management' }}</p>
                                 </div>
                                 <div class="print-header-meta font-mono">
                                     <p><span>{{ locale === 'ar' ? 'الفترة:' : 'Period:' }}</span> {{ reportForm.startDate }} {{ locale === 'ar' ? 'إلى' : 'to' }} {{ reportForm.endDate }}</p>
@@ -1326,7 +1328,7 @@ const helpTips = computed(() => {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div class="flex flex-col gap-1.5">
                         <label class="font-bold text-sm required">{{ locale === 'ar' ? 'المسمى الوظيفي (المنصب)' : 'Job Title / Position' }}</label>
-                        <InputText v-model="employeeForm.position" fluid :placeholder="locale === 'ar' ? 'مثال: كاشير / مدير فرع' : 'e.g. Cashier / Branch Manager'" />
+                        <InputText v-model="employeeForm.position" fluid :placeholder="locale === 'ar' ? 'مثال: منسق فعاليات / مدير مشروعات' : 'e.g. Event Coordinator / Project Manager'" />
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label class="font-bold text-sm">{{ locale === 'ar' ? 'تاريخ التعيين' : 'Hire Date' }}</label>
@@ -1383,7 +1385,7 @@ const helpTips = computed(() => {
                         fluid
                         placeholder="اختر حساب المستخدم..."
                     />
-                    <small class="text-surface-500">يتيح ربط الموظف بالحساب ربط سجل المبيعات والشيفتات به في النظام.</small>
+                    <small class="text-surface-500">يتيح ربط الموظف بحساب مستخدم ظهور بوابة الموظف له وتسجيل عملياته باسمه.</small>
                 </div>
 
                 <div v-if="editingEmployee" class="flex items-center gap-3 pt-2">
@@ -1659,7 +1661,7 @@ const helpTips = computed(() => {
 
                 <div class="flex flex-col gap-2">
                     <label class="font-bold">{{ locale === 'ar' ? 'السبب / الملاحظات' : 'Reason / Notes' }}</label>
-                    <Textarea v-model="adjustmentForm.reason" rows="2" :placeholder="locale === 'ar' ? 'مثال: خصم بسبب الخطأ في الشيفت / سلفة مقسطة لشراء مستلزمات / بونص مبيعات' : 'e.g. Sales bonus / Shift deduction / Personal loan'" fluid />
+                    <Textarea v-model="adjustmentForm.reason" rows="2" :placeholder="locale === 'ar' ? 'مثال: خصم بسبب تأخير / سلفة مقسطة لشراء مستلزمات / بونص مبيعات' : 'e.g. Sales bonus / Shift deduction / Personal loan'" fluid />
                 </div>
             </div>
             <template #footer>

@@ -48,9 +48,9 @@ export default defineConfig({
             ],
             manifest: {
                 id: "/",
-                name: "منصة شغال - Shaghal POS",
-                short_name: "شغال",
-                description: "منصة شغال لإدارة نقاط البيع والمتاجر والمخزون",
+                name: "كايا - Kaya Agency",
+                short_name: "كايا",
+                description: "كايا إيجنسي لإدارة الفعاليات والعملاء والموردين",
                 theme_color: "#101828",
                 background_color: "#101828",
                 display: "standalone",
@@ -144,8 +144,7 @@ export default defineConfig({
             "lucide-vue-next",
             "date-fns",
             "@vueuse/core",
-            "dexie",
-            "jsbarcode",
+
             "chart.js",
             "vue-chartjs"
         ]

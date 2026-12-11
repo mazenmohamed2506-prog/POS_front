@@ -2,7 +2,6 @@
 import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
-import { useReportStore } from "@/modules/analytics/stores/reportStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import { validateDateRange } from "@/utilities/functions";
 import {
@@ -13,7 +12,6 @@ import {
 
 const { t, locale } = useI18n();
 const payrollStore = usePayrollStore();
-const reportStore = useReportStore();
 const toastStore = useToastStore();
 
 // ── Search & Filter State ──
@@ -564,7 +562,7 @@ onMounted(() => {
                         <div class="r-line"></div>
                     </div>
                     <div class="r-sig">
-                        <span>{{ locale === 'ar' ? 'اعتماد الصندوق / الإدارة' : 'Cashier / Admin Signature' }}</span>
+                        <span>{{ locale === 'ar' ? 'اعتماد الصندوق / الإدارة' : 'Treasury / Admin Signature' }}</span>
                         <div class="r-line"></div>
                     </div>
                 </div>

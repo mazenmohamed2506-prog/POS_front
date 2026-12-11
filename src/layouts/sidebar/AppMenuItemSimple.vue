@@ -82,18 +82,10 @@ function checkActiveRoute(item) {
     return route.path === item.to;
 }
 
-import { useBusinessContext } from "@/composables/useBusinessContext";
-
-const { navLabels } = useBusinessContext();
-
 // Get the display name based on current locale
 const displayName = computed(() => {
     if (props.item.i18nKey) {
         return t(props.item.i18nKey);
-    }
-    // Dynamic business-type-aware label via navKey
-    if (props.item.navKey && navLabels.value[props.item.navKey]) {
-        return navLabels.value[props.item.navKey];
     }
     if (locale.value === "ar") {
         return props.item.nameAr || props.item.nameEn || props.item.label || "";

@@ -3,7 +3,6 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useHrOperationsStore } from "@/modules/hr/stores/hrOperationsStore";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
-import { useBaseStore } from "@/stores/base/baseStore";
 import { useToastStore } from "@/stores/base/toastStore";
 import {
     CalendarDays, FileText, ShieldAlert, CheckCircle2, XCircle, Clock,
@@ -14,7 +13,6 @@ import {
 const { t, locale } = useI18n();
 const hrStore = useHrOperationsStore();
 const payrollStore = usePayrollStore();
-const baseStore = useBaseStore();
 const toastStore = useToastStore();
 
 const activeTab = ref("leaves"); // "leaves", "contracts", "documents"

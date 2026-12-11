@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
 import { useUserStore } from "@/modules/identity/stores/userStore";
+import { roleLabel as roleLabelFor } from "@/modules/identity/permissionCatalog";
 import { useToastStore } from "@/stores/base/toastStore";
 import { isValidEmail, isValidEgyptianPhone } from "@/utilities/validations";
 import {
@@ -30,7 +31,7 @@ const employeeTableFilters = ref({ global: { value: "", matchMode: "contains" } 
 
 // ── Position Presets for Form ──
 const positionPresets = [
-    "كاشير", "مدير فرع", "صيدلي", "مسؤول مخزن", "محاسب", "مشرف مبيعات", "موظف توصيل", "أخصائي مشتريات"
+    "منسق فعاليات", "مدير مشروعات", "مسؤول مشتريات", "مشرف موقع", "فني إضاءة وصوت", "مصمم", "محاسب", "مندوب مبيعات"
 ];
 
 // ── Employee Form & Dialog ──
@@ -59,7 +60,6 @@ const employeeForm = ref({
     bankAccountNumber: "",
     iban: "",
     userId: null,
-    homeBranchId: null,
     managerId: null,
     isActive: true
 });
@@ -99,7 +99,7 @@ const userOptions = computed(() => {
     ];
     if (userStore.users && userStore.users.length) {
         userStore.users.forEach(u => {
-            const roleLabel = u.role === 'Manager' ? (locale.value === 'ar' ? 'مدير' : 'Manager') : u.role === 'Cashier' ? (locale.value === 'ar' ? 'كاشير' : 'Cashier') : u.role;
+            const roleLabel = roleLabelFor(u.role, locale.value);
             list.push({
                 label: `${u.username}${roleLabel ? ` (${roleLabel})` : ''}`,
                 value: u.id
@@ -310,7 +310,6 @@ const openNewEmployee = () => {
         bankAccountNumber: "",
         iban: "",
         userId: null,
-        homeBranchId: null,
         managerId: null,
         isActive: true
     };
@@ -356,7 +355,6 @@ const openEditEmployee = (emp) => {
         bankAccountNumber: emp.bankAccountNumber || "",
         iban: emp.iban || "",
         userId: emp.userId ?? null,
-        homeBranchId: emp.homeBranchId ?? null,
         managerId: emp.managerId ?? null,
         isActive: emp.isActive ?? true
     };
@@ -440,7 +438,6 @@ const saveEmployee = async () => {
             bankAccountNumber: employeeForm.value.bankAccountNumber?.trim() || null,
             iban: employeeForm.value.iban?.trim() || null,
             userId: employeeForm.value.userId ? Number(employeeForm.value.userId) : null,
-            homeBranchId: employeeForm.value.homeBranchId ? Number(employeeForm.value.homeBranchId) : null,
             managerId: employeeForm.value.managerId ? Number(employeeForm.value.managerId) : null
         };
         if (editingEmployee.value) {
@@ -1120,7 +1117,7 @@ onMounted(() => {
                     </div>
                     <div class="flex flex-col gap-1.5">
                         <label class="font-bold text-xs">{{ locale === 'ar' ? 'المسمى الوظيفي *' : 'Position *' }}</label>
-                        <InputText v-model="employeeForm.position" :placeholder="locale === 'ar' ? 'كاشير / صيدلي / مدير...' : 'Role'" fluid />
+                        <InputText v-model="employeeForm.position" :placeholder="locale === 'ar' ? 'منسق فعاليات / مدير مشروعات...' : 'Role'" fluid />
                     </div>
                 </div>
 
@@ -1141,7 +1138,7 @@ onMounted(() => {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div class="flex flex-col gap-1.5">
                         <label class="font-bold text-xs">{{ locale === 'ar' ? 'القسم الإداري' : 'Department' }}</label>
-                        <InputText v-model="employeeForm.department" :placeholder="locale === 'ar' ? 'المبيعات / الصيدلية / المخازن' : 'Department'" fluid />
+                        <InputText v-model="employeeForm.department" :placeholder="locale === 'ar' ? 'العمليات / المبيعات / المالية' : 'Department'" fluid />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div class="flex flex-col gap-1.5">

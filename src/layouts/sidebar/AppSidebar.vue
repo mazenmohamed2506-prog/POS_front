@@ -1,9 +1,10 @@
 <script setup>
-import { computed, reactive, watch, onMounted } from "vue";
+import { computed, reactive, watch } from "vue";
 import { useDark } from "@vueuse/core";
 import AppSubMenuSimple from "./AppSubMenuSimple.vue";
 import { useBaseStore } from "@/stores/base/baseStore";
-import { usePosStore } from "@/modules/pos/stores/posStore";
+import { useAuthStore } from "@/stores/base/authStore";
+import { useRouter } from "vue-router";
 import { useSidebar } from "./useSidebar";
 import { Settings, X } from "lucide-vue-next";
 import AppLogo from "@/components/common/AppLogo.vue";
@@ -18,99 +19,19 @@ const props = defineProps({
     },
 });
 
-// Get menu model from store and filter dynamically by user role
+// Sidebar items: only pages that exist and that the user may open.
 const baseStore = useBaseStore();
-const posStore = usePosStore();
+const auth = useAuthStore();
+const router = useRouter();
 
-onMounted(async () => {
-    if (localStorage.getItem("accessToken")) {
-        try {
-            await posStore.fetchTenantFeatures();
-        } catch (e) {
-            console.warn("Failed to fetch tenant features on sidebar mount:", e);
-        }
-    }
-});
-
-const model = computed(() => {
-    const rawRole = posStore.role || posStore.user?.role || localStorage.getItem("posRole") || localStorage.getItem("role") || "";
-    const role = rawRole.toLowerCase(); 
-    const isPlatformSuperAdmin = role === "superadmin";
-    const authorizedPages = (posStore.pages || []).map(p => (p || "").toLowerCase().trim());
-
-    const isPharm = isPlatformSuperAdmin ||
-                    posStore.tenantFeatures?.businessType?.toLowerCase()?.includes("pharm") || 
-                    posStore.tenantFeatures?.BusinessType?.toLowerCase()?.includes("pharm") ||
-                    posStore.tenantFeatures?.businessType?.includes("صيدل") ||
-                    posStore.tenantFeatures?.BusinessType?.includes("صيدل") ||
-                    posStore.tenantFeatures?.hasPrescriptions ||
-                    posStore.tenantFeatures?.HasPrescriptions ||
-                    posStore.hasFeature("prescriptions") ||
-                    posStore.hasFeature("hasPrescriptions") ||
-                    posStore.hasModule("prescriptions") ||
-                    posStore.user?.tenant?.businessType?.toLowerCase()?.includes("pharm") ||
-                    posStore.user?.tenant?.name?.includes("صيدل") ||
-                    posStore.user?.branch?.businessType?.toLowerCase()?.includes("pharm") ||
-                    posStore.user?.branch?.name?.includes("صيدل") ||
-                    posStore.user?.businessType?.toLowerCase()?.includes("pharm") ||
-                    posStore.user?.businessType?.includes("صيدل") ||
-                    localStorage.getItem("tenantBusinessType")?.toLowerCase()?.includes("pharm");
-
-    return baseStore.menuModel.map((group) => {
-        const isPharmacyGroup = group.nameAr === "قسم الصيدلية والرعاية" || group.nameEn === "Pharmacy & Healthcare";
-
-        // If not a pharmacy store, hide the entire pharmacy section
-        if (!isPharm && isPharmacyGroup) {
-            return { ...group, items: [] };
-        }
-
-        const filteredItems = (group.items || []).filter((item) => {
-            const itemPath = (item.to || "").toLowerCase().trim();
-
-            // 1. Feature Flag & Tenant Module Check:
-            if (isPharmacyGroup && isPharm) {
-                // Keep all pharmacy tools available when store is configured as a Pharmacy
-            } else {
-                if (item.feature && !posStore.hasFeature(item.feature)) {
-                    return false;
-                }
-                if (item.module && !posStore.hasModule(item.module)) {
-                    return false;
-                }
-            }
-
-            // Platform SuperAdmin has access to all pages
-            if (isPlatformSuperAdmin) return true;
-
-            // 2. Strict Role-based Page Permission Check against backend authorizedPages
-            if (authorizedPages && authorizedPages.length > 0) {
-                if (authorizedPages.includes(itemPath)) return true;
-
-                // Special sub-path handling
-                if (itemPath === "/my-shift") {
-                    return authorizedPages.some(p => p.includes("/shifts") || p.includes("/pos") || p.includes("/my-shift"));
-                }
-                if ((itemPath.startsWith("/pharmacy") || itemPath === "/prescriptions") && authorizedPages.some(p => p.includes("/prescriptions") || p.includes("/pharmacy") || p.includes(itemPath))) {
-                    return true;
-                }
-                if (itemPath.startsWith("/hr") && authorizedPages.some(p => p.includes("/hr") || p.includes("/payroll") || p.includes(itemPath))) {
-                    return true;
-                }
-                if (itemPath.startsWith("/branches") && authorizedPages.some(p => p.includes("/branches") || p.includes("/settings") || p.includes(itemPath))) {
-                    return true;
-                }
-                return false;
-            }
-
-            return true;
-        });
-
-        return {
+const model = computed(() =>
+    baseStore.menuModel
+        .map((group) => ({
             ...group,
-            items: filteredItems,
-        };
-    }).filter((group) => group.items.length > 0);
-});
+            items: group.items.filter((item) => auth.hasPage(item.to) && router.resolve(item.to).name !== "NotFound"),
+        }))
+        .filter((group) => group.items.length > 0)
+);
 
 // Mobile sidebar state
 const { sidebarState: mobileSidebarState, closeMobile } = useSidebar();

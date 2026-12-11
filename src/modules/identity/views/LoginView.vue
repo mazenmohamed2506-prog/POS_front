@@ -1,31 +1,15 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { usePosStore } from "@/modules/pos/stores/posStore";
-import { useToastStore } from "@/stores/base/toastStore";
-import axios from "axios";
+import { useAuthStore } from "@/stores/base/authStore";
 import AppLogo from "@/components/common/AppLogo.vue";
 import LanguageSwitch from "@/components/LanguageSwitch.vue";
-import {
-    ShoppingBag,
-    User,
-    Lock,
-    AlertCircle,
-    Eye,
-    EyeOff,
-    Sparkles,
-    Store,
-    X,
-    CheckCircle2,
-    Building2,
-    Phone,
-    ArrowLeft,
-    Mail
-} from "lucide-vue-next";
+import { User, Lock, AlertCircle, Eye, EyeOff } from "lucide-vue-next";
 
 const router = useRouter();
-const posStore = usePosStore();
-const toastStore = useToastStore();
+const auth = useAuthStore();
+
+const REMEMBER_KEY = "kaya_remembered_username";
 
 const username = ref("");
 const password = ref("");
@@ -34,45 +18,6 @@ const isCapsLock = ref(false);
 const error = ref("");
 const loading = ref(false);
 const showPassword = ref(false);
-
-// Platform Policy: Allow Self Registration
-const allowSelfRegistration = ref(false);
-const showRegisterModal = ref(false);
-const regLoading = ref(false);
-const regError = ref("");
-const regShowPassword = ref(false);
-const regForm = ref({
-    storeName: "",
-    businessType: "retail",
-    username: "",
-    password: "",
-    phone: ""
-});
-
-const businessTypes = [
-    { key: "retail", name: "سوبرماركت / تجزئة", desc: "باركود، مخزون، نقاط بيع سريعة" },
-    { key: "pharmacy", name: "صيدلية ومستلزمات", desc: "صلاحيات الأدوية، والروشتات" },
-    { key: "restaurant", name: "مطعم / كافيه", desc: "طاولات، وجبات، وطلبات سريعة" },
-    { key: "salon", name: "صالون وتجميل", desc: "مواعيد وخدمات وموظفين" },
-];
-
-let rawBase = import.meta.env.VITE_API_URL || "https://localhost:7142/api";
-if (!rawBase.endsWith("/api") && !rawBase.endsWith("/api/")) {
-    rawBase = rawBase.replace(/\/+$/, "") + "/api";
-}
-const API_BASE_URL = rawBase.replace(/\/+$/, "");
-
-const checkPlatformPolicies = () => {
-    try {
-        const saved = localStorage.getItem("pos_platform_policies");
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            allowSelfRegistration.value = !!parsed.allowSelfRegistration;
-        }
-    } catch (e) {
-        allowSelfRegistration.value = false;
-    }
-};
 
 const handleKeyDown = (e) => {
     if (e.getModifierState) {
@@ -88,75 +33,25 @@ const handleLogin = async () => {
     }
 
     if (rememberMe.value) {
-        localStorage.setItem("pos_remembered_username", username.value);
+        localStorage.setItem(REMEMBER_KEY, username.value);
     } else {
-        localStorage.removeItem("pos_remembered_username");
+        localStorage.removeItem(REMEMBER_KEY);
     }
 
     loading.value = true;
     try {
-        const user = await posStore.login(username.value, password.value);
-        // Redirect based on role
-        if (user.role === "Cashier") {
-            router.push("/pos");
-        } else {
-            router.push("/dashboard");
-        }
+        await auth.login(username.value, password.value);
+        // The landing route sends the user to the first page they are allowed to open.
+        router.push("/");
     } catch (err) {
-        error.value = err.message || "فشل تسجيل الدخول";
+        error.value = err?.response?.data?.message || err.message || "فشل تسجيل الدخول";
     } finally {
         loading.value = false;
     }
 };
 
-const handleSelfRegister = async () => {
-    regError.value = "";
-    if (!regForm.value.storeName.trim()) {
-        regError.value = "يرجى كتابة اسم المتجر";
-        return;
-    }
-    if (!regForm.value.username.trim()) {
-        regError.value = "يرجى كتابة اسم المستخدم للمدير";
-        return;
-    }
-    if (!regForm.value.password || regForm.value.password.length < 6) {
-        regError.value = "كلمة المرور يجب أن تكون 6 أحرف على الأقل";
-        return;
-    }
-
-    regLoading.value = true;
-    try {
-        const res = await axios.post(`${API_BASE_URL}/auth/register-tenant`, regForm.value);
-        const data = res.data;
-
-        if (data && data.token) {
-            localStorage.setItem("accessToken", data.token);
-            localStorage.setItem("TenantId", data.tenantId);
-            localStorage.setItem("userRole", data.role);
-            localStorage.setItem("username", data.username);
-            if (data.enabledModules) {
-                localStorage.setItem("enabledModules", JSON.stringify(data.enabledModules));
-            }
-            posStore.token = data.token;
-            posStore.tenantId = data.tenantId;
-            posStore.role = data.role;
-            posStore.user = data.username;
-            posStore.enabledModules = data.enabledModules || [];
-
-            toastStore.addSuccessToast("🎉 تم تدشين متجرك بنجاح! مرحباً بك في المنصة.");
-            showRegisterModal.value = false;
-            router.push("/dashboard");
-        }
-    } catch (err) {
-        regError.value = err?.response?.data?.message || "حدث خطأ أثناء إنشاء المتجر. يرجى المحاولة لاحقاً.";
-    } finally {
-        regLoading.value = false;
-    }
-};
-
 onMounted(() => {
-    checkPlatformPolicies();
-    const savedUser = localStorage.getItem("pos_remembered_username");
+    const savedUser = localStorage.getItem(REMEMBER_KEY);
     if (savedUser) {
         username.value = savedUser;
     }
@@ -165,12 +60,10 @@ onMounted(() => {
 
 <template>
     <div class="login-page">
-        <!-- ==================== HERO PANEL (Deep Navy) ==================== -->
+        <!-- ==================== HERO PANEL ==================== -->
         <div class="login-hero">
-            <!-- Animated gradient mesh -->
             <div class="hero-gradient"></div>
 
-            <!-- Floating particles -->
             <div class="hero-particles">
                 <span v-for="i in 16" :key="i" class="particle" :style="{
                     '--x': Math.random() * 100 + '%',
@@ -183,117 +76,106 @@ onMounted(() => {
 
             <div class="hero-grid"></div>
 
-            <!-- Hero content -->
             <div class="hero-content">
-                <!-- Top Brand Header (from Image 4) -->
                 <div class="hero-top-row">
-                    <span class="badge-saas">SAAS V2.0</span>
+                    <span class="badge-saas">KAYA</span>
                     <div class="hero-brand-title-wrap">
-                        <span class="hero-brand-name">شغال</span>
-                        <span class="hero-brand-sub">منظومة إدارة العيادات والمراكز الطبية</span>
+                        <span class="hero-brand-name">كايا</span>
+                        <span class="hero-brand-sub">منظومة إدارة الفعاليات والمعارض</span>
                     </div>
                     <div class="hero-brand-logo-icon">
                         <AppLogo variant="mark" :size="38" theme="white" />
                     </div>
                 </div>
 
-                <!-- Center Hero Pitch (from Image 4) -->
                 <div class="hero-center-box">
                     <div class="hero-badge-pill">
-                        <span>منظومة شغال</span>
+                        <span>Kaya Agency</span>
                     </div>
                     <h1 class="hero-main-heading">
-                        كل عمليات عيادتك،<br />
-                        شغالة بأعلى كفاءة<br />
-                        وانسيابية
+                        كل فعالياتك،<br />
+                        من عرض السعر<br />
+                        حتى الإقفال المالي
                     </h1>
                     <p class="hero-main-desc">
-                        منظومة شغال تجمع بين محرك جدولة ذكي يمنع تعارض المواعيد بنسبة 100%، السجلات الطبية الإلكترونية (EMR)، مخطط الأسنان التفاعلي (FDI)، والفوترة المتوافقة مع معايير السحابة الطبية.
+                        تابع العملاء والفعاليات وبنود التوريد والموردين، وحصّل الدفعات، وراقب المصروفات والعُهد، واعرف ربح كل فعالية في مكان واحد.
                     </p>
                 </div>
 
-                <!-- 3 Feature Cards (from Image 4) -->
                 <div class="hero-feature-cards">
                     <div class="feature-card">
                         <div class="feature-card-header">
                             <span class="feature-dot"></span>
-                            <span class="feature-title">منع التعارض 100%</span>
+                            <span class="feature-title">عروض أسعار ذكية</span>
                         </div>
-                        <p class="feature-desc">خوارزمية ذكية تمنع تداخل الحجوزات والكوادر الطبية</p>
+                        <p class="feature-desc">بناء عرض السعر بالبنود والمراجعات وتحويله إلى فعالية مؤكدة</p>
                     </div>
 
                     <div class="feature-card">
                         <div class="feature-card-header">
                             <span class="feature-dot"></span>
-                            <span class="feature-title">متعدد الفروع (SaaS)</span>
+                            <span class="feature-title">أرصدة واضحة</span>
                         </div>
-                        <p class="feature-desc">عزل كامل لبيانات المستأجرين وسلاسة التبديل بين الفروع</p>
+                        <p class="feature-desc">مستحقات العملاء والموردين والدفعات الجزئية لحظة بلحظة</p>
                     </div>
 
                     <div class="feature-card">
                         <div class="feature-card-header">
                             <span class="feature-dot"></span>
-                            <span class="feature-title">الفوترة والمخزون</span>
+                            <span class="feature-title">العُهد والمصروفات</span>
                         </div>
-                        <p class="feature-desc">فواتير إلكترونية فورية وتتبع استهلاك المستلزمات الطبية</p>
+                        <p class="feature-desc">سلف وتسويات باعتماد متعدد المستويات وربط كل مصروف بفعاليته</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Decorative ambient rings -->
             <div class="hero-ring hero-ring-1"></div>
             <div class="hero-ring hero-ring-2"></div>
         </div>
 
-        <!-- ==================== FORM PANEL (White) ==================== -->
+        <!-- ==================== FORM PANEL ==================== -->
         <div class="login-form-panel">
-            <!-- Top Controls (Language switcher) -->
             <div class="form-panel-top-bar">
                 <LanguageSwitch />
             </div>
 
             <div class="login-card-wrapper">
-                <!-- Shaghal Brand Logo & Pill (from Image 4) -->
                 <div class="form-brand-section">
-                    <div class="shaghal-logo-center">
+                    <div class="brand-logo-center">
                         <AppLogo variant="mark" :size="54" />
-                        <span class="shaghal-logo-wordmark">Shaghal</span>
+                        <span class="brand-logo-wordmark">Kaya Agency</span>
                     </div>
-                    <div class="shaghal-system-badge">
-                        <span>منظومة شغال</span>
+                    <div class="brand-system-badge">
+                        <span>كايا إيجنسي</span>
                         <span class="badge-dot">·</span>
-                        <span>Shaghal Clinics</span>
+                        <span>Event Management</span>
                     </div>
                 </div>
 
-                <!-- Greeting -->
                 <div class="login-greeting">
                     <h2 class="greeting-title">تسجيل الدخول</h2>
-                    <p class="greeting-sub">أدخل بيانات حسابك للوصول إلى لوحة التحكم الإكلينيكية والإدارية</p>
+                    <p class="greeting-sub">أدخل بيانات حسابك للوصول إلى لوحة إدارة الفعاليات</p>
                 </div>
 
-                <!-- Form -->
                 <form @submit.prevent="handleLogin" class="login-form">
-                    <!-- Email / Username -->
                     <div class="form-group">
-                        <label for="username" class="form-label">البريد الإلكتروني</label>
+                        <label for="username" class="form-label">اسم المستخدم</label>
                         <div class="input-wrapper">
                             <input
                                 id="username"
                                 v-model="username"
                                 type="text"
-                                placeholder="username@shaghal.net"
+                                placeholder="username"
                                 class="login-input"
                                 autocomplete="username"
                                 required
                             />
                             <div class="input-icon-box">
-                                <Mail :size="18" />
+                                <User :size="18" />
                             </div>
                         </div>
                     </div>
 
-                    <!-- Password -->
                     <div class="form-group">
                         <div class="password-label-row">
                             <label for="password" class="form-label">كلمة المرور</label>
@@ -327,16 +209,13 @@ onMounted(() => {
                         </div>
                     </div>
 
-                    <!-- Options Row (Remember & Forgot) -->
                     <div class="options-row">
                         <label class="remember-label">
                             <input v-model="rememberMe" type="checkbox" class="remember-checkbox" />
                             <span>تذكرني على هذا الجهاز</span>
                         </label>
-                        <a href="javascript:void(0)" class="forgot-link">نسيت كلمة المرور؟</a>
                     </div>
 
-                    <!-- Error -->
                     <Transition name="shake-in">
                         <div v-if="error" class="login-error">
                             <AlertCircle :size="16" />
@@ -344,155 +223,20 @@ onMounted(() => {
                         </div>
                     </Transition>
 
-                    <!-- Submit Button -->
-                    <button
-                        type="submit"
-                        :disabled="loading"
-                        class="login-submit-btn"
-                    >
-                        <span v-if="!loading" class="btn-content">
-                            <span>دخول إلى المنظومة</span>
-                        </span>
-                        <span v-else class="btn-content">
-                            <span>جاري الدخول إلى المنظومة...</span>
+                    <button type="submit" :disabled="loading" class="login-submit-btn">
+                        <span class="btn-content">
+                            <span>{{ loading ? "جاري الدخول..." : "دخول" }}</span>
                         </span>
                     </button>
                 </form>
 
-                <!-- Self Registration Callout Banner (if allowed) -->
-                <div v-if="allowSelfRegistration" class="self-register-callout">
-                    <div class="self-register-info">
-                        <div class="self-register-icon">
-                            <Sparkles class="w-4 h-4 text-sky-500" />
-                        </div>
-                        <div>
-                            <h4 class="self-register-title">ليس لديك حساب بعد؟</h4>
-                            <p class="self-register-sub">ابدأ تجربتك وأنشئ حسابك في لحظات</p>
-                        </div>
-                    </div>
-                    <button type="button" class="self-register-btn" @click="showRegisterModal = true">
-                        <Store class="w-4 h-4" />
-                        <span>تسجيل متجر جديد</span>
-                    </button>
-                </div>
-
-                <!-- Footer -->
                 <p class="login-footer">
                     {{ $t('common.appName') }} · 2026
                 </p>
             </div>
         </div>
-
-        <!-- ==================== SELF REGISTRATION MODAL ==================== -->
-        <div v-if="showRegisterModal" class="modal-backdrop" @click.self="showRegisterModal = false">
-            <div class="register-modal-card">
-                <div class="register-modal-header">
-                    <div class="reg-icon-box">
-                        <Store class="w-6 h-6 text-indigo-600" />
-                    </div>
-                    <div>
-                        <h3 class="register-modal-title">إنشاء متجر جديد (تجربة مجانية)</h3>
-                        <p class="register-modal-desc">أدخل بيانات متجرك وحساب المدير لبدء الاستخدام الفوري</p>
-                    </div>
-                    <button class="modal-close-btn" @click="showRegisterModal = false">
-                        <X class="w-5 h-5" />
-                    </button>
-                </div>
-
-                <form @submit.prevent="handleSelfRegister" class="register-modal-form">
-                    <!-- Error box -->
-                    <div v-if="regError" class="reg-error-box">
-                        <AlertCircle class="w-4 h-4 flex-shrink-0" />
-                        <span>{{ regError }}</span>
-                    </div>
-
-                    <div class="reg-form-group">
-                        <label class="reg-label required">اسم المتجر / النشاط</label>
-                        <input
-                            v-model="regForm.storeName"
-                            type="text"
-                            class="reg-input"
-                            placeholder="مثال: صيدلية الأمل أو سوبرماركت النور"
-                            required
-                        />
-                    </div>
-
-                    <div class="reg-form-group">
-                        <label class="reg-label required">نوع النشاط التجاري</label>
-                        <div class="business-type-selector">
-                            <label
-                                v-for="bt in businessTypes"
-                                :key="bt.key"
-                                class="bt-card"
-                                :class="{ selected: regForm.businessType === bt.key }"
-                            >
-                                <input
-                                    type="radio"
-                                    v-model="regForm.businessType"
-                                    :value="bt.key"
-                                    class="hidden"
-                                />
-                                <span class="bt-name">{{ bt.name }}</span>
-                                <span class="bt-desc">{{ bt.desc }}</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="reg-grid-2">
-                        <div class="reg-form-group">
-                            <label class="reg-label required">اسم المستخدم للمدير (Username)</label>
-                            <input
-                                v-model="regForm.username"
-                                type="text"
-                                class="reg-input"
-                                placeholder="مثال: store_admin"
-                                required
-                            />
-                        </div>
-
-                        <div class="reg-form-group">
-                            <label class="reg-label required">كلمة المرور</label>
-                            <div class="reg-password-wrapper">
-                                <input
-                                    v-model="regForm.password"
-                                    :type="regShowPassword ? 'text' : 'password'"
-                                    class="reg-input"
-                                    placeholder="6 أحرف على الأقل..."
-                                    required
-                                />
-                                <button type="button" class="reg-pw-toggle" @click="regShowPassword = !regShowPassword">
-                                    <Eye v-if="!regShowPassword" class="w-4 h-4" />
-                                    <EyeOff v-else class="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="reg-form-group">
-                        <label class="reg-label">رقم الهاتف (اختياري)</label>
-                        <input
-                            v-model="regForm.phone"
-                            type="tel"
-                            class="reg-input"
-                            placeholder="010xxxxxxxx"
-                        />
-                    </div>
-
-                    <div class="reg-modal-actions">
-                        <button type="button" class="reg-cancel-btn" @click="showRegisterModal = false" :disabled="regLoading">
-                            إلغاء
-                        </button>
-                        <button type="submit" class="reg-submit-btn" :disabled="regLoading">
-                            <span v-if="!regLoading">🚀 تدشين المتجر والدخول الفوري</span>
-                            <span v-else>جاري إنشاء وتدشين المتجر...</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
     </div>
 </template>
-
 
 <style scoped>
 /* =========================================================
@@ -812,21 +556,21 @@ onMounted(() => {
     margin-bottom: 1.75rem;
 }
 
-.shaghal-logo-center {
+.brand-logo-center {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.35rem;
 }
 
-.shaghal-logo-wordmark {
+.brand-logo-wordmark {
     font-size: 1.35rem;
     font-weight: 800;
     color: #247DB6;
     letter-spacing: -0.02em;
 }
 
-.shaghal-system-badge {
+.brand-system-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -1234,361 +978,6 @@ onMounted(() => {
 .superadmin-link:hover {
     background: #bbf1d5;
     color: #0a3121;
-}
-
-/* =========================================================
-   SELF REGISTRATION CALLOUT & MODAL
-   ========================================================= */
-.self-register-callout {
-    margin-top: 1.5rem;
-    padding: 1rem;
-    border-radius: 1rem;
-    background: #f7f9fc;
-    border: 1.5px dashed #247db6;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.dark .self-register-callout {
-    background: #1d2939;
-    border-color: rgba(36, 125, 182, 0.4);
-}
-
-.self-register-info {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-}
-
-.self-register-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: #d7edf6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #247db6;
-    flex-shrink: 0;
-}
-
-.self-register-title {
-    font-size: 0.88rem;
-    font-weight: 700;
-    margin: 0;
-    color: #101828;
-}
-
-.dark .self-register-title {
-    color: #f7f9fc;
-}
-
-.self-register-sub {
-    font-size: 0.76rem;
-    color: #667085;
-    margin: 0;
-}
-
-.self-register-btn {
-    width: 100%;
-    padding: 0.65rem;
-    border-radius: 0.75rem;
-    background: #d7edf6;
-    color: #163d68;
-    border: 1px solid rgba(36, 125, 182, 0.3);
-    font-size: 0.85rem;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    transition: all 0.2s;
-}
-
-.self-register-btn:hover {
-    background: #247db6;
-    color: #ffffff;
-    border-color: #247db6;
-}
-
-/* Modal Backdrop */
-.modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(16, 24, 40, 0.65);
-    backdrop-filter: blur(4px);
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-}
-
-.register-modal-card {
-    background: #ffffff;
-    border-radius: 1.25rem;
-    width: 100%;
-    max-width: 540px;
-    padding: 1.75rem;
-    box-shadow: 0 25px 50px -12px rgba(16, 24, 40, 0.25);
-    border: 1px solid #e4e7ec;
-    max-height: 90vh;
-    overflow-y: auto;
-}
-
-.dark .register-modal-card {
-    background: #101828;
-    border-color: #1d2939;
-    color: #f7f9fc;
-}
-
-.register-modal-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.85rem;
-    position: relative;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #e4e7ec;
-    margin-bottom: 1.25rem;
-}
-
-.dark .register-modal-header {
-    border-bottom-color: #1d2939;
-}
-
-.reg-icon-box {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: #ddf8ea;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: #14573a;
-}
-
-.register-modal-title {
-    font-size: 1.15rem;
-    font-weight: 800;
-    margin: 0;
-    color: #101828;
-}
-
-.dark .register-modal-title {
-    color: #f7f9fc;
-}
-
-.register-modal-desc {
-    font-size: 0.8rem;
-    color: #667085;
-    margin: 0.2rem 0 0;
-}
-
-.dark .register-modal-desc {
-    color: #98a2b3;
-}
-
-.modal-close-btn {
-    position: absolute;
-    left: 0;
-    top: 0;
-    background: transparent;
-    border: none;
-    color: #667085;
-    cursor: pointer;
-    padding: 4px;
-}
-
-.register-modal-form {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.reg-form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-}
-
-.reg-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.85rem;
-}
-
-@media (max-width: 480px) {
-    .reg-grid-2 {
-        grid-template-columns: 1fr;
-    }
-}
-
-.reg-label {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: #101828;
-}
-
-.dark .reg-label {
-    color: #f7f9fc;
-}
-
-.reg-label.required::after {
-    content: " *";
-    color: #ef4444;
-}
-
-.reg-input {
-    width: 100%;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.75rem;
-    border: 1.5px solid #e4e7ec;
-    background: #f7f9fc;
-    color: #101828;
-    font-size: 0.88rem;
-    outline: none;
-    box-sizing: border-box;
-    transition: border-color 0.2s;
-}
-
-.dark .reg-input {
-    background: #1d2939;
-    border-color: #344054;
-    color: #f7f9fc;
-}
-
-.reg-input:focus {
-    border-color: #247db6;
-}
-
-.reg-password-wrapper {
-    position: relative;
-}
-
-.reg-pw-toggle {
-    position: absolute;
-    left: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent;
-    border: none;
-    color: #667085;
-    cursor: pointer;
-}
-
-.business-type-selector {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-}
-
-.bt-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.75rem;
-    border: 1.5px solid #e4e7ec;
-    background: #f7f9fc;
-    cursor: pointer;
-    transition: all 0.15s;
-}
-
-.dark .bt-card {
-    background: #1d2939;
-    border-color: #344054;
-}
-
-.bt-card.selected {
-    border-color: #247db6;
-    background: #d7edf6;
-}
-
-.dark .bt-card.selected {
-    border-color: #8ac7e7;
-    background: rgba(36, 125, 182, 0.2);
-}
-
-.bt-name {
-    font-size: 0.82rem;
-    font-weight: 700;
-}
-
-.bt-desc {
-    font-size: 0.7rem;
-    color: #667085;
-}
-
-.dark .bt-desc {
-    color: #98a2b3;
-}
-
-.reg-error-box {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.65rem;
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.25);
-    color: #ef4444;
-    font-size: 0.82rem;
-    font-weight: 600;
-}
-
-.reg-modal-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid #e4e7ec;
-}
-
-.dark .reg-modal-actions {
-    border-top-color: #1d2939;
-}
-
-.reg-cancel-btn {
-    padding: 0.65rem 1.25rem;
-    border-radius: 0.75rem;
-    background: #f1f5f9;
-    color: #64748b;
-    border: none;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.dark .reg-cancel-btn {
-    background: rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-}
-
-.reg-submit-btn {
-    padding: 0.65rem 1.5rem;
-    border-radius: 0.75rem;
-    background: #247db6;
-    color: #ffffff;
-    border: none;
-    font-size: 0.88rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(36, 125, 182, 0.35);
-    transition: background-color 0.2s;
-}
-
-.reg-submit-btn:hover {
-    background: #163d68;
-}
-
-.reg-submit-btn:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
 }
 </style>
 

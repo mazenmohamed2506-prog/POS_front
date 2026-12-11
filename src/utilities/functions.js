@@ -163,9 +163,9 @@ export const getFullName = (entity) => {
 };
 
 /**
- * Unified helper to resolve product image URL to absolute backend asset URL.
+ * Resolves a stored asset path (e.g. an uploaded logo) to an absolute backend URL.
  */
-export const getProductImageUrl = (path) => {
+export const resolveAssetUrl = (path) => {
     if (!path) return '';
     if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) {
         return path;
@@ -266,19 +266,7 @@ export const sanitizeErrorString = (str) => {
         return "تم قفل الحساب مؤقتاً بسبب تكرار محاولات تسجيل الدخول الخاطئة";
     }
 
-    // 5. Business Logic / Inventory / POS / Pharmacy
-    if (lower.includes("expired_batch") || lower.includes("batch expired") || lower.includes("is expired")) {
-        return "تاريخ صلاحية الدفعة منتهي، لا يمكن إتمام العملية";
-    }
-    if (lower.includes("insufficient stock") || lower.includes("out of stock") || lower.includes("not enough quantity")) {
-        return "الرصيد المتاح بالمخزن غير كافٍ لتنفيذ هذا الإجراء";
-    }
-    if (lower.includes("barcode is already") || lower.includes("barcode already")) {
-        return "رمز الباركود مسجل بالفعل لمنتج آخر";
-    }
-    if (lower.includes("session is closed") || lower.includes("already completed")) {
-        return "جلسة الجرد مغلقة أو مكتملة ولا يمكن التعديل عليها";
-    }
+    // 5. Business logic
     if (lower.includes("insufficient balance") || lower.includes("payment failed")) {
         return "الرصيد غير كافٍ أو فشلت عملية الدفع";
     }

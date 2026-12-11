@@ -90,12 +90,7 @@ apiClient.interceptors.response.use(
             }
 
             // Session expired or token invalid – purge all store & admin session keys
-            [
-                "accessToken", "refreshToken", "expiresAt", "posUser", "posRole",
-                "posPages", "posModules", "posFeatures", "posSettings", "posCart",
-                "activeBranchId", "activeBranchName", "posCustomerId", "currentShift",
-                "superAdminToken", "superAdminUser", "userCode", "userName", "user"
-            ].forEach((k) => localStorage.removeItem(k));
+            ["accessToken", "kayaSession", "superAdminToken", "superAdminUser"].forEach((k) => localStorage.removeItem(k));
 
             if (!window.location.hash.includes("/login")) {
                 window.location.hash = "/login";

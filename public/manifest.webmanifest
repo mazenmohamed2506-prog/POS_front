@@ -1,7 +1,7 @@
 {
-    "name": "شغال - Shaghal POS",
-    "short_name": "شغال",
-    "description": "منصة شغال لإدارة نقاط البيع والمتاجر - Shaghal POS System",
+    "name": "كايا - Kaya Agency",
+    "short_name": "كايا",
+    "description": "كايا إيجنسي لإدارة الفعاليات - Kaya Agency Event Management",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#101828",

@@ -1,14 +1,13 @@
 <template>
     <div class="main-layout">
         <!-- Offline Status Bar -->
-        <OfflineStatusBar />
 
         <!-- Impersonation Warning Banner -->
         <div v-if="isImpersonated" class="impersonation-banner">
             <div class="impersonation-content">
                 <span class="impersonation-badge">⚠️ وضع المدير العام</span>
                 <span class="impersonation-text">
-                    أنت تتصفح متجر <strong>"{{ impersonatedStoreName }}"</strong> بصلاحيات محاكاة Super Admin.
+                    أنت تتصفح شركة <strong>"{{ impersonatedCompanyName }}"</strong> بصلاحيات محاكاة Super Admin.
                 </span>
             </div>
             <button class="exit-impersonation-btn" @click="exitImpersonation">
@@ -39,11 +38,10 @@ import { useRouter } from "vue-router";
 import { useWindowSize } from "@vueuse/core";
 import TopBar from "./topBar.vue";
 import AppSidebar from "./sidebar/AppSidebar.vue";
-import OfflineStatusBar from "@/components/OfflineStatusBar.vue";
 
 const router = useRouter();
 const isImpersonated = ref(sessionStorage.getItem("isImpersonated") === "true");
-const impersonatedStoreName = ref(sessionStorage.getItem("impersonatedTenantName") || "المتجر");
+const impersonatedCompanyName = ref(sessionStorage.getItem("impersonatedTenantName") || "الشركة");
 
 const exitImpersonation = () => {
     sessionStorage.removeItem("isImpersonated");

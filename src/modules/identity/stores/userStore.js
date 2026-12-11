@@ -3,253 +3,140 @@ import { ref } from "vue";
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/utilities/fetchApi";
 import { useToastStore } from "@/stores/base/toastStore";
 
+/** Users, roles with their permission matrix, and the page catalog. */
 export const useUserStore = defineStore("user", () => {
     const users = ref([]);
-    const roles = ref([]);
-    const allPages = ref([]);
+    const roles = ref([]); // [{ id, name, isSystem, isAdmin, userCount, permissions: { path: [actions] } }]
+    const pages = ref([]); // [{ id, name, path }]
     const loading = ref(false);
-    const error = ref(null);
     const toastStore = useToastStore();
 
-    function mapApiUserToFrontend(apiUser) {
-        return {
-            id: apiUser.id,
-            username: apiUser.username || apiUser.userName || "",
-            role: apiUser.role || "",
-            roleId: apiUser.roleId || null,
-            isActive: apiUser.isActive ?? true,
-            createdAt: apiUser.createdAt || null,
-            pages: (apiUser.pages || []).map(p => ({
-                id: p.id,
-                name: p.name,
-                path: p.path,
-            })),
-        };
+    const errorMessage = (err, fallback) => err?.response?.data?.message || fallback;
+
+    async function run(task, fallbackError) {
+        loading.value = true;
+        try {
+            return await task();
+        } catch (err) {
+            toastStore.addErrorToast(errorMessage(err, fallbackError));
+            throw err;
+        } finally {
+            loading.value = false;
+        }
     }
 
-    // ── Fetch Users ──
+    // ── Users ──
     async function fetchUsers() {
-        loading.value = true;
-        error.value = null;
-        try {
-            const response = await apiGet("/Users");
-            const rawUsers = response.data || [];
-            users.value = rawUsers.map(mapApiUserToFrontend);
-        } catch (err) {
-            console.error("Failed to fetch users:", err);
-            error.value = err.message || "Failed to load users";
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل المستخدمين");
-        } finally {
-            loading.value = false;
-        }
+        return run(async () => {
+            const res = await apiGet("/Users");
+            users.value = res.data || [];
+        }, "حدث خطأ أثناء تحميل المستخدمين");
     }
 
-    // ── Fetch Single User ──
-    async function getUserById(id) {
-        loading.value = true;
-        error.value = null;
-        try {
-            const response = await apiGet(`/Users/${id}`);
-            return response.data ? mapApiUserToFrontend(response.data) : null;
-        } catch (err) {
-            console.error("Failed to fetch user:", err);
-            error.value = err.message || "Failed to load user";
-            throw err;
-        } finally {
-            loading.value = false;
-        }
-    }
-
-    // ── Fetch Roles with Pages ──
-    async function fetchRoles() {
-        try {
-            const response = await apiGet("/Users/roles");
-            roles.value = (response.data || []).map(r => ({
-                id: r.id,
-                name: r.name,
-                pages: (r.pages || []).map(p => ({
-                    id: p.id,
-                    name: p.name,
-                    path: p.path,
-                })),
-            }));
-        } catch (err) {
-            console.error("Failed to fetch roles:", err);
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل الأدوار");
-        }
-    }
-
-    // ── Fetch All System Pages ──
-    async function fetchAllPages() {
-        try {
-            const response = await apiGet("/Pages/all");
-            allPages.value = (response.data || []).map(p => ({
-                id: p.id,
-                name: p.name,
-                path: p.path,
-            }));
-        } catch (err) {
-            console.error("Failed to fetch all pages:", err);
-            toastStore.addErrorToast("حدث خطأ أثناء تحميل الصفحات");
-        }
-    }
-
-    // ── Create User ──
-    async function createUser(userData) {
-        loading.value = true;
-        error.value = null;
-        try {
-            const payload = {
-                username: userData.username,
-                password: userData.password,
-                role: userData.role || "Cashier",
-            };
-
+    async function createUser(payload) {
+        return run(async () => {
             await apiPost("/Users", payload, false);
-            toastStore.addSuccessToast(`تم إنشاء حساب المستخدم "${userData.username}" بنجاح`, "إنشاء مستخدم جديد");
+            toastStore.addSuccessToast("تم إنشاء المستخدم");
             await fetchUsers();
-        } catch (err) {
-            console.error("Failed to create user:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء إنشاء المستخدم";
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "اسم المستخدم مستخدم بالفعل أو البيانات غير صالحة"}`, "فشل إنشاء المستخدم");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+        }, "تعذر إنشاء المستخدم");
     }
 
-    // ── Update User ──
-    async function updateUser(id, userData) {
-        loading.value = true;
-        error.value = null;
-        try {
-            const payload = {
-                username: userData.username,
-                role: userData.role,
-            };
-            if (userData.password) {
-                payload.password = userData.password;
-            }
-
+    async function updateUser(id, payload) {
+        return run(async () => {
             await apiPut(`/Users/${id}`, payload, false);
-            toastStore.addSuccessToast(`تم تحديث بيانات المستخدم "${userData.username}" بنجاح`, "تحديث حساب مستخدم");
+            toastStore.addSuccessToast("تم تحديث المستخدم");
             await fetchUsers();
-        } catch (err) {
-            console.error("Failed to update user:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء تعديل المستخدم";
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "خطأ أثناء حفظ تعديلات المستخدم"}`, "فشل تعديل المستخدم");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+        }, "تعذر تحديث المستخدم");
     }
 
-    // ── Toggle User Active/Inactive ──
     async function toggleUserActive(id) {
-        try {
-            const u = users.value.find(user => user.id === id);
-            const uName = u ? u.username : `رقم ${id}`;
+        return run(async () => {
             await apiPatch(`/Users/${id}/toggle-active`, {}, false);
-            toastStore.addSuccessToast(`تم تغيير حالة حساب المستخدم "${uName}" بنجاح`, "تحديث حالة الحساب");
             await fetchUsers();
-        } catch (err) {
-            console.error("Failed to toggle user active:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء تحديث حالة المستخدم";
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "تعذر تغيير حالة الحساب"}`, "فشل تحديث الحالة");
-            throw err;
-        }
+        }, "تعذر تغيير حالة المستخدم");
     }
 
-    // ── Delete User ──
     async function deleteUser(id) {
-        loading.value = true;
-        error.value = null;
-        try {
-            const u = users.value.find(user => user.id === id);
-            const uName = u ? u.username : `رقم ${id}`;
+        return run(async () => {
             await apiDelete(`/Users/${id}`, {}, false);
-            toastStore.addSuccessToast(`تم حذف حساب المستخدم "${uName}" بنجاح`, "حذف مستخدم");
+            toastStore.addSuccessToast("تم حذف المستخدم");
             await fetchUsers();
-        } catch (err) {
-            console.error("Failed to delete user:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء حذف المستخدم";
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "المستخدم مرتبطة به عمليات بالنظام ولا يمكن حذفه"}`, "فشل حذف المستخدم");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+        }, "تعذر حذف المستخدم");
     }
 
-    // ── Assign Pages to Role ──
-    async function assignPagesToRole(roleId, pageIds) {
-        loading.value = true;
-        error.value = null;
-        try {
-            await apiPost("/Pages/assign", { roleId, pageIds }, false);
-            toastStore.addSuccessToast("تم تحديث وحفظ صلاحيات الدور بنجاح", "تعديل الصلاحيات");
+    // ── Pages ──
+    async function fetchPages() {
+        const res = await apiGet("/Pages");
+        pages.value = res.data || [];
+        return pages.value;
+    }
+
+    // ── Roles ──
+    /** Role names only (for the user form); readable with the /users page. */
+    async function fetchRoleNames() {
+        const res = await apiGet("/Users/roles");
+        return res.data || [];
+    }
+
+    /** Roles with their full matrix; needs the /rbac page. */
+    async function fetchRoles() {
+        return run(async () => {
+            const res = await apiGet("/Roles");
+            roles.value = res.data || [];
+        }, "حدث خطأ أثناء تحميل الأدوار");
+    }
+
+    async function createRole(name, copyFromRoleId = null) {
+        return run(async () => {
+            const res = await apiPost("/Roles", { name, copyFromRoleId }, false);
+            toastStore.addSuccessToast("تم إنشاء الدور");
             await fetchRoles();
-        } catch (err) {
-            console.error("Failed to assign pages:", err);
-            const detail = err.response?.data?.detail || err.response?.data?.message || "حدث خطأ أثناء تعيين الصلاحيات";
-            toastStore.addErrorToast(`السبب: ${typeof detail === "string" ? detail : "خطأ أثناء حفظ تعيين الصلاحيات"}`, "فشل تعديل الصلاحيات");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+            return res.data?.roleId;
+        }, "تعذر إنشاء الدور");
     }
 
-    // ── Create Role ──
-    async function createRole(roleName, pageIds) {
-        loading.value = true;
-        error.value = null;
-        try {
-            await apiPost("/Roles", { name: roleName, pageIds: pageIds || [] }, false);
-            toastStore.addSuccessToast(`تم إنشاء الدور "${roleName}" بنجاح`, "إنشاء دور");
+    /** permissions: { [pageId]: ["view", "edit", ...] } */
+    async function saveRolePermissions(roleId, permissions) {
+        return run(async () => {
+            const body = {
+                permissions: Object.entries(permissions).map(([pageId, actions]) => ({ pageId: Number(pageId), actions })),
+            };
+            await apiPut(`/Roles/${roleId}/permissions`, body, false);
+            toastStore.addSuccessToast("تم حفظ صلاحيات الدور");
             await fetchRoles();
-        } catch (err) {
-            console.error("Failed to create role:", err);
-            const detail = err.response?.data?.message || "حدث خطأ أثناء إنشاء الدور";
-            toastStore.addErrorToast(`السبب: ${detail}`, "فشل إنشاء الدور");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+        }, "تعذر حفظ الصلاحيات");
     }
 
-    // ── Delete Role ──
     async function deleteRole(id) {
-        loading.value = true;
-        error.value = null;
-        try {
+        return run(async () => {
             await apiDelete(`/Roles/${id}`, {}, false);
-            toastStore.addSuccessToast("تم حذف الدور بنجاح", "حذف دور");
+            toastStore.addSuccessToast("تم حذف الدور");
             await fetchRoles();
-        } catch (err) {
-            console.error("Failed to delete role:", err);
-            const detail = err.response?.data?.message || "حدث خطأ أثناء حذف الدور";
-            toastStore.addErrorToast(`السبب: ${detail}`, "فشل حذف الدور");
-            throw err;
-        } finally {
-            loading.value = false;
-        }
+        }, "تعذر حذف الدور");
+    }
+
+    // ── Per-user overrides ──
+    async function fetchUserPermissions(userId) {
+        const res = await apiGet(`/Permissions/user/${userId}`);
+        return res.data;
+    }
+
+    async function setUserOverride(userId, pageId, actions, isDenied) {
+        return run(async () => {
+            await apiPost("/Permissions/set-override", { targetUserId: userId, pageId, actions, isDenied }, false);
+        }, "تعذر حفظ الاستثناء");
+    }
+
+    async function removeUserOverride(userId, pageId) {
+        return run(async () => {
+            await apiDelete(`/Permissions/override?targetUserId=${userId}&pageId=${pageId}`, {}, false);
+        }, "تعذر إزالة الاستثناء");
     }
 
     return {
-        users,
-        roles,
-        allPages,
-        loading,
-        error,
-        fetchUsers,
-        getUserById,
-        fetchRoles,
-        fetchAllPages,
-        createUser,
-        updateUser,
-        toggleUserActive,
-        deleteUser,
-        assignPagesToRole,
-        createRole,
-        deleteRole,
+        users, roles, pages, loading,
+        fetchUsers, createUser, updateUser, toggleUserActive, deleteUser,
+        fetchPages, fetchRoleNames, fetchRoles, createRole, saveRolePermissions, deleteRole,
+        fetchUserPermissions, setUserOverride, removeUserOverride,
     };
 });

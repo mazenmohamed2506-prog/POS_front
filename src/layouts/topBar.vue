@@ -127,7 +127,6 @@ import Popover from "../volt/Popover.vue";
 import { Calendar, Clock, Menu, UserCog, LogOut, Shield, Download } from "lucide-vue-next";
 import { useRouter } from "vue-router";
 import { useSidebar } from "./sidebar/useSidebar";
-import { useBaseStore } from "@/stores/base/baseStore";
 import { useAuthStore } from "@/stores/base/authStore";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 
@@ -140,27 +139,12 @@ const props = defineProps({
 });
 const router = useRouter();
 const { toggleMobile } = useSidebar();
-const baseStore = useBaseStore();
 const userMenuRef = ref(null);
 const showRoleSelectPopup = ref(false);
 
-// Get user full name – supports both API shapes
-const userFullName = computed(() => {
-    const u = baseStore.user;
-    const authStore = useAuthStore();
-    return u?.FULL_EMP_N || u?.fullName || authStore.userName || u?.name || null;
-});
-
-// Get user photo – prefer MinIO imagePath from SIS API, fallback to PROFILE_PIC from sec API
-const userPhoto = computed(() => {
-    const u = baseStore.user;
-    const pic = u?.imagePath || u?.PROFILE_PIC;
-    if (!pic) return null;
-    // Already a data-URI or http URL
-    if (pic.startsWith('data:') || pic.startsWith('http')) return pic;
-    // Raw base64 – wrap it
-    return `data:image/jpeg;base64,${pic}`;
-});
+const authStore = useAuthStore();
+const userFullName = computed(() => authStore.userName || null);
+const userPhoto = computed(() => null);
 
 // Initials fallback when no photo
 const userInitials = computed(() => {
@@ -184,8 +168,7 @@ const switchRole = () => {
     showRoleSelectPopup.value = true;
 };
 
-const logout = async () => {
-    const authStore = useAuthStore();
+const logout = () => {
     authStore.logout();
 };
 

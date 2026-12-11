@@ -15,13 +15,13 @@
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             class="app-logo-svg transition-transform duration-300 hover:scale-105 shrink-0"
-            :aria-label="title || 'شغال'"
+            :aria-label="title || 'كايا'"
         >
             <circle cx="30" cy="19" r="10" class="brand-pillar-p3-dot" fill="#8AC7E7" />
             <rect x="16.5" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-pillar-p3-body" fill="#247DB6" />
         </svg>
 
-        <!-- Full / Mark Variant (3 Ascending Pillars - Shaghal) -->
+        <!-- Full / Mark Variant (3 Ascending Pillars - Kaya) -->
         <svg
             v-else
             :width="computedWidth"
@@ -30,42 +30,42 @@
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             class="app-logo-svg transition-transform duration-300 hover:scale-105 shrink-0"
-            :aria-label="title || 'شغال'"
+            :aria-label="title || 'كايا'"
         >
             <defs>
-                <linearGradient id="shaghal-brand-p1" x1="0%" y1="0%" x2="0%" y2="100%">
+                <linearGradient id="kaya-brand-p1" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#8AC7E7" />
                     <stop offset="100%" stop-color="#52A7D7" />
                 </linearGradient>
-                <linearGradient id="shaghal-brand-p2" x1="0%" y1="0%" x2="0%" y2="100%">
+                <linearGradient id="kaya-brand-p2" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#52A7D7" />
                     <stop offset="100%" stop-color="#247DB6" />
                 </linearGradient>
-                <linearGradient id="shaghal-brand-p3" x1="0%" y1="0%" x2="0%" y2="100%">
+                <linearGradient id="kaya-brand-p3" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#247DB6" />
                     <stop offset="100%" stop-color="#163D68" />
                 </linearGradient>
-                <filter id="shaghal-glow" x="-20%" y="-20%" width="140%" height="140%">
+                <filter id="kaya-glow" x="-20%" y="-20%" width="140%" height="140%">
                     <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#247DB6" flood-opacity="0.3" />
                 </filter>
             </defs>
 
             <!-- Pillar 1 (Left - Shortest) -->
             <g class="brand-pillar-left">
-                <circle cx="22.5" cy="38" r="10" class="brand-p1-elem" fill="url(#shaghal-brand-p1)" />
-                <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" class="brand-p1-elem" fill="url(#shaghal-brand-p1)" />
+                <circle cx="22.5" cy="38" r="10" class="brand-p1-elem" fill="url(#kaya-brand-p1)" />
+                <rect x="9" y="61" width="27" height="70" rx="13.5" ry="13.5" class="brand-p1-elem" fill="url(#kaya-brand-p1)" />
             </g>
 
             <!-- Pillar 2 (Center - Medium) -->
             <g class="brand-pillar-center">
-                <circle cx="58.5" cy="27" r="10" class="brand-p2-elem" fill="url(#shaghal-brand-p2)" />
-                <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" class="brand-p2-elem" fill="url(#shaghal-brand-p2)" />
+                <circle cx="58.5" cy="27" r="10" class="brand-p2-elem" fill="url(#kaya-brand-p2)" />
+                <rect x="45" y="51" width="27" height="89" rx="13.5" ry="13.5" class="brand-p2-elem" fill="url(#kaya-brand-p2)" />
             </g>
 
             <!-- Pillar 3 (Right - Tallest) -->
-            <g class="brand-pillar-right" filter="url(#shaghal-glow)">
-                <circle cx="94.5" cy="19" r="10" class="brand-p3-elem brand-p3-dot" fill="url(#shaghal-brand-p3)" />
-                <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-p3-elem brand-p3-body" fill="url(#shaghal-brand-p3)" />
+            <g class="brand-pillar-right" filter="url(#kaya-glow)">
+                <circle cx="94.5" cy="19" r="10" class="brand-p3-elem brand-p3-dot" fill="url(#kaya-brand-p3)" />
+                <rect x="81" y="41" width="27" height="99" rx="13.5" ry="13.5" class="brand-p3-elem brand-p3-body" fill="url(#kaya-brand-p3)" />
             </g>
         </svg>
 
@@ -75,7 +75,7 @@
                 class="brand-title font-extrabold tracking-tight leading-none truncate"
                 :style="{ fontSize: titleFontSize }"
             >
-                {{ title || 'شغال' }}
+                {{ title || 'كايا' }}
             </span>
             <span
                 v-if="subtitle"

@@ -110,6 +110,7 @@ declare global {
   const removePendingSale: typeof import('./src/utilities/offlineDb.js').removePendingSale
   const resetBusinessContext: typeof import('./src/composables/useBusinessContext.js').resetBusinessContext
   const resetStuckSyncingSales: typeof import('./src/utilities/offlineDb.js').resetStuckSyncingSales
+  const resolveAssetUrl: typeof import('./src/utilities/functions.js').resolveAssetUrl
   const resolveComponent: typeof import('vue').resolveComponent
   const sanitizeErrorString: typeof import('./src/utilities/functions.js').sanitizeErrorString
   const saveOfflineShiftClose: typeof import('./src/utilities/offlineDb.js').saveOfflineShiftClose

@@ -20,9 +20,7 @@ import {
     Zap,
     Clock,
     Users,
-    Package,
-    ShoppingCart,
-    Store,
+    Building2,
     FileText,
     Wifi,
     WifiOff,
@@ -56,51 +54,11 @@ const health = ref({
         activeTenants: 0,
         suspendedTenants: 0,
         users: 0,
-        orders: 0,
-        products: 0,
         auditLogs: 0
     }
 });
 const pingHistory = ref([]);
 
-
-// Platform Policies (saved locally in localStorage so changes persist)
-const savingPolicies = ref(false);
-const platformPolicies = ref({
-    platformName: "POS Cloud SaaS Multi-Tenant",
-    supportEmail: "admin@pos-platform.com",
-    defaultCurrency: "EGP",
-    allowSelfRegistration: false,
-    maintenanceMode: false,
-    requireEmailVerification: true,
-    maxUsersPerStoreDefault: 10
-});
-
-// Load saved platform policies from localStorage if present
-const loadSavedPolicies = () => {
-    try {
-        const saved = localStorage.getItem("pos_platform_policies");
-        if (saved) {
-            platformPolicies.value = { ...platformPolicies.value, ...JSON.parse(saved) };
-        }
-    } catch (e) {
-        // ignore
-    }
-};
-
-const handleSavePolicies = () => {
-    savingPolicies.value = true;
-    try {
-        localStorage.setItem("pos_platform_policies", JSON.stringify(platformPolicies.value));
-        setTimeout(() => {
-            savingPolicies.value = false;
-            toastStore.addSuccessToast("تم حفظ وتطبيق سياسات المنصة بنجاح");
-        }, 300);
-    } catch (e) {
-        savingPolicies.value = false;
-        toastStore.addErrorToast("فشل حفظ السياسات");
-    }
-};
 
 // Auto-refresh timer
 let autoRefreshTimer = null;
@@ -206,8 +164,8 @@ const securityPasswordForm = ref({ currentPassword: "", newPassword: "", confirm
 const showNewSecurityPassword = ref(false);
 
 const handleChangePassword = async () => {
-    if (!passwordForm.value.newPassword || passwordForm.value.newPassword.length < 6) {
-        toastStore.addWarningToast("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+    if (!passwordForm.value.newPassword || passwordForm.value.newPassword.length < 8) {
+        toastStore.addWarningToast("كلمة المرور يجب أن تكون 8 أحرف على الأقل");
         return;
     }
     if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
@@ -232,8 +190,8 @@ const handleChangeSecurityPassword = async () => {
         toastStore.addWarningToast("يرجى إدخال كلمة المرور الحالية");
         return;
     }
-    if (!securityPasswordForm.value.newPassword || securityPasswordForm.value.newPassword.length < 6) {
-        toastStore.addWarningToast("كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل");
+    if (!securityPasswordForm.value.newPassword || securityPasswordForm.value.newPassword.length < 8) {
+        toastStore.addWarningToast("كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل");
         return;
     }
     if (securityPasswordForm.value.newPassword !== securityPasswordForm.value.confirmPassword) {
@@ -287,7 +245,6 @@ const maxBarHeight = computed(() => {
 });
 
 onMounted(() => {
-    loadSavedPolicies();
     checkSystemHealth();
     autoRefreshTimer = setInterval(checkSystemHealth, 30000);
 });
@@ -433,14 +390,14 @@ onUnmounted(() => {
                 </div>
                 <div class="counts-grid">
                     <div class="count-item">
-                        <Store class="w-5 h-5 text-blue-500" />
+                        <Building2 class="w-5 h-5 text-blue-500" />
                         <div class="count-val">{{ health.counts.tenants }}</div>
-                        <div class="count-label">إجمالي المتاجر</div>
+                        <div class="count-label">إجمالي الشركات</div>
                     </div>
                     <div class="count-item">
                         <CheckCircle2 class="w-5 h-5 text-emerald-500" />
                         <div class="count-val">{{ health.counts.activeTenants }}</div>
-                        <div class="count-label">متاجر نشطة</div>
+                        <div class="count-label">شركات نشطة</div>
                     </div>
                     <div class="count-item">
                         <Users class="w-5 h-5 text-violet-500" />
@@ -448,84 +405,11 @@ onUnmounted(() => {
                         <div class="count-label">مستخدم مسجل</div>
                     </div>
                     <div class="count-item">
-                        <Package class="w-5 h-5 text-amber-500" />
-                        <div class="count-val">{{ health.counts.products }}</div>
-                        <div class="count-label">منتج بالنظام</div>
-                    </div>
-                    <div class="count-item">
-                        <ShoppingCart class="w-5 h-5 text-pink-500" />
-                        <div class="count-val">{{ health.counts.orders }}</div>
-                        <div class="count-label">فاتورة مبيعات</div>
-                    </div>
-                    <div class="count-item">
                         <FileText class="w-5 h-5 text-cyan-500" />
-                        <div class="count-val">{{ health.counts.auditLogs || 100 }}+</div>
+                        <div class="count-val">{{ health.counts.auditLogs }}</div>
                         <div class="count-label">عملية رقابة</div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Platform Policies Configuration Section -->
-        <div class="config-card">
-            <div class="config-header">
-                <div class="config-header-info">
-                    <Sliders class="w-5 h-5 text-indigo-500" />
-                    <div>
-                        <h2 class="config-title">السياسات العامة وإعدادات المنصة</h2>
-                        <p class="config-desc">تخصيص السياسات الافتراضية لكافة المتاجر الجديدة المنشأة على النظام.</p>
-                    </div>
-                </div>
-                <button class="save-policy-btn" @click="handleSavePolicies" :disabled="savingPolicies">
-                    <Save class="w-4 h-4" />
-                    <span>{{ savingPolicies ? 'جاري الحفظ...' : 'حفظ السياسات' }}</span>
-                </button>
-            </div>
-
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">اسم المنصة الرئيسي</label>
-                    <input v-model="platformPolicies.platformName" type="text" class="form-input" />
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">بريد الدعم الفني المعتمد</label>
-                    <input v-model="platformPolicies.supportEmail" type="email" class="form-input" />
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">العملة الافتراضية للمتاجر الجديدة</label>
-                    <select v-model="platformPolicies.defaultCurrency" class="form-select">
-                        <option value="EGP">جنيه مصري (EGP)</option>
-                        <option value="SAR">ريال سعودي (SAR)</option>
-                        <option value="AED">درهم إماراتي (AED)</option>
-                        <option value="USD">دولار أمريكي (USD)</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">الحد الأقصى الافتراضي لمستخدمي المتجر</label>
-                    <input v-model="platformPolicies.maxUsersPerStoreDefault" type="number" class="form-input" min="1" max="100" />
-                </div>
-            </div>
-
-            <!-- Policy Toggles -->
-            <div class="policy-toggles-grid">
-                <label class="policy-toggle-card">
-                    <input v-model="platformPolicies.maintenanceMode" type="checkbox" class="policy-toggle-checkbox" />
-                    <div class="policy-toggle-content">
-                        <span class="policy-toggle-title">وضع الصيانة العام للمنصة (Maintenance Mode)</span>
-                        <span class="policy-toggle-desc">يقوم بإظهار صفحة صيانة مؤقتة لمستخدمي المتاجر أثناء التحديثات الكبرى.</span>
-                    </div>
-                </label>
-
-                <label class="policy-toggle-card">
-                    <input v-model="platformPolicies.allowSelfRegistration" type="checkbox" class="policy-toggle-checkbox" />
-                    <div class="policy-toggle-content">
-                        <span class="policy-toggle-title">السماح بالتسجيل الذاتي للمتاجر الجديدة</span>
-                        <span class="policy-toggle-desc">إتاحة إنشاء متجر تجريبي فوري للعملاء من بوابة تسجيل الدخول.</span>
-                    </div>
-                </label>
             </div>
         </div>
 

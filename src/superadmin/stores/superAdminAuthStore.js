@@ -1,9 +1,8 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { superAdminApi } from "../services/superAdminApi";
-import { usePosStore } from "@/modules/pos/stores/posStore";
+import { useAuthStore } from "@/stores/base/authStore";
 import { isTokenValid } from "@/utilities/functions";
-import { resetBusinessContext } from "@/composables/useBusinessContext";
 
 export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
     const token = ref(localStorage.getItem("superAdminToken") || "");
@@ -42,39 +41,18 @@ export const useSuperAdminAuthStore = defineStore("superAdminAuth", () => {
         localStorage.removeItem("superAdminUser");
     };
 
-    const impersonateTenant = async (tenantId, router, branchId = null, targetRoute = "/dashboard") => {
+    const impersonateTenant = async (tenantId, router, targetRoute = "/") => {
         loading.value = true;
         try {
-            const res = await superAdminApi.impersonate(tenantId, branchId);
+            const res = await superAdminApi.impersonate(tenantId);
             const data = res.data;
 
-            // Set tenant session in tenant storage
-            const posStore = usePosStore();
-            posStore.token = data.token;
-            posStore.role = data.role || "Admin";
-            posStore.user = data.username;
-            posStore.userName = data.username;
-            posStore.tenantId = data.tenantId;
-            posStore.enabledModules = data.enabledModules || [];
-            posStore.tenantFeatures = data.features || null;
-            posStore.isAuthenticated = true;
-
-            if (data.activeBranchId) {
-                posStore.activeBranchId = data.activeBranchId;
-                posStore.activeBranchName = data.activeBranchName || "";
-                localStorage.setItem("activeBranchId", data.activeBranchId.toString());
-                localStorage.setItem("activeBranchName", data.activeBranchName || "");
-            }
-
-            localStorage.setItem("accessToken", data.token);
-            localStorage.setItem("role", data.role || "Admin");
-            localStorage.setItem("userName", data.username);
-            localStorage.setItem("user", JSON.stringify({ username: data.username, role: data.role }));
-            localStorage.setItem("TenantId", data.tenantId);
+            // Open a normal tenant session with the impersonation token
+            useAuthStore().applySession(data);
 
             // Mark session as impersonated
             sessionStorage.setItem("isImpersonated", "true");
-            sessionStorage.setItem("impersonatedTenantName", data.tenantName || "Store");
+            sessionStorage.setItem("impersonatedTenantName", data.tenantName || "Company");
             sessionStorage.setItem("impersonatedTenantId", data.tenantId);
 
             // Navigate into tenant route

@@ -11,7 +11,9 @@ import {
     ChevronRight,
     ChevronLeft,
     Shield,
-    Store,
+    Building2,
+    LogIn,
+    ShieldCheck,
     User,
     Clock,
     RefreshCw,
@@ -21,10 +23,7 @@ import {
     KeyRound,
     Power,
     Palette,
-    LayoutGrid,
     Trash2,
-    Sparkles,
-    PenLine,
     Globe,
     ChevronDown,
     X,
@@ -58,38 +57,25 @@ const expandedLogId = ref(null);
 
 // Action type metadata for coloring and labeling
 const actionMeta = {
-    Created: { label: "تدشين متجر", icon: "Store", color: "#10b981", bg: "rgba(16, 185, 129, 0.12)" },
-    BrandingChanged: { label: "تعديل هوية", icon: "Palette", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)" },
-    ModulesChanged: { label: "تحديث موديولات", icon: "LayoutGrid", color: "#6366f1", bg: "rgba(99, 102, 241, 0.12)" },
-    Suspended: { label: "إيقاف متجر", icon: "Power", color: "#ef4444", bg: "rgba(239, 68, 68, 0.12)" },
+    Created: { label: "إنشاء شركة", icon: "Building2", color: "#10b981", bg: "rgba(16, 185, 129, 0.12)" },
+    BrandingChanged: { label: "تعديل بيانات الشركة", icon: "Palette", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)" },
+    Suspended: { label: "إيقاف شركة", icon: "Power", color: "#ef4444", bg: "rgba(239, 68, 68, 0.12)" },
     Reactivated: { label: "إعادة تفعيل", icon: "Power", color: "#10b981", bg: "rgba(16, 185, 129, 0.12)" },
-    Impersonated: { label: "دخول كمتجر", icon: "Eye", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" },
-    PresetCreated: { label: "إنشاء باقة", icon: "Sparkles", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.12)" },
-    PresetUpdated: { label: "تعديل باقة", icon: "PenLine", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)" },
-    PresetDeleted: { label: "حذف باقة", icon: "Trash2", color: "#ef4444", bg: "rgba(239, 68, 68, 0.12)" },
-    StoreAdminCreated: { label: "إنشاء مستخدم", icon: "UserPlus", color: "#0ea5e9", bg: "rgba(14, 165, 233, 0.12)" },
-    StoreAdminReset: { label: "إعادة تعيين كلمة مرور", icon: "KeyRound", color: "#f97316", bg: "rgba(249, 115, 22, 0.12)" },
+    Impersonated: { label: "دخول كمدير للشركة", icon: "Eye", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" },
+    UserCreated: { label: "إنشاء مستخدم", icon: "UserPlus", color: "#0ea5e9", bg: "rgba(14, 165, 233, 0.12)" },
+    PasswordReset: { label: "إعادة تعيين كلمة مرور", icon: "KeyRound", color: "#f97316", bg: "rgba(249, 115, 22, 0.12)" },
     UserDeleted: { label: "حذف مستخدم", icon: "Trash2", color: "#ef4444", bg: "rgba(239, 68, 68, 0.12)" },
+    Login: { label: "تسجيل دخول المنصة", icon: "LogIn", color: "#64748b", bg: "rgba(100, 116, 139, 0.12)" },
+    SecuritySettingsChanged: { label: "تغيير إعدادات الأمان", icon: "ShieldCheck", color: "#6366f1", bg: "rgba(99, 102, 241, 0.12)" },
 };
 
 const getActionMeta = (action) => actionMeta[action] || { label: action, color: "#6b7280", bg: "rgba(107, 114, 128, 0.12)" };
 
-const iconComponents = { Store, Palette, LayoutGrid, Power, Eye, Sparkles, PenLine, Trash2, UserPlus, KeyRound };
+const iconComponents = { Building2, Palette, Power, Eye, Trash2, UserPlus, KeyRound, LogIn, ShieldCheck };
 
 const actionTypes = [
     { value: "all", label: "كل العمليات" },
-    { value: "Created", label: "تدشين متجر" },
-    { value: "BrandingChanged", label: "تعديل هوية" },
-    { value: "ModulesChanged", label: "تحديث موديولات" },
-    { value: "Suspended", label: "إيقاف متجر" },
-    { value: "Reactivated", label: "إعادة تفعيل" },
-    { value: "Impersonated", label: "دخول كمتجر" },
-    { value: "PresetCreated", label: "إنشاء باقة" },
-    { value: "PresetUpdated", label: "تعديل باقة" },
-    { value: "PresetDeleted", label: "حذف باقة" },
-    { value: "StoreAdminCreated", label: "إنشاء مستخدم" },
-    { value: "StoreAdminReset", label: "إعادة تعيين كلمة مرور" },
-    { value: "UserDeleted", label: "حذف مستخدم" },
+    ...Object.entries(actionMeta).map(([value, m]) => ({ value, label: m.label })),
 ];
 
 const activeFiltersCount = computed(() => {
@@ -241,7 +227,7 @@ onMounted(() => {
                     سجل الرقابة والعمليات
                 </h1>
                 <p class="view-desc">
-                    تتبع كافة العمليات الإدارية التي يقوم بها مديرو المنصة على المتاجر والمشتركين والباقات
+                    تتبع كافة العمليات الإدارية التي يقوم بها مديرو المنصة على الشركات والمشتركين والباقات
                 </p>
             </div>
 
@@ -305,7 +291,7 @@ onMounted(() => {
                     <input
                         v-model="searchQuery"
                         type="text"
-                        placeholder="بحث في السجلات (اسم المسؤول، المتجر، التفاصيل...)"
+                        placeholder="بحث في السجلات (اسم المسؤول، الشركة، التفاصيل...)"
                         class="search-input"
                     />
                     <button v-if="searchQuery" class="search-clear" @click="searchQuery = ''">
@@ -333,9 +319,9 @@ onMounted(() => {
             <transition name="slide">
                 <div v-if="showFilters" class="filters-expanded">
                     <div class="filter-group">
-                        <label class="filter-label">المتجر</label>
+                        <label class="filter-label">الشركة</label>
                         <select v-model="selectedTenantId" class="filter-select full">
-                            <option value="">كل المتاجر</option>
+                            <option value="">كل الشركات</option>
                             <option v-for="t in tenantsList" :key="t.id" :value="t.id">
                                 {{ t.name }} ({{ t.code }})
                             </option>
@@ -450,7 +436,7 @@ onMounted(() => {
                                         <span class="detail-value">{{ log.actionName || log.action }}</span>
                                     </div>
                                     <div v-if="log.tenantName" class="detail-item">
-                                        <span class="detail-label">المتجر</span>
+                                        <span class="detail-label">الشركة</span>
                                         <span class="detail-value">{{ log.tenantName }} {{ log.tenantCode ? `(${log.tenantCode})` : '' }}</span>
                                     </div>
                                     <div v-if="log.ipAddress" class="detail-item">

@@ -12,7 +12,7 @@
                             {{ locale === 'ar' ? 'مركز التنبيهات والإشعارات' : 'Notifications & Alerts Center' }}
                         </h1>
                         <p class="text-xs sm:text-sm text-surface-500 dark:text-surface-400 mt-1">
-                            {{ locale === 'ar' ? 'متابعة وإدارة جميع إشعارات النظام، تنبيهات المخزون، المبيعات، والورديات' : 'Monitor and manage system alerts, stock warnings, sales, and shifts' }}
+                            {{ locale === 'ar' ? 'متابعة تنبيهات الفعاليات وعروض الأسعار والمستحقات والعهد' : 'Follow alerts for events, quotations, dues and custody' }}
                         </p>
                     </div>
                 </div>
@@ -68,7 +68,7 @@
         <HelpDrawer
             v-model="showHelp"
             :page-title="locale === 'ar' ? 'دليل مركز التنبيهات والإشعارات' : 'Notifications Center Guide'"
-            :page-subtitle="locale === 'ar' ? 'متابعة تنبيهات المخزون والانتهاء، تحصيلات الديون، الورديات وإجراءات الفحص الفوري' : 'Track stock alerts, near-expiry warnings, debt collections, and instant system scans'"
+            :page-subtitle="locale === 'ar' ? 'متابعة تنبيهات الفعاليات والمستحقات والعهد والفحص الفوري' : 'Track event, dues and custody alerts, and run an instant scan'"
             :page-icon="Bell"
             header-gradient="linear-gradient(135deg, #101828 0%, #178553 100%)"
             :sections="helpSections"
@@ -224,6 +224,7 @@ import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useNotificationStore } from "@/modules/settings/stores/notificationStore";
+import { categoryOptions, categoryIcon } from "@/modules/settings/notificationCategories";
 import { useConfirmStore } from "@/stores/base/confirmStore";
 import {
     Bell,
@@ -235,10 +236,6 @@ import {
     Search,
     AlertCircle,
     ExternalLink,
-    Package,
-    ShoppingBag,
-    Repeat,
-    DollarSign,
     ShieldAlert,
     HelpCircle
 } from "lucide-vue-next";
@@ -261,12 +258,12 @@ const helpSections = computed(() => {
             iconColor: '#178553',
             steps: [
                 {
-                    title: isAr ? 'تنبيهات المخزون والانتهاء' : 'Stock & Expiry Alerts',
-                    desc: isAr ? 'إشعارات تلقائية فور انخفاض رصيد أي صنف عن حد الطلب أو اقتراب تاريخ الصلاحية.' : 'Instant warnings when items hit reorder thresholds or approach expiration.'
+                    title: isAr ? 'تنبيهات الفعاليات وعروض الأسعار' : 'Event & Quotation Alerts',
+                    desc: isAr ? 'تذكير بمواعيد التركيب والفعاليات القادمة وعروض الأسعار التي تقترب من انتهاء صلاحيتها.' : 'Reminders for upcoming setups and events, and quotations about to expire.'
                 },
                 {
-                    title: isAr ? 'تنبيهات المبيعات والورديات والديون' : 'Sales, Shifts & Debt Alerts',
-                    desc: isAr ? 'متابعة إغلاق الورديات، الفروقات النقدية، ومواعيد استحقاق ديون العملاء.' : 'Alerts for shift discrepancies, cash variances, and customer debt due dates.'
+                    title: isAr ? 'تنبيهات المستحقات والعهد' : 'Dues & Custody Alerts',
+                    desc: isAr ? 'متابعة مستحقات العملاء والموردين، والعهد التي تجاوزت مهلة التسوية.' : 'Track client and supplier dues, and custody advances past their settlement window.'
                 }
             ]
         },
@@ -278,7 +275,7 @@ const helpSections = computed(() => {
             steps: [
                 {
                     title: isAr ? 'فحص التنبيهات الآن' : 'Scan Alerts Now',
-                    desc: isAr ? 'يقوم النظام بإجراء فحص شامل للمخازن والبيانات لتوليد أي إشعارات مستجدة.' : 'Triggers an immediate background health scan to surface fresh warnings.'
+                    desc: isAr ? 'يفحص النظام المواعيد والمستحقات والعهد لتوليد أي تنبيهات مستجدة.' : 'Triggers an immediate background health scan to surface fresh warnings.'
                 },
                 {
                     title: isAr ? 'تحديد الكل كمقروء' : 'Mark All as Read',
@@ -305,14 +302,7 @@ const selectedCategory = ref("all");
 const unreadOnly = ref(false);
 const searchQuery = ref("");
 
-const categories = computed(() => [
-    { key: "all", label: locale.value === "ar" ? "الكل" : "All" },
-    { key: "stock", label: locale.value === "ar" ? "المخزون" : "Stock" },
-    { key: "sales", label: locale.value === "ar" ? "المبيعات" : "Sales" },
-    { key: "shift", label: locale.value === "ar" ? "الورديات" : "Shifts" },
-    { key: "receivables", label: locale.value === "ar" ? "الديون والتحصيل" : "Receivables" },
-    { key: "system", label: locale.value === "ar" ? "النظام" : "System" }
-]);
+const categories = computed(() => categoryOptions(locale.value));
 
 const filteredNotifications = computed(() => {
     return store.notifications.filter(n => {
@@ -365,15 +355,7 @@ function getCategoryLabel(cat) {
     return target ? target.label : (locale.value === 'ar' ? "عام" : "General");
 }
 
-function getCategoryIcon(category) {
-    switch (category?.toLowerCase()) {
-        case "stock": return Package;
-        case "sales": return ShoppingBag;
-        case "shift": return Repeat;
-        case "receivables": return DollarSign;
-        default: return ShieldAlert;
-    }
-}
+const getCategoryIcon = categoryIcon;
 
 function getTypeBadgeStyle(type) {
     switch (type) {
