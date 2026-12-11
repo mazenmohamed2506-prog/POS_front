@@ -48,9 +48,9 @@ export default defineConfig({
             ],
             manifest: {
                 id: "/",
-                name: "كايا - Kaya Agency",
-                short_name: "كايا",
-                description: "كايا إيجنسي لإدارة الفعاليات والعملاء والموردين",
+                name: "منصة شغال - Shaghal",
+                short_name: "شغال",
+                description: "منصة شغال لإدارة الفعاليات والعملاء والموردين",
                 theme_color: "#101828",
                 background_color: "#101828",
                 display: "standalone",

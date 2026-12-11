@@ -1,7 +1,7 @@
 {
-    "name": "كايا - Kaya Agency",
-    "short_name": "كايا",
-    "description": "كايا إيجنسي لإدارة الفعاليات - Kaya Agency Event Management",
+    "name": "شغال - Shaghal",
+    "short_name": "شغال",
+    "description": "منصة شغال لإدارة الفعاليات - Shaghal Event Management",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#101828",

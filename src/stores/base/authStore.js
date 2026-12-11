@@ -29,7 +29,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     const user = ref(saved?.user ?? null); // { username, role, tenantId }
     const permissions = ref(saved?.permissions ?? {}); // { "/events": ["view","create",...] }
-    const company = ref(saved?.company ?? { name: "Kaya Agency", logoUrl: null });
+    const company = ref(saved?.company ?? { name: "", logoUrl: null });
     const loading = ref(false);
 
     const isAuthenticated = computed(() => !!user.value && !!localStorage.getItem("accessToken"));
@@ -50,7 +50,7 @@ export const useAuthStore = defineStore("auth", () => {
         localStorage.setItem("accessToken", data.token);
         user.value = { username: data.username, role: data.role, tenantId: data.tenantId ?? null };
         permissions.value = data.permissions ?? {};
-        company.value = { name: data.companyName || data.tenantName || "Kaya Agency", logoUrl: data.logoUrl ?? null };
+        company.value = { name: data.companyName || data.tenantName || "", logoUrl: data.logoUrl ?? null };
         persist();
     }
 

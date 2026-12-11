@@ -6,6 +6,7 @@ import { apiGet } from "@/utilities/fetchApi";
 import { useUserStore } from "@/modules/identity/stores/userStore";
 import { roleLabel as roleLabelFor } from "@/modules/identity/permissionCatalog";
 import { useToastStore } from "@/stores/base/toastStore";
+import { useAuthStore } from "@/stores/base/authStore";
 import { isValidEmail, isValidEgyptianPhone } from "@/utilities/validations";
 import {
     Users, Plus, Search, HelpCircle, FileText, List, Pencil, UserCheck,
@@ -13,6 +14,9 @@ import {
     CalendarDays, CreditCard, Wallet, AlertTriangle, CheckCircle, Clock, CircleDot,
     Coins, Gift, MinusCircle, Trash2, Scale
 } from "lucide-vue-next";
+
+/** Printed on reports: the company using the system (Settings → company name). */
+const companyName = computed(() => useAuthStore().company?.name ?? "");
 import HelpDrawer from "@/components/HelpDrawer.vue";
 
 const { t, locale } = useI18n();
@@ -1202,7 +1206,7 @@ const helpTips = computed(() => {
                             <div class="print-header-content">
                                 <div class="print-header-brand">
                                     <h2>{{ locale === 'ar' ? 'تقرير الرواتب والأجور المترتبة والمصروفة' : 'Payroll & Salaries Statement' }}</h2>
-                                    <p>{{ locale === 'ar' ? 'كايا إيجنسي لإدارة الفعاليات' : 'Kaya Agency — Event Management' }}</p>
+                                    <p>{{ companyName }}</p>
                                 </div>
                                 <div class="print-header-meta font-mono">
                                     <p><span>{{ locale === 'ar' ? 'الفترة:' : 'Period:' }}</span> {{ reportForm.startDate }} {{ locale === 'ar' ? 'إلى' : 'to' }} {{ reportForm.endDate }}</p>

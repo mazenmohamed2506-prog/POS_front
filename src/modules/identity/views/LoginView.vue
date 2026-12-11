@@ -78,9 +78,9 @@ onMounted(() => {
 
             <div class="hero-content">
                 <div class="hero-top-row">
-                    <span class="badge-saas">KAYA</span>
+                    <span class="badge-saas">SAAS V2.0</span>
                     <div class="hero-brand-title-wrap">
-                        <span class="hero-brand-name">كايا</span>
+                        <span class="hero-brand-name">شغال</span>
                         <span class="hero-brand-sub">منظومة إدارة الفعاليات والمعارض</span>
                     </div>
                     <div class="hero-brand-logo-icon">
@@ -90,7 +90,7 @@ onMounted(() => {
 
                 <div class="hero-center-box">
                     <div class="hero-badge-pill">
-                        <span>Kaya Agency</span>
+                        <span>منظومة شغال</span>
                     </div>
                     <h1 class="hero-main-heading">
                         كل فعالياتك،<br />
@@ -143,10 +143,10 @@ onMounted(() => {
                 <div class="form-brand-section">
                     <div class="brand-logo-center">
                         <AppLogo variant="mark" :size="54" />
-                        <span class="brand-logo-wordmark">Kaya Agency</span>
+                        <span class="brand-logo-wordmark">Shaghal</span>
                     </div>
                     <div class="brand-system-badge">
-                        <span>كايا إيجنسي</span>
+                        <span>منظومة شغال</span>
                         <span class="badge-dot">·</span>
                         <span>Event Management</span>
                     </div>

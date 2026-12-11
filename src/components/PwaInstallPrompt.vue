@@ -29,7 +29,7 @@
                             <div class="absolute inset-0 rounded-2xl bg-emerald-500/20 dark:bg-emerald-500/30 blur-lg"></div>
                             <img
                                 src="/android-chrome-192x192.png"
-                                alt="Kaya Agency"
+                                alt="POS Logo"
                                 class="relative w-16 h-16 rounded-2xl shadow-md object-cover border border-white/20 dark:border-zinc-700 bg-zinc-900 p-0.5 overflow-hidden"
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             />
