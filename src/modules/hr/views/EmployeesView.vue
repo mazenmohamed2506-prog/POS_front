@@ -1,4 +1,5 @@
 <script setup>
+import CustomInputs from "@/shared/CustomInputs.vue";
 import OpenAdvances from "@/modules/kaya/OpenAdvances.vue";
 import CustomValues from "@/shared/CustomValues.vue";
 import { ref, computed, onMounted, watch, nextTick } from "vue";
@@ -313,7 +314,8 @@ const openNewEmployee = () => {
         iban: "",
         userId: null,
         managerId: null,
-        isActive: true
+        isActive: true,
+        customFields: {}
     };
     userStore.fetchUsers();
     showEmployeeDialog.value = true;
@@ -358,7 +360,8 @@ const openEditEmployee = (emp) => {
         iban: emp.iban || "",
         userId: emp.userId ?? null,
         managerId: emp.managerId ?? null,
-        isActive: emp.isActive ?? true
+        isActive: emp.isActive ?? true,
+        customFields: { ...emp.customFields }
     };
     userStore.fetchUsers();
     showEmployeeDialog.value = true;
@@ -419,6 +422,7 @@ const saveEmployee = async () => {
         }
 
         const payload = {
+            customFields: employeeForm.value.customFields,
             employeeCode: employeeForm.value.employeeCode?.trim() || null,
             fullName: employeeForm.value.fullName.trim(),
             nationalId: employeeForm.value.nationalId?.trim() || null,
@@ -1245,6 +1249,8 @@ onMounted(() => {
                         <Select v-model="employeeForm.userId" :options="userOptions" optionLabel="label" optionValue="value" :placeholder="locale === 'ar' ? 'اختر الحساب' : 'Select user'" fluid />
                     </div>
                 </div>
+
+                <CustomInputs v-if="showEmployeeDialog" v-model="employeeForm.customFields" entity="Employee" />
 
                 <div v-if="editingEmployee" class="flex items-center gap-3 pt-3 border-t border-surface-200 dark:border-surface-700">
                     <label class="font-bold flex-1 text-xs">{{ locale === 'ar' ? 'حالة الموظف (نشط / متوقف)' : 'Status (Active / Inactive)' }}</label>
