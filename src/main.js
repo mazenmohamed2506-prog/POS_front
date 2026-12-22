@@ -8,7 +8,7 @@ import ToastService from "primevue/toastservice";
 import Tooltip from 'primevue/tooltip';
 import { importIcons } from "@/assets/icons/icons.js";
 import Column from "primevue/column";
-import Tag from "primevue/tag";
+import Tag from "@/volt/Tag.vue";
 import ProgressSpinner from "primevue/progressspinner";
 
 import { i18n, primeVueLocales, applyLocaleAttributes } from "./i18n";

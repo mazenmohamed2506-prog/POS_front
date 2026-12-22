@@ -25,7 +25,7 @@
             <div class="content-area">
                 <TopBar :isMobile="isMobile" />
                 <div class="content-scroll">
-                    <router-view />
+                    <router-view :key="$route.path" />
                 </div>
             </div>
         </div>

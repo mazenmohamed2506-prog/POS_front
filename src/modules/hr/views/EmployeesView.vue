@@ -1,4 +1,6 @@
 <script setup>
+import OpenAdvances from "@/modules/kaya/OpenAdvances.vue";
+import CustomValues from "@/shared/CustomValues.vue";
 import { ref, computed, onMounted, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
@@ -987,6 +989,10 @@ onMounted(() => {
                         </div>
                     </div>
 
+
+                    <CustomValues entity="Employee" :values="selectedEmployee.customFields" />
+                    <h4 class="font-bold text-sm mt-4 mb-2">{{ locale === 'ar' ? 'العهد المفتوحة' : 'Open custody advances' }}</h4>
+                    <OpenAdvances :employeeId="selectedEmployee.id" />
 
                     <!-- Quick Financial Action Buttons -->
                     <div class="profile-actions-strip">

@@ -89,9 +89,12 @@ onMounted(load);
                     {{ ar ? "بيانات الشركة التي تظهر في عروض الأسعار والفواتير، والإعدادات المالية والتنبيهات" : "Company details shown on quotations and invoices, plus finance and reminder settings" }}
                 </p>
             </div>
+            <div class="flex items-center gap-2">
+            <router-link to="/settings/custom-fields" class="text-sm font-bold text-primary underline">{{ ar ? "الحقول المخصصة" : "Custom fields" }}</router-link>
             <Button v-if="canEdit" :label="ar ? 'حفظ' : 'Save'" :loading="saving" :disabled="loading" @click="save">
                 <template #icon><Save :size="18" /></template>
             </Button>
+            </div>
         </div>
 
         <p v-if="error" class="text-sm text-red-500">{{ error }}</p>

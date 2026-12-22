@@ -62,6 +62,7 @@ declare module 'vue' {
     TabPanel: typeof import('./src/volt/TabPanel.vue')['default']
     TabPanels: typeof import('./src/volt/TabPanels.vue')['default']
     Tabs: typeof import('./src/volt/Tabs.vue')['default']
+    Tag: typeof import('./src/volt/Tag.vue')['default']
     Textarea: typeof import('./src/volt/Textarea.vue')['default']
     TextareaValid: typeof import('./src/components/validationFields/TextareaValid.vue')['default']
     ThemeSwitch: typeof import('./src/components/themeSwitch.vue')['default']

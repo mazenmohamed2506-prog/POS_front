@@ -60,7 +60,7 @@
 
                     <div class="flex flex-col">
                         <h1 class="font-semibold text-xl">
-                            {{ title }}
+                            {{ title || $attrs.header }}
                         </h1>
                         <p
                             class="text-sm text-surface-500 dark:text-surface-400"

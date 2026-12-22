@@ -8,6 +8,26 @@ import { isTokenValid } from "@/utilities/functions";
  * it defaults to the route path.
  */
 const appRoutes = [
+    { path: "dashboard", name: "Dashboard", component: () => import("@/modules/kaya/DashboardView.vue") },
+    { path: "calendar", name: "Calendar", component: () => import("@/modules/kaya/CalendarView.vue") },
+    { path: "quotations", name: "Quotations", component: () => import("@/modules/kaya/QuotationsView.vue") },
+    { path: "quotations/:id(\\d+)", name: "QuotationDetail", component: () => import("@/modules/kaya/QuotationDetailView.vue"), meta: { page: "/quotations" } },
+    { path: "events", name: "Events", component: () => import("@/modules/kaya/EventsView.vue") },
+    { path: "events/:id(\\d+)", name: "EventDetail", component: () => import("@/modules/kaya/EventDetailView.vue"), meta: { page: "/events" } },
+    { path: "clients", name: "Clients", component: () => import("@/modules/kaya/PartnersView.vue"), meta: { page: "/clients", kind: "client" } },
+    { path: "clients/:id(\\d+)", name: "ClientDetail", component: () => import("@/modules/kaya/PartnerDetailView.vue"), meta: { page: "/clients", kind: "client" } },
+    { path: "suppliers", name: "Suppliers", component: () => import("@/modules/kaya/PartnersView.vue"), meta: { page: "/suppliers", kind: "supplier" } },
+    { path: "suppliers/:id(\\d+)", name: "SupplierDetail", component: () => import("@/modules/kaya/PartnerDetailView.vue"), meta: { page: "/suppliers", kind: "supplier" } },
+    { path: "catalog", name: "Catalog", component: () => import("@/modules/kaya/CatalogView.vue") },
+    { path: "rented-equipment", name: "RentedEquipment", component: () => import("@/modules/kaya/RentedEquipmentView.vue") },
+    { path: "client-payments", name: "ClientPayments", component: () => import("@/modules/kaya/MoneyView.vue"), meta: { page: "/client-payments", kind: "client" } },
+    { path: "supplier-payments", name: "SupplierPayments", component: () => import("@/modules/kaya/MoneyView.vue"), meta: { page: "/supplier-payments", kind: "supplier" } },
+    { path: "expenses", name: "Expenses", component: () => import("@/modules/kaya/MoneyView.vue"), meta: { page: "/expenses", kind: "expense" } },
+    { path: "custody", name: "Custody", component: () => import("@/modules/kaya/CustodyView.vue") },
+    // An employee opens their own advance from the self-service portal; the API checks ownership.
+    { path: "custody/:id(\\d+)", name: "CustodyDetail", component: () => import("@/modules/kaya/CustodyDetailView.vue"), meta: { page: ["/custody", "/hr/portal", "/permissions/approve-settlements", "/permissions/final-approve-settlements"] } },
+    { path: "reports", name: "Reports", component: () => import("@/modules/kaya/ReportsView.vue") },
+    { path: "settings/custom-fields", name: "CustomFields", component: () => import("@/modules/kaya/CustomFieldsView.vue"), meta: { page: "/settings" } },
     { path: "hr", name: "HrDashboard", component: () => import("@/modules/hr/views/HrDashboardView.vue") },
     { path: "hr/employees", name: "HrEmployees", component: () => import("@/modules/hr/views/EmployeesView.vue") },
     { path: "hr/payslips", name: "HrPayslips", component: () => import("@/modules/hr/views/PayslipsView.vue") },
@@ -110,7 +130,7 @@ router.beforeEach((to) => {
     if (to.name === "Landing") return true;
 
     const page = to.meta.page ?? to.matched[to.matched.length - 1]?.path;
-    if (!auth.hasPage(page)) return firstAllowedPath();
+    if (![page].flat().some((p) => auth.hasPage(p))) return firstAllowedPath();
     return true;
 });
 

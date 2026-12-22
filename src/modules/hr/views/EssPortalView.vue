@@ -1,4 +1,5 @@
 <script setup>
+import OpenAdvances from "@/modules/kaya/OpenAdvances.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEssStore } from "@/modules/hr/stores/essStore";
@@ -189,7 +190,15 @@ const viewSlipDetails = (slip) => {
                 >
                     <FileText :size="16" /> {{ locale === 'ar' ? 'وثائقي ومستنداتي' : 'My Documents' }}
                 </button>
+                <button
+                    :class="['px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2', activeTab === 'custody' ? 'bg-blue-600 text-white shadow-md' : 'text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800']"
+                    @click="activeTab = 'custody'"
+                >
+                    <Briefcase :size="16" /> {{ locale === 'ar' ? 'عهدي' : 'My Advances' }}
+                </button>
             </div>
+
+            <OpenAdvances v-if="activeTab === 'custody'" />
 
             <!-- Tab 1: Payslips -->
             <div v-if="activeTab === 'payslips'" class="space-y-4">

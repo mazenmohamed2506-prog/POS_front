@@ -1,4 +1,5 @@
 <script setup>
+import RemoteSelect from "@/shared/RemoteSelect.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePayrollStore } from "@/modules/finance/stores/payrollStore";
@@ -102,7 +103,8 @@ const openNewAdjustment = (type = "Advance", employeeId = null) => {
         year: slipsYear.value || new Date().getFullYear(),
         isInstallment: false,
         installmentMonths: 6,
-        reason: ""
+        reason: "",
+        eventId: null
     };
     showAdjustmentDialog.value = true;
 };
@@ -129,7 +131,8 @@ const submitAdjustment = async () => {
             year: Number(adjustmentForm.value.year),
             isInstallment: adjustmentForm.value.isInstallment && adjustmentForm.value.type === "Advance",
             installmentMonths: Number(adjustmentForm.value.installmentMonths || 1),
-            reason: adjustmentForm.value.reason || null
+            reason: adjustmentForm.value.reason || null,
+            eventId: adjustmentForm.value.type === "Bonus" ? adjustmentForm.value.eventId : null
         };
         await payrollStore.addAdjustment(payload);
         showAdjustmentDialog.value = false;
@@ -534,6 +537,12 @@ onMounted(() => {
                         <span class="text-xs">{{ locale === 'ar' ? 'قيمة القسط المستقطع شهرياً:' : 'Monthly deduction:' }}</span>
                         <span class="font-bold text-sm font-mono text-amber-700 dark:text-amber-300">{{ formatCurrency(adjustmentForm.amount / adjustmentForm.installmentMonths) }} / شهر</span>
                     </div>
+                </div>
+
+                <!-- Event the bonus rewards -->
+                <div v-if="adjustmentForm.type === 'Bonus'" class="flex flex-col gap-2">
+                    <label class="font-bold text-sm">{{ locale === 'ar' ? 'الفعالية المرتبطة بالمكافأة (اختياري)' : 'Related event (optional)' }}</label>
+                    <RemoteSelect v-model="adjustmentForm.eventId" url="/events/lookup?onlyActive=false" />
                 </div>
 
                 <!-- Reason & Presets -->

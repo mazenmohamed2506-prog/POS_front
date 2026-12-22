@@ -958,4 +958,17 @@ body,
     background: rgba(100, 116, 139, 0.55) !important;
 }
 
-
+
+
+/* Base surface of cards on every page (print rules above override it). */
+@media screen {
+    .content-card {
+        background: var(--p-surface-0);
+        border: 1px solid var(--p-surface-200);
+        border-radius: 0.75rem;
+    }
+    .dark .content-card {
+        background: var(--p-surface-900);
+        border-color: var(--p-surface-700);
+    }
+}

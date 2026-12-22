@@ -59,7 +59,7 @@ apiClient.interceptors.response.use(
 
         // Automatic retry logic for network errors (e.g., ERR_CONNECTION_REFUSED) or 5xx server errors
         const isNetworkOrServerError = !error.response || (status >= 500 && status < 600);
-        if (config && isNetworkOrServerError) {
+        if (config && isNetworkOrServerError && config.method === "get") { // never repeat a write
             config.__retryCount = config.__retryCount || 0;
             if (config.__retryCount < 3) {
                 config.__retryCount += 1;
